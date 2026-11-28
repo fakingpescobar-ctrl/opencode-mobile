@@ -1,0 +1,27 @@
+{"event":"start","iters":200,"warmup":20,"period_ns":52.083332,"device":"Adreno (TM) 840"}
+{"event":"features","shaderInt16":1,"shaderInt8":1,"storage16":1,"storage8":1,"uniform8":0,"push8":0,"coop":1}
+{"event":"stage","stage":"device-ok"}
+{"event":"stage","stage":"buffers-ok"}
+{"event":"stage","stage":"seed-ok"}
+{"event":"stage","stage":"dsl-ok"}
+{"event":"stage","stage":"playout-ok"}
+{"event":"stage","stage":"pool-ok"}
+{"event":"stage","stage":"descriptors-ok"}
+{"event":"stage","stage":"pipeline-scalar"}
+{"event":"stage","stage":"pipelines-ok"}
+{"event":"stage","stage":"dispatch","grid":"1x1","variant":"scalar"}
+{"variant":"scalar","grid":"1x1","n":200,"median_ns":154791,"min_ns":154635,"max_ns":160885,"checksum":"fa49c7b6453af59f","thermal_before":{"tempC":44,"cpu0":787200,"cpu6":1632000},"thermal_after":{"tempC":44,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"1x1","variant":"coop"}
+{"variant":"coop","grid":"1x1","n":200,"median_ns":3489,"min_ns":3437,"max_ns":7812,"checksum":"fa49c7b6453af59f","thermal_before":{"tempC":43,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":44,"cpu0":2227200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"2x1","variant":"scalar"}
+{"variant":"scalar","grid":"2x1","n":200,"median_ns":154895,"min_ns":154687,"max_ns":182499,"checksum":"e1163204f06aee0e","thermal_before":{"tempC":44,"cpu0":2227200,"cpu6":883200},"thermal_after":{"tempC":43,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"2x1","variant":"coop"}
+{"variant":"coop","grid":"2x1","n":200,"median_ns":3645,"min_ns":3489,"max_ns":7760,"checksum":"e1163204f06aee0e","thermal_before":{"tempC":44,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":44,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"4x1","variant":"scalar"}
+{"variant":"scalar","grid":"4x1","n":200,"median_ns":155104,"min_ns":154895,"max_ns":183177,"checksum":"0b766a1af3246a4c","thermal_before":{"tempC":44,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":44,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"4x1","variant":"coop"}
+{"variant":"coop","grid":"4x1","n":200,"median_ns":3697,"min_ns":3593,"max_ns":7916,"checksum":"0b766a1af3246a4c","thermal_before":{"tempC":43,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":44,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"1x4","variant":"scalar"}
+{"variant":"scalar","grid":"1x4","n":200,"median_ns":155104,"min_ns":154843,"max_ns":185520,"checksum":"0b766a1af3246a4c","thermal_before":{"tempC":43,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":44,"cpu0":787200,"cpu6":883200}}
+{"event":"stage","stage":"dispatch","grid":"1x4","variant":"coop"}
+{"variant":"coop","grid":"1x4","n":200,"median_ns":3697,"min_ns":3593,"max_ns":9218,"checksum":"0b766a1af3246a4c","thermal_before":{"tempC":43,"cpu0":787200,"cpu6":883200},"thermal_after":{"tempC":43,"cpu0":787200,"cpu6":883200}}

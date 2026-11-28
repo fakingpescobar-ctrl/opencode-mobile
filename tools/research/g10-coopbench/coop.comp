@@ -1,0 +1,27 @@
+#version 460
+#extension GL_KHR_cooperative_matrix                    : require
+#extension GL_KHR_memory_scope_semantics                : enable
+#extension GL_EXT_shader_explicit_arithmetic_types_int8  : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int32 : require
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) readonly buffer A { int8_t  data_a[]; };
+layout(binding = 1) readonly buffer B { int8_t  data_b[]; };
+layout(binding = 2) writeonly  buffer C { int32_t data_c[]; };
+
+layout(push_constant) uniform Params { uint grid_n; } p;
+
+void main() {
+    uint tile = gl_WorkGroupID.x + gl_WorkGroupID.y * p.grid_n;
+
+    coopmat<int8_t,  gl_ScopeSubgroup, 64, 32, gl_MatrixUseA>          ma;
+    coopmat<int8_t,  gl_ScopeSubgroup, 32, 64, gl_MatrixUseB>          mb;
+    coopmat<int32_t, gl_ScopeSubgroup, 64, 64, gl_MatrixUseAccumulator> acc =
+        coopmat<int32_t, gl_ScopeSubgroup, 64, 64, gl_MatrixUseAccumulator>(0);
+
+    coopMatLoad(ma, data_a, tile * 64u * 32u, 32u, gl_CooperativeMatrixLayoutRowMajor);
+    coopMatLoad(mb, data_b, 0u,                64u, gl_CooperativeMatrixLayoutRowMajor);
+    acc = coopMatMulAdd(ma, mb, acc);
+    coopMatStore(acc, data_c, tile * 64u * 64u, 64u, gl_CooperativeMatrixLayoutRowMajor);
+}

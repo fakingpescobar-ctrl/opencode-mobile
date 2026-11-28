@@ -1,0 +1,23 @@
+#version 460
+#extension GL_EXT_shader_explicit_arithmetic_types_int8  : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int32 : require
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) readonly buffer A { int8_t  data_a[]; };
+layout(binding = 1) readonly buffer B { int8_t  data_b[]; };
+layout(binding = 2) writeonly  buffer C { int32_t data_c[]; };
+
+layout(push_constant) uniform Params { uint grid_n; } p;
+
+void main() {
+    uint tile = gl_WorkGroupID.x + gl_WorkGroupID.y * p.grid_n;
+    uint row  = tile * 64u + gl_LocalInvocationID.x;
+    for (uint col = 0; col < 64u; ++col) {
+        int acc = 0;
+        for (uint k = 0; k < 32u; ++k) {
+            acc += int(data_a[row * 32u + k]) * int(data_b[k * 64u + col]);
+        }
+        data_c[row * 64u + col] = acc;
+    }
+}
