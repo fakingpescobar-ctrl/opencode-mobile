@@ -40,7 +40,8 @@ jobs:
           SHA="b7867d8ca658563813af666f34b93db87f1b1c7d9d69d97e924c210c7ba33eb8"
           curl -fsSL --retry 2 --max-time 900 -o /tmp/vulkansdk.tar.xz "$URL"
           echo "$SHA  /tmp/vulkansdk.tar.xz" | sha256sum -c -
-          SDK_TOP=$(tar -tf /tmp/vulkansdk.tar.xz | head -n 1 | cut -d/ -f1)
+          tar -tf /tmp/vulkansdk.tar.xz > /tmp/vulkansdk.list
+          SDK_TOP=$(head -n 1 /tmp/vulkansdk.list | cut -d/ -f1)
           test -n "$SDK_TOP" || { echo "пустой SDK tarball"; exit 1; }
           tar -xf /tmp/vulkansdk.tar.xz -C /tmp
           SDK_ROOT="/tmp/$SDK_TOP"
