@@ -54,7 +54,7 @@ jobs:
           echo "$SDK_ROOT/bin" >> "$GITHUB_PATH"
           "$SDK_ROOT/bin/glslc" --version | head -n 2
 
-      - name: Vulkan stub library для aarch64 (из Android NDK)
+      - name: Android NDK (bionic toolchain + Vulkan headers/stub)
         run: |
           set -euo pipefail
           NDK_ROOT=""
@@ -65,77 +65,22 @@ jobs:
           fi
           test -n "$NDK_ROOT" || { echo "Android NDK не найден"; exit 1; }
           LIB="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/33/libvulkan.so"
+          INC="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include"
+          CXX="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
           test -f "$LIB" || { echo "нет aarch64 Vulkan stub: $LIB"; exit 1; }
+          test -f "$INC/vulkan/vulkan.h" || { echo "нет Vulkan headers: $INC"; exit 1; }
+          test -x "$CXX" || { echo "нет clang++: $CXX"; exit 1; }
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
           echo "VULKAN_NDK_LIB=$LIB" >> "$GITHUB_ENV"
+          echo "VULKAN_NDK_INCLUDE=$INC" >> "$GITHUB_ENV"
+          "$CXX" --version | head -n 1
           echo "Vulkan stub: $LIB"
 
-      - name: Zig toolchain (aarch64-linux-musl через zig cc)
+      - name: Bionic toolchain is NDK clang (musl loader cannot load Android Vulkan)
         run: |
           set -euo pipefail
-          if ! command -v zig >/dev/null 2>&1 || ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq zig gcc-aarch64-linux-gnu || true
-          fi
-          if ! command -v zig >/dev/null 2>&1; then
-            ZIG=0.13.0
-            curl -fsSL --max-time 120 -o /tmp/zig.tar.xz \
-              "https://ziglang.org/download/${ZIG}/zig-linux-x86_64-${ZIG}.tar.xz"
-            tar -xf /tmp/zig.tar.xz -C /tmp
-            echo "/tmp/zig-linux-x86_64-${ZIG}" >> $GITHUB_PATH
-          fi
-          if ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
-            echo "aarch64-linux-gnu-gcc не найден"
-            exit 1
-          fi
-          zig version
-          aarch64-linux-gnu-gcc --version | head -n 1
-          cat > /tmp/aarch64-musl-toolchain <<'WRAPPER'
-          #!/usr/bin/env bash
-          set -euo pipefail
-
-          normalize_features() {
-            local rest="$1" f out="" last
-            while :; do
-              f=${rest%%+*}
-              if [ "$rest" = "$f" ]; then last=1; else last=0; fi
-              case "$f" in
-                fp16) f=fullfp16 ;;
-              esac
-              if [ -n "$out" ]; then out="$out+$f"; else out="$f"; fi
-              if [ "$last" -eq 1 ]; then break; fi
-              rest=${rest#*+}
-            done
-            printf '%s' "$out"
-          }
-
-          args=("-target" "aarch64-linux-musl")
-          for arg in "$@"; do
-            case "$arg" in
-              -march=armv8*|-march=armv9*)
-                arch=${arg#-march=}
-                feats=""
-                case "$arch" in
-                  *+*) feats=$(normalize_features "${arch#*+}") ;;
-                esac
-                if [ -n "$feats" ]; then
-                  args+=("-mcpu=generic+$feats")
-                else
-                  args+=("-mcpu=generic")
-                fi
-                ;;
-              *) args+=("$arg") ;;
-            esac
-          done
-
-          case "$(basename "$0")" in
-            *cxx) exec zig c++ "${args[@]}" ;;
-            *) exec zig cc "${args[@]}" ;;
-          esac
-          WRAPPER
-          chmod +x /tmp/aarch64-musl-toolchain
-          ln -sf /tmp/aarch64-musl-toolchain /tmp/aarch64-musl-cc
-          ln -sf /tmp/aarch64-musl-toolchain /tmp/aarch64-musl-cxx
-          echo "TOOLCHAIN READY"
+          echo "Используем NDK clang/bionic: musl-загрузчик не может загрузить bionic libvulkan.so"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_ROOT"
 
       - name: qwentts.cpp source (с ggml-сабмодулем)
         env:
@@ -243,19 +188,17 @@ jobs:
           print("G4 codec8 applied")
           PY
 
-      - name: CMake musl aarch64 + Vulkan
+      - name: CMake Android aarch64 (bionic) + Vulkan
         run: |
           set -euo pipefail
           cd /tmp/qwentts
           cmake -S . -B build \
-            -DCMAKE_SYSTEM_NAME=Linux \
-            -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
-            -DCMAKE_C_COMPILER=/tmp/aarch64-musl-cc \
-            -DCMAKE_CXX_COMPILER=/tmp/aarch64-musl-cxx \
-            -DCMAKE_ASM_COMPILER=/usr/bin/aarch64-linux-gnu-gcc \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-33 \
+            -DANDROID_STL=c++_static \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
             -DCMAKE_BUILD_RPATH='$ORIGIN' \
             -DGGML_NATIVE=OFF \
             -DGGML_STATIC=ON \
@@ -264,6 +207,7 @@ jobs:
             -DGGML_CPU_KLEIDIAI=OFF \
             -DGGML_VULKAN=ON \
             -DVulkan_LIBRARY="$VULKAN_NDK_LIB" \
+            -DVulkan_INCLUDE_DIR="$VULKAN_NDK_INCLUDE" \
             -DGGML_BUILD_TESTS=OFF \
             -DGGML_BUILD_EXAMPLES=OFF \
             -DQWEN_SHARED=ON 2>&1 | tee /tmp/qwentts-cmake-vulkan.log
@@ -299,7 +243,7 @@ jobs:
           jq -n \
             --arg qwen_ref "$QWEN_HEAD" \
             --arg ggml_ref "$GGML_HEAD" \
-            --arg patch "G4 codec8 + ggml QCOM arch gate: KHR coopmat without QCOM conversion; A/B via GGML_VK_DISABLE_COOPMAT" \
+            --arg patch "G4 codec8 + ggml QCOM arch gate: KHR coopmat without QCOM conversion; A/B via GGML_VK_DISABLE_COOPMAT; bionic NDK clang instead of musl (Android Vulkan loader)" \
             --arg coopmat_glslc ON \
             --arg qwen_tts_sha256 "$QWEN_SHA" \
             --arg tar_sha256 "$SHA" \
