@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "GGML_VULKAN: ON"
-          echo "GGML_STATIC: ON, GGML_BACKEND_DL: OFF"
+          echo "GGML_STATIC: OFF (bionic -static ломает .so), GGML_BACKEND_DL: OFF"
           echo "GGML_CPU_KLEIDIAI: OFF (G2 DROP)"
           echo "GGML_CPU_ARM_ARCH: не задаётся (G1d DROP)"
           echo "A/B: GGML_VK_DISABLE_COOPMAT=1 vs unset (один бинарь)"
@@ -208,7 +208,8 @@ jobs:
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_BUILD_RPATH='$ORIGIN' \
             -DGGML_NATIVE=OFF \
-            -DGGML_STATIC=ON \
+            -DGGML_STATIC=OFF \
+            -DBUILD_SHARED_LIBS=ON \
             -DGGML_BACKEND_DL=OFF \
             -DGGML_CPU=ON \
             -DGGML_CPU_KLEIDIAI=OFF \
