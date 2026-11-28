@@ -50,7 +50,10 @@ jobs:
             test -n "$CAND" || { echo "glslc не найден в SDK"; exit 1; }
             SDK_ROOT=$(dirname "$(dirname "$CAND")")
           fi
+          SPIRV_CFG=$(find "$SDK_ROOT" -maxdepth 4 -type f -name SPIRV-HeadersConfig.cmake -print -quit)
+          test -n "$SPIRV_CFG" || { echo "SPIRV-HeadersConfig.cmake не найден в SDK"; exit 1; }
           echo "VULKAN_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG")" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/bin" >> "$GITHUB_PATH"
           "$SDK_ROOT/bin/glslc" --version | head -n 2
 
@@ -208,6 +211,7 @@ jobs:
             -DGGML_VULKAN=ON \
             -DVulkan_LIBRARY="$VULKAN_NDK_LIB" \
             -DVulkan_INCLUDE_DIR="$VULKAN_NDK_INCLUDE" \
+            -DSPIRV-Headers_DIR="$SPIRV_HEADERS_DIR" \
             -DGGML_BUILD_TESTS=OFF \
             -DGGML_BUILD_EXAMPLES=OFF \
             -DQWEN_SHARED=ON 2>&1 | tee /tmp/qwentts-cmake-vulkan.log
