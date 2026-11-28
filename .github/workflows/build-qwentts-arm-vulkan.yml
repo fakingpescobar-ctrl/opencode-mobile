@@ -40,13 +40,14 @@ jobs:
           SHA="b7867d8ca658563813af666f34b93db87f1b1c7d9d69d97e924c210c7ba33eb8"
           curl -fsSL --retry 2 --max-time 900 -o /tmp/vulkansdk.tar.xz "$URL"
           echo "$SHA  /tmp/vulkansdk.tar.xz" | sha256sum -c -
+          SDK_TOP=$(tar -tf /tmp/vulkansdk.tar.xz | head -n 1 | cut -d/ -f1)
+          test -n "$SDK_TOP" || { echo "пустой SDK tarball"; exit 1; }
           tar -xf /tmp/vulkansdk.tar.xz -C /tmp
-          if [ -x /tmp/x86_64/bin/glslc ]; then
-            SDK_ROOT=/tmp/x86_64
-          else
-            GLSLC=$(find /tmp -maxdepth 5 -type f -name glslc -perm -u+x | head -n 1)
-            test -n "$GLSLC" || { echo "glslc не найден в SDK"; exit 1; }
-            SDK_ROOT=$(dirname "$(dirname "$GLSLC")")
+          SDK_ROOT="/tmp/$SDK_TOP"
+          if [ ! -x "$SDK_ROOT/bin/glslc" ]; then
+            CAND=$(find "$SDK_ROOT" -maxdepth 3 -type f -name glslc -perm -u+x -print -quit)
+            test -n "$CAND" || { echo "glslc не найден в SDK"; exit 1; }
+            SDK_ROOT=$(dirname "$(dirname "$CAND")")
           fi
           echo "VULKAN_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/bin" >> "$GITHUB_PATH"
