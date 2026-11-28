@@ -97,7 +97,7 @@
 ## 6. Тепловой и инструментальный контекст
 
 - `sys.thermal.enable=false`, `sys.oplus.high.performance=0`, `vendor.gfx.perf_hint=CL_PERF_HINT_NORMAL_QCOM`, `init.svc.thermal-engine=running`. Тепловая обратная связь в prop'ах выключена → любой замер RTF обязан логировать температуру рядом с метрикой, иначе «выигрыш» легко окажется холодным стартом.
-- На хосте: NDK **27.1.12297006** (clang 19, Vulkan headers + stub `libvulkan.so`, API 21–35), cmake, ninja, git, Python, Node. **Нет** glslc и Vulkan SDK (для shaders ggml-vulkan понадобятся); `vulkaninfo.exe` есть только для хост-GPU и для устройства бесполезен. Zig 0.13 доступен в CI (сборка musl aarch64), но его `-mcpu` модель уже ломала G1c.
+- На хосте: NDK **27.1.12297006** (clang **18.0.2**, Vulkan headers + stub `libvulkan.so`, API 21–35), cmake, ninja, git, Python, Node. Есть свежий `glslc` **v2026.4** из Vulkan SDK 1.4.363.1 (распакован в `C:\Users\BIGBRO\tools\research\vulkan-sdk-extract\Bin`), проверен на coopmat-шейдере `GL_KHR_cooperative_matrix` → SPIR-V 1196 байт; NDK-шер `glslc` из shaderc v2022.3 для coopmat не годен. Hexagon SDK 6.7.0.0 (host tools 21.0.04) распакован в `C:\Users\BIGBRO\tools\research\hexagon-sdk`, но его `hexagon-clang` — Linux ELF: на этом Windows-хосте без WSL (виртуализация выключена) запускается только через GitHub Actions linux-runner. `vulkaninfo.exe` есть только для хост-GPU и для устройства бесполезен. Zig 0.13 доступен в CI (сборка musl aarch64), но его `-mcpu` модель уже ломала G1c.
 
 ## 7. Карта «железо → бэкенд» для двух форков
 
@@ -115,7 +115,7 @@
 
 ## 8. Первые spike-эксперименты (до гейта ≥10%)
 
-1. **CPU ISA, не повторяя G1:** собрать ggml через NDK clang 19 с `-DGGML_CPU_KLEIDIAI=ON -DGGML_CPU_ARM_ARCH=armv9-a+sve2+i8mm+bf16+sme` (не `+sme2`!), проверить `libggml-cpu.so` на наличие символов `kai_run_matmul_clamp_*_sve_*` / `_sme_mopa`, затем `test-backend-ops` и только после этого screening. Дешёвая проверка тулчейна — 20 строк SVE2-dot + SME tile на устройстве: SIGILL/неверный результат виден за минуту.
+1. **CPU ISA, не повторяя G1:** собрать ggml через NDK clang 18.0.2 с `-DGGML_CPU_KLEIDIAI=ON -DGGML_CPU_ARM_ARCH=armv9-a+sve2+i8mm+bf16+sme` (не `+sme2`!), проверить `libggml-cpu.so` на наличие символов `kai_run_matmul_clamp_*_sve_*` / `_sme_mopa`, затем `test-backend-ops` и только после этого screening. Дешёвая проверка тулчейна — 20 строк SVE2-dot + SME tile на устройстве: SIGILL/неверный результат виден за минуту.
 2. **Vulkan:** patched detection (`QUALCOMM_ADRENO` при наличии KHR coopmat) + coopmat matmul `64×64×32` SINT8→SINT16; измерить latency и hang, только потом подключать кодер. Обязателен таймаут: ggml-vulkan на Adreno известен подвесами.
 3. **Affinity (самая дешёвая переменная):** `sched_setaffinity` — кодер на 0–5, AR на 6–7, при том же числе потоков. Это не повтор G3/G4: потоков столько же, меняется только размещение.
 4. **Thermal guard:** в gate-runner рядом с RTF писать `thermal_zone*/temp` и частоты `cpu6/cpufreq/scaling_cur_freq`, `cpu0/...`; сравнивать только одинаковые температурные окна.
