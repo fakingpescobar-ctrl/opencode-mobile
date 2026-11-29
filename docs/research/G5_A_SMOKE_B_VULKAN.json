@@ -1,0 +1,44 @@
+{
+  "ts": "2026-11-29T13:09:34.287Z",
+  "device": "CPH2747",
+  "variant": "g5a-b",
+  "codecEnv": "vulkan",
+  "runtime": "qwentts.cpp 2edb35f tts-server bionic NDK, GGML_VULKAN=ON, ggml ef4555b + QCOM coopmat gate, G5-A codec backend A/B via QWEN_CODEC_BACKEND, 1 resident process",
+  "model": "qwen-talker-0.6b-base-Q4_K_M + qwen-tokenizer-12hz-Q4_K_M.gguf",
+  "startupMs": 3015,
+  "mode": "smoke",
+  "results": [
+    {
+      "label": "cold-first",
+      "run": 1,
+      "variant": "g5a-b",
+      "codecEnv": "vulkan",
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 25459,
+      "thermalBefore": {
+        "ts": 1795957521943,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 883200
+      },
+      "pcmFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g5a-vulkan/out/b/smoke-g5a-b.pcm",
+      "firstPcmMs": 12423,
+      "bytes": 6977280,
+      "audioSec": 145.36,
+      "ms": 252259,
+      "rtf": 1.7354086406164004,
+      "peak": 1,
+      "rms": 0.9687,
+      "thermalAfter": {
+        "ts": 1795957774282,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200
+      },
+      "stderrTail": "peline] Generated 1800 frames (slot 0)\n[Pipeline] Generated 1808 frames (slot 0)\n[Pipeline] Generated 1816 frames (slot 0)\n[Pipeline] EOS at step 1817, stopping (slot 0)\n[Pipeline] Generation done : 1817 frames\n[Perf] PromptBuild 311.8 ms\n[Perf] Prefill 5274.5 ms (T_ctx prefill)\n[Perf] TTFA 7360.2 ms (first frame codes)\n[Perf] TalkerDecode 52935.3 ms (1817 frames, 29.13 ms/frame)\n[Perf] CodePredictor 133890.7 ms (73.69 ms/frame)\n[Perf] HostCompose 250.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 59506.4 ms\n[Perf] Total 252219.8 ms (1817 frames, 102.96 ms/frame AR, audio 145.36 s, RTF 1.735)\n"
+    }
+  ],
+  "serverLogTail": "line] Generated 1152 frames (slot 0)\n[Pipeline] Generated 1160 frames (slot 0)\n[Pipeline] Generated 1168 frames (slot 0)\n[Pipeline] Generated 1176 frames (slot 0)\n[Pipeline] Generated 1184 frames (slot 0)\n[Pipeline] Generated 1192 frames (slot 0)\n[Pipeline] Generated 1200 frames (slot 0)\n[Pipeline] Generated 1208 frames (slot 0)\n[Pipeline] Generated 1216 frames (slot 0)\n[Pipeline] Generated 1224 frames (slot 0)\n[Pipeline] Generated 1232 frames (slot 0)\n[Pipeline] Generated 1240 frames (slot 0)\n[Pipeline] Generated 1248 frames (slot 0)\n[Pipeline] Generated 1256 frames (slot 0)\n[Pipeline] Generated 1264 frames (slot 0)\n[Pipeline] Generated 1272 frames (slot 0)\n[Pipeline] Generated 1280 frames (slot 0)\n[Pipeline] Generated 1288 frames (slot 0)\n[Pipeline] Generated 1296 frames (slot 0)\n[Pipeline] Generated 1304 frames (slot 0)\n[Pipeline] Generated 1312 frames (slot 0)\n[Pipeline] Generated 1320 frames (slot 0)\n[Pipeline] Generated 1328 frames (slot 0)\n[Pipeline] Generated 1336 frames (slot 0)\n[Pipeline] Generated 1344 frames (slot 0)\n[Pipeline] Generated 1352 frames (slot 0)\n[Pipeline] Generated 1360 frames (slot 0)\n[Pipeline] Generated 1368 frames (slot 0)\n[Pipeline] Generated 1376 frames (slot 0)\n[Pipeline] Generated 1384 frames (slot 0)\n[Pipeline] Generated 1392 frames (slot 0)\n[Pipeline] Generated 1400 frames (slot 0)\n[Pipeline] Generated 1408 frames (slot 0)\n[Pipeline] Generated 1416 frames (slot 0)\n[Pipeline] Generated 1424 frames (slot 0)\n[Pipeline] Generated 1432 frames (slot 0)\n[Pipeline] Generated 1440 frames (slot 0)\n[Pipeline] Generated 1448 frames (slot 0)\n[Pipeline] Generated 1456 frames (slot 0)\n[Pipeline] Generated 1464 frames (slot 0)\n[Pipeline] Generated 1472 frames (slot 0)\n[Pipeline] Generated 1480 frames (slot 0)\n[Pipeline] Generated 1488 frames (slot 0)\n[Pipeline] Generated 1496 frames (slot 0)\n[Pipeline] Generated 1504 frames (slot 0)\n[Pipeline] Generated 1512 frames (slot 0)\n[Pipeline] Generated 1520 frames (slot 0)\n[Pipeline] Generated 1528 frames (slot 0)\n[Pipeline] Generated 1536 frames (slot 0)\n[Pipeline] Generated 1544 frames (slot 0)\n[Pipeline] Generated 1552 frames (slot 0)\n[Pipeline] Generated 1560 frames (slot 0)\n[Pipeline] Generated 1568 frames (slot 0)\n[Pipeline] Generated 1576 frames (slot 0)\n[Pipeline] Generated 1584 frames (slot 0)\n[Pipeline] Generated 1592 frames (slot 0)\n[Pipeline] Generated 1600 frames (slot 0)\n[Pipeline] Generated 1608 frames (slot 0)\n[Pipeline] Generated 1616 frames (slot 0)\n[Pipeline] Generated 1624 frames (slot 0)\n[Pipeline] Generated 1632 frames (slot 0)\n[Pipeline] Generated 1640 frames (slot 0)\n[Pipeline] Generated 1648 frames (slot 0)\n[Pipeline] Generated 1656 frames (slot 0)\n[Pipeline] Generated 1664 frames (slot 0)\n[Pipeline] Generated 1672 frames (slot 0)\n[Pipeline] Generated 1680 frames (slot 0)\n[Pipeline] Generated 1688 frames (slot 0)\n[Pipeline] Generated 1696 frames (slot 0)\n[Pipeline] Generated 1704 frames (slot 0)\n[Pipeline] Generated 1712 frames (slot 0)\n[Pipeline] Generated 1720 frames (slot 0)\n[Pipeline] Generated 1728 frames (slot 0)\n[Pipeline] Generated 1736 frames (slot 0)\n[Pipeline] Generated 1744 frames (slot 0)\n[Pipeline] Generated 1752 frames (slot 0)\n[Pipeline] Generated 1760 frames (slot 0)\n[Pipeline] Generated 1768 frames (slot 0)\n[Pipeline] Generated 1776 frames (slot 0)\n[Pipeline] Generated 1784 frames (slot 0)\n[Pipeline] Generated 1792 frames (slot 0)\n[Pipeline] Generated 1800 frames (slot 0)\n[Pipeline] Generated 1808 frames (slot 0)\n[Pipeline] Generated 1816 frames (slot 0)\n[Pipeline] EOS at step 1817, stopping (slot 0)\n[Pipeline] Generation done : 1817 frames\n[Perf] PromptBuild 311.8 ms\n[Perf] Prefill 5274.5 ms (T_ctx prefill)\n[Perf] TTFA 7360.2 ms (first frame codes)\n[Perf] TalkerDecode 52935.3 ms (1817 frames, 29.13 ms/frame)\n[Perf] CodePredictor 133890.7 ms (73.69 ms/frame)\n[Perf] HostCompose 250.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 59506.4 ms\n[Perf] Total 252219.8 ms (1817 frames, 102.96 ms/frame AR, audio 145.36 s, RTF 1.735)\n"
+}
