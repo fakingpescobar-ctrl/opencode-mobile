@@ -342,16 +342,17 @@ jobs:
           done
           BIN_SHA=$(sha256sum qwen-tts qwen-codec tts-server libqwen.so)
           QWEN_SHA=$(sha256sum qwen-tts | cut -d' ' -f1)
+          LIBQWEN_SHA=$(sha256sum libqwen.so | cut -d' ' -f1)
           CPU_LIB=$(find . -maxdepth 3 -name 'libggml-cpu.so.1.0.0' | head -n 1)
           [ -n "$CPU_LIB" ] || { echo "нет libggml-cpu.so.1.0.0" >&2; exit 1; }
           CPU_SHA=$(sha256sum "$CPU_LIB" | cut -d' ' -f1)
           echo "$CPU_SHA  $CPU_LIB"
           # G14 меняет только qwentts-исходник; ggml байт-в-байт как в G4.
-          # base обязан быть тем же бинарём, что G4 codec8; f16 обязан от него
-          # отличаться (иначе патч transconv не попал в сборку). G12/G13 ban-лист.
-          case "$QWEN_SHA" in
-            cc584679*|438ff113*)
-              echo "qwen-tts $QWEN_SHA — это DROP-бинар G12/G13" >&2
+          # causal-trans-conv.h линкуется в libqwen.so, поэтому qwen-tts может
+          # остаться байт-идентичным G4 — доказательство патча это libqwen.so.
+          case "$QWEN_SHA:$LIBQWEN_SHA" in
+            cc584679*|*:cc584679*|438ff113*|*:438ff113*)
+              echo "DROP-бинар G12/G13: qwen=$QWEN_SHA libqwen=$LIBQWEN_SHA" >&2
               exit 1
               ;;
           esac
@@ -362,14 +363,19 @@ jobs:
                   echo "base: qwen-tts байт-идентичен G4 codec8" ;;
                 *) echo "base: qwen-tts $QWEN_SHA != G4 595035cd..." >&2; exit 1 ;;
               esac
+              case "$LIBQWEN_SHA" in
+                cf76c0ae49fe31a4989ccb3c4b3defd661c34429f053d7ecc8b01b3a49a9fe54)
+                  echo "base: libqwen.so байт-идентичен G4" ;;
+                *) echo "base: libqwen.so $LIBQWEN_SHA != G4 cf76c0ae..." >&2; exit 1 ;;
+              esac
               ;;
             f16)
-              case "$QWEN_SHA" in
-                595035cd49902412b1085f5a6cdeec5aa5cdf7ef7ae49f498fb3fa3d3921e202)
-                  echo "f16: qwen-tts совпадает с G4, патч transconv не попал в сборку" >&2
+              case "$LIBQWEN_SHA" in
+                cf76c0ae49fe31a4989ccb3c4b3defd661c34429f053d7ecc8b01b3a49a9fe54)
+                  echo "f16: libqwen.so совпадает с G4, патч transconv не попал в сборку" >&2
                   exit 1
                   ;;
-                *) echo "f16: qwen-tts отличается от G4: $QWEN_SHA" ;;
+                *) echo "f16: libqwen.so отличается от G4: $LIBQWEN_SHA (qwen-tts $QWEN_SHA)" ;;
               esac
               ;;
           esac
@@ -391,6 +397,7 @@ jobs:
             --arg patch "$(case "$VARIANT" in f16) echo 'G14: G4 codec8 + F16 pre-permuted transconv weights' ;; *) echo 'G14 base: G4 codec8 only (F32 transconv weights)' ;; esac)" \
             --arg kleidiai OFF \
             --arg qwen_tts_sha256 "$QWEN_SHA" \
+            --arg libqwen_sha256 "$LIBQWEN_SHA" \
             --arg libggml_cpu_sha256 "$CPU_SHA" \
             --arg tar_sha256 "$SHA" \
             --arg binaries_sha256 "$BIN_SHA" \
@@ -403,6 +410,7 @@ jobs:
               ggml_cpu_kleidiai: $kleidiai,
               flash_attn: "already in baseline via 76ec9de",
               qwen_tts_sha256: $qwen_tts_sha256,
+              libqwen_sha256: $libqwen_sha256,
               libggml_cpu_sha256: $libggml_cpu_sha256,
               tar_sha256: $tar_sha256,
               binaries_sha256: $binaries_sha256,

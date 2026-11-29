@@ -71,9 +71,12 @@
 ## Точка решения и пороги (фиксируются до правок)
 
 1. **Preflight**: SHA бинарей/библиотек/кодека совпали; `qwen-tts` A ==
-   `595035cd49902412b1085f5a6cdeec5aa5cdf7ef7ae49f498fb3fa3d3921e202` (G4),
-   B ≠ G4; `libggml-cpu.so.1.0.0` у обоих == `b0bc63b9...` (G4), то есть ggml
-   не тронут; 0 crash/hang; лог содержит `[Load] Codec backend` с 8 потоками.
+   `595035cd49902412b1085f5a6cdeec5aa5cdf7ef7ae49f498fb3fa3d3921e202` (G4);
+   `libqwen.so` A == `cf76c0ae49fe31a4989ccb3c4b3defd661c34429f053d7ecc8b01b3a49a9fe54`,
+   `libqwen.so` B ≠ G4 (патч `causal-trans-conv.h` линкуется именно в эту
+   библиотеку; `qwen-tts` может остаться байт-идентичным); `libggml-cpu.so.1.0.0`
+   у обоих == `b0bc63b9...` (G4), то есть ggml не тронут; 0 crash/hang; лог
+   содержит `[Load] Codec backend` с 8 потоками.
 2. **Smoke** (1 short, одинаковый текст в A и B): HTTP 200, полный PCM
    `s16le-24000-mono`, 0 crash/hang. Обязателен аудио-guard: сэмплы ±1%,
    peak/rms ±30%, `mean(|A−B|)/peak(A) < 0.3`. Любой FAIL → **DROP** без
@@ -114,7 +117,8 @@
   `wctx_alloc` contiguous. При_drop'е без third attempt.
 - Выигрыш может быть меньше 10%, если bottleneck — patch-buffer im2col, а не
   веса; порог не снижается.
-- Сборка в B обязана отличаться от G4 по SHA `qwen-tts`; совпадение = патч не попал.
+- Сборка в B обязана отличаться от G4 по SHA `libqwen.so`; `qwen-tts` может
+  совпадать, потому что патч линкуется в библиотеку.
 
 ## Steps
 
