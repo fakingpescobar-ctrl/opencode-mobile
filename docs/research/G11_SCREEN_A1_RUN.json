@@ -1,0 +1,193 @@
+{
+  "ts": "2026-11-29T10:52:03.714Z",
+  "device": "CPH2747",
+  "variant": "g11-a1",
+  "coopmatEnv": "1",
+  "runtime": "qwentts.cpp 2edb35f tts-server arm64 musl, GGML_VULKAN=ON, ggml ef4555b + QCOM coopmat arch gate, G4 codec8, 1 resident process",
+  "model": "qwen-talker-0.6b-base-Q4_K_M + qwen-tokenizer-12hz-Q4_K_M.gguf",
+  "startupMs": 2009,
+  "mode": "screen",
+  "results": [
+    {
+      "label": "screen-short",
+      "run": 1,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795946946284,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200
+      },
+      "firstPcmMs": 6489,
+      "bytes": 7292160,
+      "audioSec": 151.92,
+      "ms": 376258,
+      "rtf": 2.476685097419695,
+      "peak": 0.8039,
+      "rms": 0.0241,
+      "thermalAfter": {
+        "ts": 1795947322520,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "stderrTail": "peline] Generated 1880 frames (slot 0)\n[Pipeline] Generated 1888 frames (slot 0)\n[Pipeline] Generated 1896 frames (slot 0)\n[Pipeline] EOS at step 1899, stopping (slot 0)\n[Pipeline] Generation done : 1899 frames\n[Perf] PromptBuild 275.2 ms\n[Perf] Prefill 4492.8 ms (T_ctx prefill)\n[Perf] TTFA 6197.9 ms (first frame codes)\n[Perf] TalkerDecode 46392.0 ms (1899 frames, 24.43 ms/frame)\n[Perf] CodePredictor 114122.9 ms (60.10 ms/frame)\n[Perf] HostCompose 224.1 ms (c0 sample + next emb)\n[Perf] CodecDecode 210592.4 ms\n[Perf] Total 376175.6 ms (1899 frames, 84.64 ms/frame AR, audio 151.92 s, RTF 2.476)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 2,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795947322566,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "firstPcmMs": 638,
+      "bytes": 5287680,
+      "audioSec": 110.16,
+      "ms": 303411,
+      "rtf": 2.7542755991285404,
+      "peak": 1,
+      "rms": 0.0246,
+      "thermalAfter": {
+        "ts": 1795947625987,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "stderrTail": "[Pipeline] Generated 1360 frames (slot 0)\n[Pipeline] Generated 1368 frames (slot 0)\n[Pipeline] Generated 1376 frames (slot 0)\n[Pipeline] EOS at step 1377, stopping (slot 0)\n[Pipeline] Generation done : 1377 frames\n[Perf] PromptBuild 8.8 ms\n[Perf] Prefill 338.6 ms (T_ctx prefill)\n[Perf] TTFA 420.6 ms (first frame codes)\n[Perf] TalkerDecode 39783.2 ms (1377 frames, 28.89 ms/frame)\n[Perf] CodePredictor 101575.8 ms (73.77 ms/frame)\n[Perf] HostCompose 175.2 ms (c0 sample + next emb)\n[Perf] CodecDecode 161425.4 ms\n[Perf] Total 303365.6 ms (1377 frames, 102.78 ms/frame AR, audio 110.16 s, RTF 2.754)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 3,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795947626033,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "firstPcmMs": 876,
+      "bytes": 7161600,
+      "audioSec": 149.2,
+      "ms": 418474,
+      "rtf": 2.8047855227882037,
+      "peak": 0.9362,
+      "rms": 0.0244,
+      "thermalAfter": {
+        "ts": 1795948044520,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "stderrTail": "[Pipeline] Generated 1848 frames (slot 0)\n[Pipeline] Generated 1856 frames (slot 0)\n[Pipeline] Generated 1864 frames (slot 0)\n[Pipeline] EOS at step 1865, stopping (slot 0)\n[Pipeline] Generation done : 1865 frames\n[Perf] PromptBuild 2.0 ms\n[Perf] Prefill 299.5 ms (T_ctx prefill)\n[Perf] TTFA 372.2 ms (first frame codes)\n[Perf] TalkerDecode 55330.6 ms (1865 frames, 29.67 ms/frame)\n[Perf] CodePredictor 137547.5 ms (73.75 ms/frame)\n[Perf] HostCompose 236.9 ms (c0 sample + next emb)\n[Perf] CodecDecode 224930.2 ms\n[Perf] Total 418428.1 ms (1865 frames, 103.55 ms/frame AR, audio 149.20 s, RTF 2.804)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 1,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╕╨▓╨╡╤В! ╨п ╨┐╤А╨╛╨▓╨╡╤А╤П╤О ╨╗╨╛╨║╨░╨╗",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795948044566,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "firstPcmMs": 1579,
+      "bytes": 7864320,
+      "audioSec": 163.84,
+      "ms": 454365,
+      "rtf": 2.773223876953125,
+      "peak": 0.8717,
+      "rms": 0.0239,
+      "thermalAfter": {
+        "ts": 1795948498929,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "stderrTail": "\n[Pipeline] Generated 2024 frames (slot 0)\n[Pipeline] Generated 2032 frames (slot 0)\n[Pipeline] Generated 2040 frames (slot 0)\n[Pipeline] Generated 2048 frames (slot 0)\n[Pipeline] Generation done : 2048 frames\n[Perf] PromptBuild 293.8 ms\n[Perf] Prefill 1039.6 ms (T_ctx prefill)\n[Perf] TTFA 1408.2 ms (first frame codes)\n[Perf] TalkerDecode 61358.4 ms (2048 frames, 29.96 ms/frame)\n[Perf] CodePredictor 150979.9 ms (73.72 ms/frame)\n[Perf] HostCompose 257.8 ms (c0 sample + next emb)\n[Perf] CodecDecode 240304.8 ms\n[Perf] Total 454318.9 ms (2048 frames, 103.81 ms/frame AR, audio 163.84 s, RTF 2.773)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 2,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╕╨▓╨╡╤В! ╨п ╨┐╤А╨╛╨▓╨╡╤А╤П╤О ╨╗╨╛╨║╨░╨╗",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795948499004,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 1267200
+      },
+      "firstPcmMs": 2319,
+      "bytes": 7864320,
+      "audioSec": 163.84,
+      "ms": 510781,
+      "rtf": 3.117559814453125,
+      "peak": 0.9266,
+      "rms": 0.0244,
+      "thermalAfter": {
+        "ts": 1795949009784,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "stderrTail": ")\n[Pipeline] Generated 2024 frames (slot 0)\n[Pipeline] Generated 2032 frames (slot 0)\n[Pipeline] Generated 2040 frames (slot 0)\n[Pipeline] Generated 2048 frames (slot 0)\n[Pipeline] Generation done : 2048 frames\n[Perf] PromptBuild 15.6 ms\n[Perf] Prefill 1646.0 ms (T_ctx prefill)\n[Perf] TTFA 1734.8 ms (first frame codes)\n[Perf] TalkerDecode 73655.9 ms (2048 frames, 35.96 ms/frame)\n[Perf] CodePredictor 177614.5 ms (86.73 ms/frame)\n[Perf] HostCompose 258.4 ms (c0 sample + next emb)\n[Perf] CodecDecode 257390.1 ms\n[Perf] Total 510714.2 ms (2048 frames, 122.82 ms/frame AR, audio 163.84 s, RTF 3.117)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 3,
+      "variant": "g11-a1",
+      "coopmatEnv": "1",
+      "text": "╨Я╤А╨╕╨▓╨╡╤В! ╨п ╨┐╤А╨╛╨▓╨╡╤А╤П╤О ╨╗╨╛╨║╨░╨╗",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 23454,
+      "thermalBefore": {
+        "ts": 1795949009827,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "firstPcmMs": 2201,
+      "bytes": 7864320,
+      "audioSec": 163.84,
+      "ms": 513861,
+      "rtf": 3.136358642578125,
+      "peak": 0.8162,
+      "rms": 0.0235,
+      "thermalAfter": {
+        "ts": 1795949523711,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "stderrTail": ")\n[Pipeline] Generated 2024 frames (slot 0)\n[Pipeline] Generated 2032 frames (slot 0)\n[Pipeline] Generated 2040 frames (slot 0)\n[Pipeline] Generated 2048 frames (slot 0)\n[Pipeline] Generation done : 2048 frames\n[Perf] PromptBuild 19.0 ms\n[Perf] Prefill 1927.5 ms (T_ctx prefill)\n[Perf] TTFA 2030.3 ms (first frame codes)\n[Perf] TalkerDecode 75412.2 ms (2048 frames, 36.82 ms/frame)\n[Perf] CodePredictor 181387.3 ms (88.57 ms/frame)\n[Perf] HostCompose 278.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 254670.2 ms\n[Perf] Total 513813.9 ms (2048 frames, 125.53 ms/frame AR, audio 163.84 s, RTF 3.136)\n"
+    }
+  ],
+  "serverLogTail": "[Pipeline] Generated 1376 frames (slot 0)\n[Pipeline] Generated 1384 frames (slot 0)\n[Pipeline] Generated 1392 frames (slot 0)\n[Pipeline] Generated 1400 frames (slot 0)\n[Pipeline] Generated 1408 frames (slot 0)\n[Pipeline] Generated 1416 frames (slot 0)\n[Pipeline] Generated 1424 frames (slot 0)\n[Pipeline] Generated 1432 frames (slot 0)\n[Pipeline] Generated 1440 frames (slot 0)\n[Pipeline] Generated 1448 frames (slot 0)\n[Pipeline] Generated 1456 frames (slot 0)\n[Pipeline] Generated 1464 frames (slot 0)\n[Pipeline] Generated 1472 frames (slot 0)\n[Pipeline] Generated 1480 frames (slot 0)\n[Pipeline] Generated 1488 frames (slot 0)\n[Pipeline] Generated 1496 frames (slot 0)\n[Pipeline] Generated 1504 frames (slot 0)\n[Pipeline] Generated 1512 frames (slot 0)\n[Pipeline] Generated 1520 frames (slot 0)\n[Pipeline] Generated 1528 frames (slot 0)\n[Pipeline] Generated 1536 frames (slot 0)\n[Pipeline] Generated 1544 frames (slot 0)\n[Pipeline] Generated 1552 frames (slot 0)\n[Pipeline] Generated 1560 frames (slot 0)\n[Pipeline] Generated 1568 frames (slot 0)\n[Pipeline] Generated 1576 frames (slot 0)\n[Pipeline] Generated 1584 frames (slot 0)\n[Pipeline] Generated 1592 frames (slot 0)\n[Pipeline] Generated 1600 frames (slot 0)\n[Pipeline] Generated 1608 frames (slot 0)\n[Pipeline] Generated 1616 frames (slot 0)\n[Pipeline] Generated 1624 frames (slot 0)\n[Pipeline] Generated 1632 frames (slot 0)\n[Pipeline] Generated 1640 frames (slot 0)\n[Pipeline] Generated 1648 frames (slot 0)\n[Pipeline] Generated 1656 frames (slot 0)\n[Pipeline] Generated 1664 frames (slot 0)\n[Pipeline] Generated 1672 frames (slot 0)\n[Pipeline] Generated 1680 frames (slot 0)\n[Pipeline] Generated 1688 frames (slot 0)\n[Pipeline] Generated 1696 frames (slot 0)\n[Pipeline] Generated 1704 frames (slot 0)\n[Pipeline] Generated 1712 frames (slot 0)\n[Pipeline] Generated 1720 frames (slot 0)\n[Pipeline] Generated 1728 frames (slot 0)\n[Pipeline] Generated 1736 frames (slot 0)\n[Pipeline] Generated 1744 frames (slot 0)\n[Pipeline] Generated 1752 frames (slot 0)\n[Pipeline] Generated 1760 frames (slot 0)\n[Pipeline] Generated 1768 frames (slot 0)\n[Pipeline] Generated 1776 frames (slot 0)\n[Pipeline] Generated 1784 frames (slot 0)\n[Pipeline] Generated 1792 frames (slot 0)\n[Pipeline] Generated 1800 frames (slot 0)\n[Pipeline] Generated 1808 frames (slot 0)\n[Pipeline] Generated 1816 frames (slot 0)\n[Pipeline] Generated 1824 frames (slot 0)\n[Pipeline] Generated 1832 frames (slot 0)\n[Pipeline] Generated 1840 frames (slot 0)\n[Pipeline] Generated 1848 frames (slot 0)\n[Pipeline] Generated 1856 frames (slot 0)\n[Pipeline] Generated 1864 frames (slot 0)\n[Pipeline] Generated 1872 frames (slot 0)\n[Pipeline] Generated 1880 frames (slot 0)\n[Pipeline] Generated 1888 frames (slot 0)\n[Pipeline] Generated 1896 frames (slot 0)\n[Pipeline] Generated 1904 frames (slot 0)\n[Pipeline] Generated 1912 frames (slot 0)\n[Pipeline] Generated 1920 frames (slot 0)\n[Pipeline] Generated 1928 frames (slot 0)\n[Pipeline] Generated 1936 frames (slot 0)\n[Pipeline] Generated 1944 frames (slot 0)\n[Pipeline] Generated 1952 frames (slot 0)\n[Pipeline] Generated 1960 frames (slot 0)\n[Pipeline] Generated 1968 frames (slot 0)\n[Pipeline] Generated 1976 frames (slot 0)\n[Pipeline] Generated 1984 frames (slot 0)\n[Pipeline] Generated 1992 frames (slot 0)\n[Pipeline] Generated 2000 frames (slot 0)\n[Pipeline] Generated 2008 frames (slot 0)\n[Pipeline] Generated 2016 frames (slot 0)\n[Pipeline] Generated 2024 frames (slot 0)\n[Pipeline] Generated 2032 frames (slot 0)\n[Pipeline] Generated 2040 frames (slot 0)\n[Pipeline] Generated 2048 frames (slot 0)\n[Pipeline] Generation done : 2048 frames\n[Perf] PromptBuild 19.0 ms\n[Perf] Prefill 1927.5 ms (T_ctx prefill)\n[Perf] TTFA 2030.3 ms (first frame codes)\n[Perf] TalkerDecode 75412.2 ms (2048 frames, 36.82 ms/frame)\n[Perf] CodePredictor 181387.3 ms (88.57 ms/frame)\n[Perf] HostCompose 278.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 254670.2 ms\n[Perf] Total 513813.9 ms (2048 frames, 125.53 ms/frame AR, audio 163.84 s, RTF 3.136)\n"
+}

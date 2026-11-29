@@ -1,0 +1,125 @@
+{
+  "ts": "2026-11-29T11:24:19.091Z",
+  "device": "CPH2747",
+  "variant": "g11-b",
+  "coopmatEnv": "unset",
+  "mode": "screen",
+  "port": 4222,
+  "results": [
+    {
+      "label": "screen-short",
+      "run": 1,
+      "variant": "g11-b",
+      "coopmatEnv": "unset",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 4346,
+      "thermalBefore": {
+        "ts": 1795949558364,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200
+      },
+      "firstPcmMs": 6349,
+      "bytes": 6931200,
+      "audioSec": 144.4,
+      "ms": 456263,
+      "rtf": 3.159716066481994,
+      "peak": 0.8441,
+      "rms": 0.0243,
+      "thermalAfter": {
+        "ts": 1795950014637,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "stderrTail": "eline] Generated 1784 frames (slot 0)\n[Pipeline] Generated 1792 frames (slot 0)\n[Pipeline] Generated 1800 frames (slot 0)\n[Pipeline] EOS at step 1805, stopping (slot 0)\n[Pipeline] Generation done : 1805 frames\n[Perf] PromptBuild 297.7 ms\n[Perf] Prefill 4265.8 ms (T_ctx prefill)\n[Perf] TTFA 6089.3 ms (first frame codes)\n[Perf] TalkerDecode 65905.7 ms (1805 frames, 36.51 ms/frame)\n[Perf] CodePredictor 161307.4 ms (89.37 ms/frame)\n[Perf] HostCompose 240.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 224047.8 ms\n[Perf] Total 456187.9 ms (1805 frames, 126.01 ms/frame AR, audio 144.40 s, RTF 3.159)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 2,
+      "variant": "g11-b",
+      "coopmatEnv": "unset",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 4346,
+      "thermalBefore": {
+        "ts": 1795950014701,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "firstPcmMs": 922,
+      "bytes": 7322880,
+      "audioSec": 152.56,
+      "ms": 478390,
+      "rtf": 3.1357498689040377,
+      "peak": 0.8095,
+      "rms": 0.0242,
+      "thermalAfter": {
+        "ts": 1795950493077,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "stderrTail": "[Pipeline] Generated 1888 frames (slot 0)\n[Pipeline] Generated 1896 frames (slot 0)\n[Pipeline] Generated 1904 frames (slot 0)\n[Pipeline] EOS at step 1907, stopping (slot 0)\n[Pipeline] Generation done : 1907 frames\n[Perf] PromptBuild 2.2 ms\n[Perf] Prefill 317.1 ms (T_ctx prefill)\n[Perf] TTFA 400.0 ms (first frame codes)\n[Perf] TalkerDecode 69159.5 ms (1907 frames, 36.27 ms/frame)\n[Perf] CodePredictor 168846.1 ms (88.54 ms/frame)\n[Perf] HostCompose 258.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 239623.2 ms\n[Perf] Total 478324.4 ms (1907 frames, 124.94 ms/frame AR, audio 152.56 s, RTF 3.135)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 3,
+      "variant": "g11-b",
+      "coopmatEnv": "unset",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 4346,
+      "thermalBefore": {
+        "ts": 1795950493142,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 1382400
+      },
+      "firstPcmMs": 1129,
+      "bytes": 7196160,
+      "audioSec": 149.92,
+      "ms": 469207,
+      "rtf": 3.1297158484525083,
+      "peak": 0.6839,
+      "rms": 0.0234,
+      "thermalAfter": {
+        "ts": 1795950962332,
+        "tempC": 95,
+        "cpu0MHz": 1324800,
+        "cpu6MHz": 883200
+      },
+      "stderrTail": "[Pipeline] Generated 1856 frames (slot 0)\n[Pipeline] Generated 1864 frames (slot 0)\n[Pipeline] Generated 1872 frames (slot 0)\n[Pipeline] EOS at step 1874, stopping (slot 0)\n[Pipeline] Generation done : 1874 frames\n[Perf] PromptBuild 2.5 ms\n[Perf] Prefill 381.0 ms (T_ctx prefill)\n[Perf] TTFA 466.2 ms (first frame codes)\n[Perf] TalkerDecode 67870.3 ms (1874 frames, 36.22 ms/frame)\n[Perf] CodePredictor 165871.2 ms (88.51 ms/frame)\n[Perf] HostCompose 248.0 ms (c0 sample + next emb)\n[Perf] CodecDecode 234662.8 ms\n[Perf] Total 469140.2 ms (1874 frames, 124.86 ms/frame AR, audio 149.92 s, RTF 3.129)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 1,
+      "variant": "g11-b",
+      "coopmatEnv": "unset",
+      "text": "╨Я╤А╨╕╨▓╨╡╤В! ╨п ╨┐╤А╨╛╨▓╨╡╤А╤П╤О ╨╗╨╛╨║╨░╨╗",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 4346,
+      "thermalBefore": {
+        "ts": 1795950962389,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200
+      },
+      "err": "TypeError: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()",
+      "ms": 496712,
+      "thermalAfter": {
+        "ts": 1795951459090,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 1382400
+      },
+      "stderrTail": "es (slot 0)\n[Pipeline] Generated 1864 frames (slot 0)\n[Pipeline] Generated 1872 frames (slot 0)\n[Pipeline] Generated 1880 frames (slot 0)\n[Pipeline] Generated 1888 frames (slot 0)\n[Pipeline] Generated 1896 frames (slot 0)\n[Pipeline] Generated 1904 frames (slot 0)\n[Pipeline] Generated 1912 frames (slot 0)\n[Pipeline] Generated 1920 frames (slot 0)\n[Pipeline] Generated 1928 frames (slot 0)\n[Pipeline] Generated 1936 frames (slot 0)\n[Pipeline] Generated 1944 frames (slot 0)\n[Pipeline] Generated 1952 frames (slot 0)\n[Pipeline] Generated 1960 frames (slot 0)\n[Pipeline] Generated 1968 frames (slot 0)\n"
+    }
+  ]
+}
