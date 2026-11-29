@@ -1,0 +1,59 @@
+{
+  "ts": "2026-11-29T14:24:39.770Z",
+  "device": "CPH2747",
+  "variant": "g13-a1",
+  "codecEnv": "cpu8",
+  "runtime": "qwentts.cpp 2edb35f tts-server bionic NDK, GGML_VULKAN=ON, ggml ef4555b + QCOM coopmat gate, G13 codec backend A/B via QWEN_CODEC_BACKEND, separate stream_sched, 1 resident process",
+  "model": "qwen-talker-0.6b-base-Q4_K_M + qwen-tokenizer-12hz-Q4_K_M.gguf",
+  "mode": "smoke",
+  "results": [
+    {
+      "label": "cold-first",
+      "run": 1,
+      "variant": "g13-a1",
+      "codecEnv": "cpu8",
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 883,
+      "thermalBefore": {
+        "ts": 1795961798193,
+        "tempC": 95,
+        "cpu0MHz": 384000,
+        "cpu6MHz": 883200,
+        "rssKB": 2120724
+      },
+      "pcmFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g13-vulkan-stream-sched/out/a1/smoke-g13-a1.pcm",
+      "firstPcmMs": 30039,
+      "bytes": 6946560,
+      "audioSec": 144.72,
+      "ms": 481553,
+      "rtf": 3.327480652294085,
+      "peak": 0.9818,
+      "rms": 0.0236,
+      "thermalAfter": {
+        "ts": 1795962279768,
+        "tempC": 95,
+        "cpu0MHz": 1785600,
+        "cpu6MHz": 1497600,
+        "rssKB": 2217860
+      },
+      "stderrTail": "[Pipeline] Generated 1800 frames (slot 0)\n[Pipeline] Generated 1808 frames (slot 0)\n[Pipeline] EOS at step 1809, stopping (slot 0)\n[Pipeline] Generation done : 1809 frames\n[Perf] PromptBuild 1317.5 ms\n[Perf] Prefill 22074.2 ms (T_ctx prefill)\n[Perf] TTFA 29191.1 ms (first frame codes)\n[Perf] TalkerDecode 58302.6 ms (1809 frames, 32.23 ms/frame)\n[Perf] CodePredictor 138284.1 ms (76.44 ms/frame)\n[Perf] HostCompose 237.8 ms (c0 sample + next emb)\n[Perf] CodecDecode 261199.0 ms\n[Perf] Total 481501.7 ms (1809 frames, 108.80 ms/frame AR, audio 144.72 s, RTF 3.3)\n"
+    }
+  ],
+  "serverLogFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g13-vulkan-stream-sched/out/a1/server-g13-a1.log",
+  "audioGuard": {
+    "vs": "g13-b",
+    "samplesA": 3473280,
+    "samplesB": 3471360,
+    "samplesDiffPct": 0.06,
+    "peakA": 0.9818,
+    "peakB": 1.0,
+    "peakDiffPct": 1.85,
+    "rmsA": 0.0236,
+    "rmsB": 0.9687,
+    "rmsDiffPct": 4001.01,
+    "madOverPeakA": 0.9714,
+    "verdict": "FAIL"
+  }
+}
