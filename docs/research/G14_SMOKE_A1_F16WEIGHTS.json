@@ -1,0 +1,48 @@
+{
+  "ts": "2026-11-29T16:19:45.415Z",
+  "device": "CPH2747",
+  "variant": "g14-a1",
+  "codecEnv": "unset",
+  "runtime": "qwentts.cpp 2edb35f tts-server bionic NDK, GGML_VULKAN=ON, ggml ef4555b + QCOM coopmat gate, G13 codec backend A/B via QWEN_CODEC_BACKEND, separate stream_sched, 1 resident process",
+  "model": "qwen-talker-0.6b-base-Q4_K_M + qwen-tokenizer-12hz-Q4_K_M.gguf",
+  "startupMs": 2018,
+  "mode": "smoke",
+  "results": [
+    {
+      "label": "cold-first",
+      "run": 1,
+      "variant": "g14-a1",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 26352,
+      "thermalBefore": {
+        "ts": 1795969181887,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2534752
+      },
+      "pcmFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g14-transconv-f16/out/a1/smoke-g14-a1.pcm",
+      "firstPcmMs": 547,
+      "bytes": 84480,
+      "audioSec": 1.76,
+      "ms": 3551,
+      "rtf": 2.0176136363636363,
+      "peak": 0.2189,
+      "rms": 0.0309,
+      "thermalAfter": {
+        "ts": 1795969185414,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620952
+      },
+      "stderrTail": ".5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] EOS at step 22, stopping (slot 0)\n[Pipeline] Generation done : 22 frames\n[Perf] PromptBuild 7.1 ms\n[Perf] Prefill 279.5 ms (T_ctx prefill)\n[Perf] TTFA 350.2 ms (first frame codes)\n[Perf] TalkerDecode 594.2 ms (22 frames, 27.01 ms/frame)\n[Perf] CodePredictor 993.3 ms (45.15 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1563.1 ms\n[Perf] Total 3458.9 ms (22 frames, 72.22 ms/frame AR, audio 1.76 s, RTF 1.965)\n"
+    }
+  ],
+  "serverLogFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g14-transconv-f16/out/a1/server-g14-a1.log",
+  "serverLogTail": "[Qwen] qwentts.cpp 2edb35f (2026-11-17)\n[GGML] load_backend: failed to load /data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g14-transconv-f16/bin-base: Error loading shared library /data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g14-transconv-f16/bin-base: Is a directory\n[Load] Talker backend: CPU (CPU threads: 4)\n[GGUF] /data/user/0/org.opencode.mobile.debug/files/qwen3-tts-06b-bench/models/qwen-talker-0.6b-base-Q4_K_M.gguf: 478 tensors, data at offset 5954400\n[WeightCtx] Loaded 316 tensors, 487.5 MB into backend\n[Talker] Loaded: 28 layers, hidden 1024, heads 16/8, head_dim 128, FFN 3072, RoPE theta 1000000, mrope sections [24,20,20] interleaved=0\n[WeightCtx] Loaded 86 tensors, 83.7 MB into backend\n[CodePredictor] Loaded: 5 layers, hidden 1024, heads 16/8, head_dim 128, FFN 3072, RoPE theta 1000000, 15 acoustic codebooks (vocab 2048 each), mtp_proj identity\n[Load] Codec backend: CPU (CPU threads: 8)\n[GGUF] /data/user/0/org.opencode.mobile.debug/files/qwen3-tts-06b-bench/models/qwen-tokenizer-12hz-Q4_K_M.gguf: 398 tensors, data at offset 29760\n[WeightCtx] Loaded 18 tensors, 33.0 MB into backend\n[Quantizer] Loaded: 16 codebooks (1 semantic + 15 acoustic), 2048 entries x 256 dim, hidden 512\n[WeightCtx] Loaded 93 tensors, 16.4 MB into backend\n[Transformer] Loaded: 8 layers, hidden 512, heads 16/16, head_dim 64, FFN 1024, RoPE theta 10000, sliding window 72\n[WeightCtx] Loaded 22 tensors, 25.1 MB into backend\n[Upsample] Loaded: 2 blocks (2x ratio per block), channels 1024, dwconv kernel 7\n[WeightCtx] Loaded 118 tensors, 142.9 MB into backend\n[DAC] Loaded: 4 blocks (strides 8/5/4/3), 24 kHz mono out, weights 142.9 MB\n[WeightCtx] Loaded 2 tensors, 3.0 MB into backend\n[Pipeline] Ready: hop 1920 samples @ 24000 Hz mono, 16 codebooks @ 12.5 Hz\n[KVCache] Allocated: 28 layers, 8 KV heads, head_dim 128, max_seq_len 4096, 1 sets -> 896 MB\n[KVCache] Allocated: 5 layers, 8 KV heads, head_dim 128, max_seq_len 16, 1 sets -> 0 MB\n[Pipeline] Loaded: arch=0b6 variant=base tokenizer=qwen3_tts_tokenizer_12hz codebooks=16 speaker_encoder=deferred speakers=0 fa=off clamp_fp16=off max_batch=1\n[BPE] Loaded from GGUF: 151676 vocab, 151291 merges, eos_id=151643\n[BPE] Registered 5 arch special tokens (total specials=6)\n[Qwen] Compute worker started (max_batch=1)\n[Server] model qwen06b-arm-research\n[Server] listening on 127.0.0.1:4231\n[Prompt] Built: 13 ids, N_text=5, N_instruct=0, T_ctx=15, hidden=1024, lang=russian (id=2069), speaker=none (id=-1) ref_spk_emb=no icl=no\n[KVCache] Allocated: 8 layers, 16 KV heads, head_dim 64, max_seq_len 128, 2 sets -> 16 MB\n[Pipeline] Codec stream state ready: 21 conv contexts, KV ring 128, 2 sets (1 staging)\n[Batch] Admit slot=0 T_ctx=15 prefill=279.5 ms build=7.1 ms (stall for 0 active slots)\n[Sample] step=0 c0=1995 u=0.5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] EOS at step 22, stopping (slot 0)\n[Pipeline] Generation done : 22 frames\n[Perf] PromptBuild 7.1 ms\n[Perf] Prefill 279.5 ms (T_ctx prefill)\n[Perf] TTFA 350.2 ms (first frame codes)\n[Perf] TalkerDecode 594.2 ms (22 frames, 27.01 ms/frame)\n[Perf] CodePredictor 993.3 ms (45.15 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1563.1 ms\n[Perf] Total 3458.9 ms (22 frames, 72.22 ms/frame AR, audio 1.76 s, RTF 1.965)\n"
+}

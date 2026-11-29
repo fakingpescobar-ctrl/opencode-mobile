@@ -1,0 +1,212 @@
+{
+  "ts": "2026-11-29T16:25:02.048Z",
+  "device": "CPH2747",
+  "variant": "g14-a2",
+  "codecEnv": "unset",
+  "runtime": "qwentts.cpp 2edb35f tts-server bionic NDK, GGML_VULKAN=ON, ggml ef4555b + QCOM coopmat gate, G13 codec backend A/B via QWEN_CODEC_BACKEND, separate stream_sched, 1 resident process",
+  "model": "qwen-talker-0.6b-base-Q4_K_M + qwen-tokenizer-12hz-Q4_K_M.gguf",
+  "startupMs": 2015,
+  "mode": "screen",
+  "results": [
+    {
+      "label": "screen-short",
+      "run": 1,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969444411,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2534504
+      },
+      "firstPcmMs": 547,
+      "bytes": 84480,
+      "audioSec": 1.76,
+      "ms": 3675,
+      "rtf": 2.0880681818181817,
+      "peak": 0.2189,
+      "rms": 0.0309,
+      "thermalAfter": {
+        "ts": 1795969448072,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "stderrTail": "5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] EOS at step 22, stopping (slot 0)\n[Pipeline] Generation done : 22 frames\n[Perf] PromptBuild 7.2 ms\n[Perf] Prefill 283.5 ms (T_ctx prefill)\n[Perf] TTFA 357.2 ms (first frame codes)\n[Perf] TalkerDecode 632.0 ms (22 frames, 28.73 ms/frame)\n[Perf] CodePredictor 1035.3 ms (47.06 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1601.2 ms\n[Perf] Total 3581.8 ms (22 frames, 75.85 ms/frame AR, audio 1.76 s, RTF 2.035)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 2,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969448142,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "firstPcmMs": 510,
+      "bytes": 84480,
+      "audioSec": 1.76,
+      "ms": 3632,
+      "rtf": 2.0636363636363635,
+      "peak": 0.2189,
+      "rms": 0.0309,
+      "thermalAfter": {
+        "ts": 1795969451776,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "stderrTail": "245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] EOS at step 22, stopping (slot 0)\n[Pipeline] Generation done : 22 frames\n[Perf] PromptBuild 11.0 ms\n[Perf] Prefill 295.2 ms (T_ctx prefill)\n[Perf] TTFA 354.8 ms (first frame codes)\n[Perf] TalkerDecode 629.4 ms (22 frames, 28.61 ms/frame)\n[Perf] CodePredictor 1041.3 ms (47.33 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1582.2 ms\n[Perf] Total 3562.5 ms (22 frames, 76.00 ms/frame AR, audio 1.76 s, RTF 2.024)\n"
+    },
+    {
+      "label": "screen-short",
+      "run": 3,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Проверка связи.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969451853,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "firstPcmMs": 519,
+      "bytes": 84480,
+      "audioSec": 1.76,
+      "ms": 3622,
+      "rtf": 2.0579545454545456,
+      "peak": 0.2189,
+      "rms": 0.0309,
+      "thermalAfter": {
+        "ts": 1795969455453,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "stderrTail": "245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] EOS at step 22, stopping (slot 0)\n[Pipeline] Generation done : 22 frames\n[Perf] PromptBuild 10.0 ms\n[Perf] Prefill 294.3 ms (T_ctx prefill)\n[Perf] TTFA 352.6 ms (first frame codes)\n[Perf] TalkerDecode 641.9 ms (22 frames, 29.18 ms/frame)\n[Perf] CodePredictor 1045.0 ms (47.50 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1548.8 ms\n[Perf] Total 3543.4 ms (22 frames, 76.74 ms/frame AR, audio 1.76 s, RTF 2.013)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 1,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Привет! Я проверяю локал",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969455528,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2620704
+      },
+      "firstPcmMs": 1069,
+      "bytes": 384000,
+      "audioSec": 8,
+      "ms": 15452,
+      "rtf": 1.9315,
+      "peak": 0.4654,
+      "rms": 0.0789,
+      "thermalAfter": {
+        "ts": 1795969470972,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2622016
+      },
+      "stderrTail": " 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 27.1 ms\n[Perf] Prefill 834.3 ms (T_ctx prefill)\n[Perf] TTFA 909.6 ms (first frame codes)\n[Perf] TalkerDecode 2880.5 ms (100 frames, 28.80 ms/frame)\n[Perf] CodePredictor 4745.8 ms (47.46 ms/frame)\n[Perf] HostCompose 5.6 ms (c0 sample + next emb)\n[Perf] CodecDecode 6878.3 ms\n[Perf] Total 15375.8 ms (100 frames, 76.32 ms/frame AR, audio 8.00 s, RTF 1.922)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 2,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Привет! Я проверяю локал",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969471054,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2622016
+      },
+      "firstPcmMs": 1082,
+      "bytes": 384000,
+      "audioSec": 8,
+      "ms": 15480,
+      "rtf": 1.935,
+      "peak": 0.4654,
+      "rms": 0.0789,
+      "thermalAfter": {
+        "ts": 1795969486518,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2622016
+      },
+      "stderrTail": " 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 25.5 ms\n[Perf] Prefill 835.8 ms (T_ctx prefill)\n[Perf] TTFA 909.7 ms (first frame codes)\n[Perf] TalkerDecode 2882.3 ms (100 frames, 28.82 ms/frame)\n[Perf] CodePredictor 4753.3 ms (47.53 ms/frame)\n[Perf] HostCompose 5.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 6892.7 ms\n[Perf] Total 15398.5 ms (100 frames, 76.41 ms/frame AR, audio 8.00 s, RTF 1.925)\n"
+    },
+    {
+      "label": "screen-medium",
+      "run": 3,
+      "variant": "g14-a2",
+      "codecEnv": "unset",
+      "seed": 20261129,
+      "text": "Привет! Я проверяю локал",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 16090,
+      "thermalBefore": {
+        "ts": 1795969486571,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2622016
+      },
+      "firstPcmMs": 1061,
+      "bytes": 384000,
+      "audioSec": 8,
+      "ms": 15459,
+      "rtf": 1.932375,
+      "peak": 0.4654,
+      "rms": 0.0789,
+      "thermalAfter": {
+        "ts": 1795969502046,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200,
+        "rssKB": 2622016
+      },
+      "stderrTail": " 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 31.0 ms\n[Perf] Prefill 829.5 ms (T_ctx prefill)\n[Perf] TTFA 909.8 ms (first frame codes)\n[Perf] TalkerDecode 2878.6 ms (100 frames, 28.79 ms/frame)\n[Perf] CodePredictor 4750.0 ms (47.50 ms/frame)\n[Perf] HostCompose 5.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 6906.7 ms\n[Perf] Total 15404.7 ms (100 frames, 76.34 ms/frame AR, audio 8.00 s, RTF 1.926)\n"
+    }
+  ],
+  "serverLogFile": "/data/user/0/org.opencode.mobile.debug/files/qwen3-tts-arm-research/g14-transconv-f16/out/a2/server-g14-a2.log",
+  "serverLogTail": "s/frame)\n[Perf] CodePredictor 1045.0 ms (47.50 ms/frame)\n[Perf] HostCompose 1.3 ms (c0 sample + next emb)\n[Perf] CodecDecode 1548.8 ms\n[Perf] Total 3543.4 ms (22 frames, 76.74 ms/frame AR, audio 1.76 s, RTF 2.013)\n[Prompt] Built: 49 ids, N_text=41, N_instruct=0, T_ctx=51, hidden=1024, lang=russian (id=2069), speaker=none (id=-1) ref_spk_emb=no icl=no\n[Batch] Admit slot=0 T_ctx=51 prefill=834.3 ms build=27.1 ms (stall for 0 active slots)\n[Sample] step=0 c0=1995 u=0.5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] Generated 24 frames (slot 0)\n[Pipeline] Generated 32 frames (slot 0)\n[Pipeline] Generated 40 frames (slot 0)\n[Pipeline] Generated 48 frames (slot 0)\n[Pipeline] Generated 56 frames (slot 0)\n[Pipeline] Generated 64 frames (slot 0)\n[Pipeline] Generated 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 27.1 ms\n[Perf] Prefill 834.3 ms (T_ctx prefill)\n[Perf] TTFA 909.6 ms (first frame codes)\n[Perf] TalkerDecode 2880.5 ms (100 frames, 28.80 ms/frame)\n[Perf] CodePredictor 4745.8 ms (47.46 ms/frame)\n[Perf] HostCompose 5.6 ms (c0 sample + next emb)\n[Perf] CodecDecode 6878.3 ms\n[Perf] Total 15375.8 ms (100 frames, 76.32 ms/frame AR, audio 8.00 s, RTF 1.922)\n[Prompt] Built: 49 ids, N_text=41, N_instruct=0, T_ctx=51, hidden=1024, lang=russian (id=2069), speaker=none (id=-1) ref_spk_emb=no icl=no\n[Batch] Admit slot=0 T_ctx=51 prefill=835.8 ms build=25.5 ms (stall for 0 active slots)\n[Sample] step=0 c0=1995 u=0.5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] Generated 24 frames (slot 0)\n[Pipeline] Generated 32 frames (slot 0)\n[Pipeline] Generated 40 frames (slot 0)\n[Pipeline] Generated 48 frames (slot 0)\n[Pipeline] Generated 56 frames (slot 0)\n[Pipeline] Generated 64 frames (slot 0)\n[Pipeline] Generated 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 25.5 ms\n[Perf] Prefill 835.8 ms (T_ctx prefill)\n[Perf] TTFA 909.7 ms (first frame codes)\n[Perf] TalkerDecode 2882.3 ms (100 frames, 28.82 ms/frame)\n[Perf] CodePredictor 4753.3 ms (47.53 ms/frame)\n[Perf] HostCompose 5.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 6892.7 ms\n[Perf] Total 15398.5 ms (100 frames, 76.41 ms/frame AR, audio 8.00 s, RTF 1.925)\n[Prompt] Built: 49 ids, N_text=41, N_instruct=0, T_ctx=51, hidden=1024, lang=russian (id=2069), speaker=none (id=-1) ref_spk_emb=no icl=no\n[Batch] Admit slot=0 T_ctx=51 prefill=829.5 ms build=31.0 ms (stall for 0 active slots)\n[Sample] step=0 c0=1995 u=0.5245836377 subseq=0\n[Sample] step=1 c0=215 u=0.1086948365 subseq=16\n[Pipeline] Generated 8 frames (slot 0)\n[Pipeline] Generated 16 frames (slot 0)\n[Pipeline] Generated 24 frames (slot 0)\n[Pipeline] Generated 32 frames (slot 0)\n[Pipeline] Generated 40 frames (slot 0)\n[Pipeline] Generated 48 frames (slot 0)\n[Pipeline] Generated 56 frames (slot 0)\n[Pipeline] Generated 64 frames (slot 0)\n[Pipeline] Generated 72 frames (slot 0)\n[Pipeline] Generated 80 frames (slot 0)\n[Pipeline] Generated 88 frames (slot 0)\n[Pipeline] Generated 96 frames (slot 0)\n[Pipeline] EOS at step 100, stopping (slot 0)\n[Pipeline] Generation done : 100 frames\n[Perf] PromptBuild 31.0 ms\n[Perf] Prefill 829.5 ms (T_ctx prefill)\n[Perf] TTFA 909.8 ms (first frame codes)\n[Perf] TalkerDecode 2878.6 ms (100 frames, 28.79 ms/frame)\n[Perf] CodePredictor 4750.0 ms (47.50 ms/frame)\n[Perf] HostCompose 5.5 ms (c0 sample + next emb)\n[Perf] CodecDecode 6906.7 ms\n[Perf] Total 15404.7 ms (100 frames, 76.34 ms/frame AR, audio 8.00 s, RTF 1.926)\n"
+}
