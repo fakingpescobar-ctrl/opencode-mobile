@@ -244,8 +244,14 @@ jobs:
           GGML_LIBS=$(find . -maxdepth 3 -name 'libggml*.so*' | sed 's|^\./||' | sort -u)
           echo "$GGML_LIBS" | grep -q 'libggml-vulkan' || {
             echo "нет libggml-vulkan в артефакте" >&2; exit 1; }
+          # NDK clang ликует libggml-cpu.so с libomp.so; без него bionic-сервер
+          # не стартует на устройстве. Кладём библиотеку рядом с .so.
+          OMP=$(find "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt" \
+            -path '*/lib/clang/*/lib/linux/aarch64/libomp.so' -print -quit)
+          test -n "$OMP" || { echo "libomp.so не найден в NDK" >&2; exit 1; }
+          cp "$OMP" ./libomp.so
           tar czf /tmp/qwentts-arm-vulkan.tar.gz \
-            qwen-tts qwen-codec tts-server libqwen.so $GGML_LIBS
+            qwen-tts qwen-codec tts-server libqwen.so libomp.so $GGML_LIBS
           SHA=$(sha256sum /tmp/qwentts-arm-vulkan.tar.gz | cut -d' ' -f1)
           printf '%s  %s\n' "$SHA" /tmp/qwentts-arm-vulkan.tar.gz > /tmp/qwentts-arm-vulkan.sha256
           echo "$BIN_SHA" > /tmp/qwentts-arm-vulkan.binaries.sha256
