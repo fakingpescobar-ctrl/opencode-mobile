@@ -1,0 +1,35 @@
+{
+  "ts": "2026-11-29T13:38:15.236Z",
+  "device": "CPH2747",
+  "variant": "g12-b",
+  "codecEnv": "vulkan",
+  "mode": "smoke",
+  "port": 4222,
+  "results": [
+    {
+      "label": "cold-first",
+      "run": 1,
+      "variant": "g12-b",
+      "codecEnv": "vulkan",
+      "text": "╨Я╤А╨╛╨▓╨╡╤А╨║╨░ ╤Б╨▓╤П╨╖╨╕.",
+      "httpStatus": 200,
+      "format": "s16le-24000-mono",
+      "serverPid": 25042,
+      "thermalBefore": {
+        "ts": 1795959301693,
+        "tempC": 95,
+        "cpu0MHz": 787200,
+        "cpu6MHz": 883200
+      },
+      "err": "TypeError: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()",
+      "ms": 193621,
+      "thermalAfter": {
+        "ts": 1795959495236,
+        "tempC": 95,
+        "cpu0MHz": 1555200,
+        "cpu6MHz": 883200
+      },
+      "stderrTail": "lot 0)\n[Pipeline] Generated 1448 frames (slot 0)\n[Pipeline] Generated 1456 frames (slot 0)\n[Pipeline] Generated 1464 frames (slot 0)\n[Pipeline] Generated 1472 frames (slot 0)\n[Pipeline] Generated 1480 frames (slot 0)\n[Pipeline] Generated 1488 frames (slot 0)\n[Pipeline] Generated 1496 frames (slot 0)\n[Pipeline] Generated 1504 frames (slot 0)\n[Pipeline] Generated 1512 frames (slot 0)\n[Pipeline] Generated 1520 frames (slot 0)\n[Pipeline] Generated 1528 frames (slot 0)\n[Pipeline] Generated 1536 frames (slot 0)\n[Pipeline] Generated 1544 frames (slot 0)\n[Pipeline] EOS at step 1550, stopping (slot 0)\n"
+    }
+  ]
+}
