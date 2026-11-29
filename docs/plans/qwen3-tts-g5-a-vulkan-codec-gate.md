@@ -64,7 +64,13 @@ generic coopmat в Vulkan не даёт выигрыша (-13.85% в `screen-sho
    `Vulkan0` создан, 0 Vulkan validation error, 0 crash/hang. Любой silent
    fallback на CPU в ветке `vulkan` = **FAIL** (не «почти Vulkan»).
 2. **Smoke**: 1 short-запрос, HTTP 200, `s16le-24000-mono`, peak >0.01,
-   rms >0.001, 0 crash/hang, `graph_compute status=SUCCESS`. FAIL → DROP.
+   rms >0.001, 0 crash/hang, `graph_compute status=SUCCESS`. Дополнительная
+   guard от silent-skip: по `ggml-vulkan.cpp` неподдерживаемые квантованные
+   `CONV_TRANSPOSE_1D`/`CONV_2D_DW` не дают ошибки — `ggml_vk_build_graph`
+   возвращает false, но `graph_compute` всё равно возвращает SUCCESS. Поэтому
+   тот же short-текст прогоняется в `cpu8` и `vulkan`: число сэмплов PCM должно
+   совпадать в ±1%, peak/rms — быть в ±30%, а `mean(|A−B|) / peak(A) < 0.3`.
+   Иначе FAIL/DROP, даже если статус успешен.
 3. **Screener**: A1 (`cpu8`) → B (`vulkan`) → A2 (`cpu8`), по 6/6
    (3 short + 3 medium) с thermal log (`tempC`, `cpu0`, `cpu6`). PASS только если
    RTF med уменьшился **≥10%** и в `screen-short`, и в `screen-medium`,
@@ -91,8 +97,9 @@ generic coopmat в Vulkan не даёт выигрыша (-13.85% в `screen-sho
 
 ## Риски и guard
 
-- Неподдерживаемые квантованные ops в streaming-графе → hard fail; чинится
-  только в новом гейте, здесь → DROP.
+- Неподдерживаемые квантованные ops в streaming-графе → **не** hard fail, а
+  тихий пропуск узла (`ggml_vk_build_graph` false + SUCCESS на выходе); ловится
+  только аудио-сравнением A/B из smoke, иначе → DROP.
 - `backend_init("Codec","Vulkan0")` вернул NULL → FAIL, без тихого CPU-fallback.
 - Утечка BackendPair при early return → guard на 7 путей + RSS-проверка.
 - Vulkan-краш/нагрев → 0 crash/hang и thermal-порог; ретраев нет.
@@ -116,3 +123,7 @@ generic coopmat в Vulkan не даёт выигрыша (-13.85% в `screen-sho
 - `docs/research/QWEN3_TTS_G11_VULKAN_COOPMAT_GATE.md` — FAIL на живом пайплайне.
 - `src/pipeline-codec.cpp`, `src/pipeline-tts.cpp`, `src/backend.h` в
   `C:\Users\BIGBRO\projects\forks\qwen3-tts-cph2747` — цитируемые строки.
+- `ggml-vulkan.cpp`: Q4_K MUL_MAT поддерживается (:16006), get_rows (:3333/3363),
+  но `CONV_TRANSPOSE_1D` требует F32 (:16515-16) и `CONV_2D_DW` F32/F16 (:16415-17);
+  при неподдерживаемом узле `ggml_vk_build_graph` возвращает false (:13236-37),
+  а `graph_compute` всё равно SUCCESS (:15250) — отсюда аудио-guard в smoke.

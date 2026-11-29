@@ -1,0 +1,317 @@
+# Research-only: qwentts.cpp с ggml Vulkan и выбором CodecDecode-backend.
+# Не трогает release-apk.yml, APK, подпись и установку на устройство.
+# План: docs/plans/qwen3-tts-g5-a-vulkan-codec-gate.md (фиксирован до правок).
+# A/B делается ОДНИМ бинарём: QWEN_CODEC_BACKEND=cpu8 vs vulkan.
+name: Build qwentts ARM research (G5-A Vulkan codec)
+
+on:
+  workflow_dispatch:
+    inputs:
+      qwen_ref:
+        description: 'Коммит/тег ServeurpersoCom/qwentts.cpp'
+        required: false
+        default: '2edb35f87b709a070b2d5379f77e5c52a1daa585'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qwentts-arm-v5a-vulkan-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Зафиксировать параметры гейта
+        run: |
+          set -euo pipefail
+          echo "GGML_VULKAN: ON"
+          echo "GGML_STATIC: OFF (bionic -static ломает .so), GGML_BACKEND_DL: OFF"
+          echo "GGML_CPU_KLEIDIAI: OFF (G2 DROP)"
+          echo "GGML_CPU_ARM_ARCH: не задаётся (G1d DROP)"
+          echo "A/B: QWEN_CODEC_BACKEND=cpu8 vs vulkan (один бинарь)"
+          echo "G11 coopmat gate сохраняется; новая переменная только выбор бэкенда кодера"
+
+      - name: Vulkan SDK 1.4.363.1 (glslc v2026.4 для coopmat)
+        run: |
+          set -euo pipefail
+          URL="https://sdk.lunarg.com/sdk/download/1.4.363.1/linux/vulkansdk-linux-x86_64-1.4.363.1.tar.xz"
+          SHA="b7867d8ca658563813af666f34b93db87f1b1c7d9d69d97e924c210c7ba33eb8"
+          curl -fsSL --retry 2 --max-time 900 -o /tmp/vulkansdk.tar.xz "$URL"
+          echo "$SHA  /tmp/vulkansdk.tar.xz" | sha256sum -c -
+          tar -tf /tmp/vulkansdk.tar.xz > /tmp/vulkansdk.list
+          SDK_TOP=$(head -n 1 /tmp/vulkansdk.list | cut -d/ -f1)
+          test -n "$SDK_TOP" || { echo "пустой SDK tarball"; exit 1; }
+          tar -xf /tmp/vulkansdk.tar.xz -C /tmp
+          SDK_ROOT="/tmp/$SDK_TOP"
+          if [ ! -x "$SDK_ROOT/bin/glslc" ]; then
+            CAND=$(find "$SDK_ROOT" -maxdepth 3 -type f -name glslc -perm -u+x -print -quit)
+            test -n "$CAND" || { echo "glslc не найден в SDK"; exit 1; }
+            SDK_ROOT=$(dirname "$(dirname "$CAND")")
+          fi
+          SPIRV_CFG=$(find "$SDK_ROOT" -maxdepth 4 -type f -name SPIRV-HeadersConfig.cmake -print -quit)
+          test -n "$SPIRV_CFG" || { echo "SPIRV-HeadersConfig.cmake не найден в SDK"; exit 1; }
+          VULKAN_HPP=$(find "$SDK_ROOT" -maxdepth 4 -type f -path '*/vulkan/vulkan.hpp' -print -quit)
+          test -n "$VULKAN_HPP" || { echo "vulkan.hpp не найден в SDK"; exit 1; }
+          VULKAN_INC=$(dirname "$(dirname "$VULKAN_HPP")")
+          echo "VULKAN_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "VULKAN_SDK_INCLUDE=$VULKAN_INC" >> "$GITHUB_ENV"
+          echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG")" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/bin" >> "$GITHUB_PATH"
+          "$SDK_ROOT/bin/glslc" --version | head -n 2
+
+      - name: Android NDK (bionic toolchain + Vulkan headers/stub)
+        run: |
+          set -euo pipefail
+          NDK_ROOT=""
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+            NDK_ROOT="$ANDROID_NDK_HOME"
+          elif [ -d /usr/local/lib/android/sdk/ndk ]; then
+            NDK_ROOT=$(find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          fi
+          test -n "$NDK_ROOT" || { echo "Android NDK не найден"; exit 1; }
+          LIB="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/33/libvulkan.so"
+          INC="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include"
+          CXX="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang++"
+          test -f "$LIB" || { echo "нет aarch64 Vulkan stub: $LIB"; exit 1; }
+          test -f "$INC/vulkan/vulkan.h" || { echo "нет Vulkan headers: $INC"; exit 1; }
+          test -x "$CXX" || { echo "нет clang++: $CXX"; exit 1; }
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "VULKAN_NDK_LIB=$LIB" >> "$GITHUB_ENV"
+          echo "VULKAN_NDK_INCLUDE=$INC" >> "$GITHUB_ENV"
+          "$CXX" --version | head -n 1
+          echo "Vulkan stub: $LIB"
+
+      - name: Bionic toolchain is NDK clang (musl loader cannot load Android Vulkan)
+        run: |
+          set -euo pipefail
+          echo "Используем NDK clang/bionic: musl-загрузчик не может загрузить bionic libvulkan.so"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_ROOT"
+
+      - name: qwentts.cpp source (с ggml-сабмодулем)
+        env:
+          QWEN_REF: ${{ github.event.inputs.qwen_ref || '2edb35f87b709a070b2d5379f77e5c52a1daa585' }}
+        run: |
+          set -euo pipefail
+          git clone --recurse-submodules https://github.com/ServeurpersoCom/qwentts.cpp.git /tmp/qwentts
+          cd /tmp/qwentts
+          git checkout "$QWEN_REF"
+          git submodule update --init --recursive
+          QWEN_HEAD=$(git rev-parse HEAD)
+          GGML_HEAD=$(git -C ggml rev-parse HEAD)
+          echo "QWEN_HEAD=$QWEN_HEAD" >> "$GITHUB_ENV"
+          echo "GGML_HEAD=$GGML_HEAD" >> "$GITHUB_ENV"
+          echo "qwentts: $QWEN_HEAD"
+          echo "ggml: $GGML_HEAD"
+          if [ "$GGML_HEAD" != "ef4555b7aede4467a5de803b103615e0a5f30dd8" ]; then
+            echo "ggml pin differs from G2: $GGML_HEAD" >&2
+            exit 1
+          fi
+
+      - name: Одна переменная — ggml QCOM coopmat gate
+        run: |
+          set -euo pipefail
+          cd /tmp/qwentts
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("ggml/src/ggml-vulkan/ggml-vulkan.cpp")
+          t = p.read_text(encoding="utf-8")
+          old = """        bool cooperative_matrix = false;
+                  bool cooperative_matrix_conversion = false;
+
+                  for (const auto& properties : ext_props) {
+                      if (strcmp("VK_KHR_cooperative_matrix", properties.extensionName) == 0) {
+                          cooperative_matrix = true;
+                      } else if (strcmp("VK_QCOM_cooperative_matrix_conversion", properties.extensionName) == 0) {
+                          cooperative_matrix_conversion = true;
+                      }
+                  }
+
+                  if (cooperative_matrix && cooperative_matrix_conversion) {
+                      return vk_device_architecture::QUALCOMM_ADRENO;
+                  }
+          """
+          new = """        bool cooperative_matrix = false;
+
+                  for (const auto& properties : ext_props) {
+                      if (strcmp("VK_KHR_cooperative_matrix", properties.extensionName) == 0) {
+                          cooperative_matrix = true;
+                          break;
+                      }
+                  }
+
+                  // G11: VK_QCOM_cooperative_matrix_conversion is ICD-only and absent on
+                  // CPH2747. Generic KHR coopmat is enough (G10: 97.6-97.8% matmul gain).
+                  if (cooperative_matrix) {
+                      return vk_device_architecture::QUALCOMM_ADRENO;
+                  }
+          """
+          if t.count(old) != 1:
+              raise SystemExit(f"ggml gate anchor count = {t.count(old)}")
+          p.write_text(t.replace(old, new), encoding="utf-8")
+          print("ggml QCOM gate patched (one hunk)")
+          PY
+
+      - name: G5-A codec backend A/B patch (cpu8 vs Vulkan0, один бинарь)
+        run: |
+          set -euo pipefail
+          cd /tmp/qwentts
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("src/pipeline-codec.cpp")
+          t = p.read_text(encoding="utf-8")
+          old_load = "    pc->bp              = bp;\n"
+          new_load = (
+              "    BackendPair codec_bp = {};\n"
+              "    const char * codec_backend = getenv(\"QWEN_CODEC_BACKEND\");\n"
+              "    bool use_vulkan = codec_backend && strcmp(codec_backend, \"vulkan\") == 0;\n"
+              "    bool use_cpu8   = !codec_backend || strcmp(codec_backend, \"cpu8\") == 0;\n"
+              "    if (!use_vulkan && !use_cpu8) {\n"
+              '        qt_log(QT_LOG_ERROR, "[Load] unknown QWEN_CODEC_BACKEND: %s",\n'
+              "               codec_backend ? codec_backend : \"(null)\");\n"
+              "        return false;\n"
+              "    }\n"
+              "    if (use_vulkan) {\n"
+              "        codec_bp = backend_init(\"Codec\", \"Vulkan0\");\n"
+              "        if (!codec_bp.backend) {\n"
+              '            qt_log(QT_LOG_ERROR, "[Load] Vulkan0 codec backend init failed");\n'
+              "            return false;\n"
+              "        }\n"
+              "    } else {\n"
+              "        codec_bp.backend = cpu_backend_new(backend_cpu_n_threads() * 2);\n"
+              "        codec_bp.cpu_backend = codec_bp.backend;\n"
+              "        if (!codec_bp.backend) {\n"
+              '            qt_log(QT_LOG_ERROR, "[Load] Codec backend init failed");\n'
+              "            return false;\n"
+              "        }\n"
+              "    }\n"
+              "    bp = codec_bp;\n"
+              "    pc->bp              = bp;\n"
+              '    qt_log(QT_LOG_INFO, "[Load] Codec backend: %s (%s)",\n'
+              "           ggml_backend_name(bp.backend), use_vulkan ? \"Vulkan0\" : \"CPU8\");\n"
+          )
+          assert t.count(old_load) == 1, f"old_load count {t.count(old_load)}"
+          t = t.replace(old_load, new_load)
+
+          # Все early-return загрузчика освобождают свежую пару бэкендов.
+          start = t.index("bool pipeline_codec_load")
+          end = t.index("std::vector<float> pipeline_codec_decode", start)
+          body = t[start:end]
+          old_ret = "        return false;\n"
+          n_ret = body.count(old_ret)
+          assert n_ret == 10, f"early return count {n_ret}"
+          body = body.replace(old_ret, "        backend_release(codec_bp.backend, codec_bp.cpu_backend);\n" + old_ret)
+          t = t[:start] + body + t[end:]
+
+          old_free = "    if (pc->gguf.gguf) {\n        gf_close(&pc->gguf);\n    }\n}\n"
+          new_free = (
+              "    if (pc->gguf.gguf) {\n"
+              "        gf_close(&pc->gguf);\n"
+              "    }\n"
+              "    backend_release(pc->bp.backend, pc->bp.cpu_backend);\n"
+              "    pc->bp = {};\n"
+              "}\n"
+          )
+          assert t.count(old_free) == 1, f"old_free count {t.count(old_free)}"
+          t = t.replace(old_free, new_free)
+          p.write_text(t, encoding="utf-8")
+          print("G5-A codec backend A/B applied")
+          PY
+
+      - name: CMake Android aarch64 (bionic) + Vulkan
+        run: |
+          set -euo pipefail
+          cd /tmp/qwentts
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-33 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_BUILD_RPATH='$ORIGIN' \
+            -DGGML_NATIVE=OFF \
+            -DGGML_STATIC=OFF \
+            -DBUILD_SHARED_LIBS=ON \
+            -DGGML_BACKEND_DL=OFF \
+            -DGGML_CPU=ON \
+            -DGGML_CPU_KLEIDIAI=OFF \
+            -DGGML_VULKAN=ON \
+            -DVulkan_LIBRARY="$VULKAN_NDK_LIB" \
+            -DVulkan_INCLUDE_DIR="$VULKAN_SDK_INCLUDE" \
+            -DSPIRV-Headers_DIR="$SPIRV_HEADERS_DIR" \
+            -DGGML_BUILD_TESTS=OFF \
+            -DGGML_BUILD_EXAMPLES=OFF \
+            -DQWEN_SHARED=ON 2>&1 | tee /tmp/qwentts-cmake-vulkan.log
+          grep -q 'GL_KHR_cooperative_matrix supported by glslc' /tmp/qwentts-cmake-vulkan.log || {
+            echo "coopmat GLSL support не скомпилирован" >&2; exit 1; }
+          cmake --build build -j4 --target qwen-tts qwen-codec tts-server qwen
+
+      - name: Проверка артефактов и manifest
+        run: |
+          set -euo pipefail
+          cd /tmp/qwentts/build
+          file qwen-tts qwen-codec tts-server libqwen.so
+          readelf -Ws libqwen.so > /tmp/libqwen-symbols.txt
+          grep -q 'qt_init' /tmp/libqwen-symbols.txt || { echo "нет qt_init"; exit 1; }
+          grep -q 'qt_synthesize' /tmp/libqwen-symbols.txt || { echo "нет qt_synthesize"; exit 1; }
+          echo '--- dynamic deps ---'
+          for f in qwen-tts qwen-codec tts-server libqwen.so; do
+            readelf -d "$f" | grep -E 'NEEDED|RUNPATH' || true
+          done
+          BIN_SHA=$(sha256sum qwen-tts qwen-codec tts-server libqwen.so)
+          QWEN_SHA=$(sha256sum qwen-tts | cut -d' ' -f1)
+          case "$QWEN_SHA" in
+            595035cd*) echo "бинарь совпадает с CPU-only G4, Vulkan не попал" >&2; exit 1 ;;
+          esac
+          GGML_LIBS=$(find . -maxdepth 3 -name 'libggml*.so*' | sed 's|^\./||' | sort -u)
+          echo "$GGML_LIBS" | grep -q 'libggml-vulkan' || {
+            echo "нет libggml-vulkan в артефакте" >&2; exit 1; }
+          # NDK clang ликует libggml-cpu.so с libomp.so; без него bionic-сервер
+          # не стартует на устройстве. Кладём библиотеку рядом с .so.
+          OMP=$(find "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt" \
+            -path '*/lib/clang/*/lib/linux/aarch64/libomp.so' -print -quit)
+          test -n "$OMP" || { echo "libomp.so не найден в NDK" >&2; exit 1; }
+          cp "$OMP" ./libomp.so
+          tar czf /tmp/qwentts-arm-v5a-vulkan.tar.gz \
+            qwen-tts qwen-codec tts-server libqwen.so libomp.so $GGML_LIBS
+          SHA=$(sha256sum /tmp/qwentts-arm-v5a-vulkan.tar.gz | cut -d' ' -f1)
+          printf '%s  %s\n' "$SHA" /tmp/qwentts-arm-v5a-vulkan.tar.gz > /tmp/qwentts-arm-v5a-vulkan.sha256
+          echo "$BIN_SHA" > /tmp/qwentts-arm-v5a-vulkan.binaries.sha256
+          jq -n \
+            --arg qwen_ref "$QWEN_HEAD" \
+            --arg ggml_ref "$GGML_HEAD" \
+            --arg patch "G5-A: one binary with codec backend A/B via QWEN_CODEC_BACKEND=cpu8|vulkan (backend_init Codec Vulkan0); G4 codec8 kept as cpu8; ggml QCOM gate accepts KHR coopmat; bionic NDK clang + libomp.so" \
+            --arg coopmat_glslc ON \
+            --arg qwen_tts_sha256 "$QWEN_SHA" \
+            --arg tar_sha256 "$SHA" \
+            --arg binaries_sha256 "$BIN_SHA" \
+            '{
+              variant: "g5-a-vulkan-codec",
+              qwen_ref: $qwen_ref,
+              ggml_ref: $ggml_ref,
+              patch: $patch,
+              ggml_cpu_arch: null,
+              ggml_cpu_kleidiai: "OFF",
+              ggml_vulkan: "ON",
+              coopmat_glslc: $coopmat_glslc,
+              qwen_tts_sha256: $qwen_tts_sha256,
+              tar_sha256: $tar_sha256,
+              binaries_sha256: $binaries_sha256,
+              scope: "research-only; APK/CI-release not touched"
+            }' > /tmp/qwentts-arm-v5a-vulkan.manifest.json
+          cat /tmp/qwentts-arm-v5a-vulkan.manifest.json
+
+      - name: Upload research artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwentts-arm-v5a-vulkan
+          path: |
+            /tmp/qwentts-arm-v5a-vulkan.tar.gz
+            /tmp/qwentts-arm-v5a-vulkan.sha256
+            /tmp/qwentts-arm-v5a-vulkan.manifest.json
+          if-no-files-found: error
