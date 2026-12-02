@@ -37,5 +37,5 @@
 ## Рабочие документы агента (актуальные, на месте)
 - [MOBILE_AGENT/СОСТОЯНИЕ.md](../MOBILE_AGENT/СОСТОЯНИЕ.md)
 - [MOBILE_AGENT/ЖУРНАЛ.md](../MOBILE_AGENT/ЖУРНАЛ.md)
-- [MOBILE_AGENT/ПРАВИЛА.md](../MOBILE_AGENT/ПРАВИЛА.md)
+- [AGENTS.md — единственный файл правил](../AGENTS.md)
 - [MOBILE_AGENT/ХАРНЕС.md](../MOBILE_AGENT/ХАРНЕС.md)

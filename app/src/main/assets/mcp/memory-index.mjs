@@ -4,9 +4,24 @@
 // и из memory.js через import при встраивании ядра в APK.
 
 import { createHash } from "crypto";
-import { readFileSync, statSync, readdirSync } from "fs";
+import { readFileSync, statSync, readdirSync, mkdirSync, writeFileSync } from "fs";
 import { join, relative, basename } from "path";
 import { analyze, forTrigram } from "./memory-lemma.js";
+
+// Слой сущностей. Раньше у трёх хранилищ (записи, документы, факты) не было
+// общих узлов: связать их можно было только через имя файла. Понятия
+// («Haru-4B», «RTX 3080», «memory_index_relock») живут здесь и получают
+// стабильный id ent:<kind>:<slug>, на который ссылаются рёбра graph.
+// DDL вынесен отдельно: linkEntities вызывается и из store, до первой
+// индексации, поэтому таблица должна подниматься сама.
+export const ENTITY_SCHEMA = `
+CREATE TABLE IF NOT EXISTS entity (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL,
+  aliases TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, last_seen INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_entity_kind ON entity(kind);
+CREATE INDEX IF NOT EXISTS idx_entity_name ON entity(name);
+`;
 
 export const DOC_SCHEMA = `
 CREATE TABLE IF NOT EXISTS doc_sources (
@@ -35,6 +50,11 @@ CREATE VIRTUAL TABLE IF NOT EXISTS anchor_fts USING fts5(
 CREATE VIRTUAL TABLE IF NOT EXISTS anchor_fts_v4 USING fts5(
   chunk_id UNINDEXED, anchors, tokenize='unicode61 remove_diacritics 2 tokenchars ''-_.'''
 );
+-- Слой сущностей. Раньше у трёх хранилищ (записи, документы, факты) не было
+-- общих узлов: связать их можно было только через имя файла. Понятия
+-- («Haru-4B», «RTX 3080», «memory_index_relock») живут здесь и получают
+-- стабильный id ent:<kind>:<slug>, на который ссылаются рёбра graph.
+${ENTITY_SCHEMA}
 `;
 
 // Имя v4-таблицы якорей — единственный контракт, который нужно ядру v4.
@@ -54,14 +74,16 @@ export function rawIdentifiers(text, limit = 16) {
 
 // Классификацияkind по имени файла — вес авторитетности берётся отсюда же.
 export const KIND_BY_FILE = {
+  // legacy: старые чанки в живой БД до переезда правил в AGENTS.md
   "ПРАВИЛА.md": "rule",
+  "agent-rules.md": "rule",
+  "AGENTS.md": "rule",
   "СОСТОЯНИЕ.md": "state",
   "ЖУРНАЛ.md": "journal",
   "ХАРНЕС.md": "path",
   "АРХИТЕКТУРА_ПАМЯТИ.md": "rule",
   "КАТАЛОГ_ПЕРЕДЕЛОК.md": "catalog",
   "АРХИВ_СОСТОЯНИЯ.md": "journal",
-  "agent-rules.md": "rule",
   "MOLTBOOK_ADVICE.md": "advice",
   // Отчёт разового исследования — справочный артефакт, не рабочее правило.
   // Классифицируем ниже advice, чтобы его массив чанков не сдвигал ord
@@ -87,6 +109,177 @@ const SECRET_PATTERNS = [
 export function looksSecret(text) {
   return SECRET_PATTERNS.some((re) => re.test(text));
 }
+
+// ---- Сущности: детерминированное извлечение понятий -------------------------
+// Слой нужен не ради красоты, а чтобы связать три хранилища (разговорные
+// записи, чанки документов, факты) одним пространством узлов. Раньше общий
+// мост был только «имя файла», поэтому граф не мог ответить на «что мы знаем
+// про Haru-4B» одним обходом. Здесь только шаблоны с низким риском ошибки:
+// без LLM, без сети, одинаковый результат на одном и том же тексте.
+export const ENTITY_LIMIT = 12;
+const ENTITY_MODEL_RE = /\b(?:qwen|gemma|llama|haru|whisper|mistral|deepseek|falcon|phi)[a-z0-9._-]*/gi;
+const ENTITY_HW_RE = /\b(?:rtx|gtx|adreno|snapdragon|dimensity|exynos)\s?\d{0,4}[a-z0-9]*/gi;
+const ENTITY_DEVICE_RE = /\bcph\d{3,5}\b/gi;
+const ENTITY_TECH = [
+  "android", "linux", "sqlite", "fts5", "mcp", "bun", "kotlin", "gradle", "apk",
+  "adb", "gguf", "ncnn", "vulkan", "opengl", "ffmpeg", "opencode", "moltbook",
+  "github", "typescript", "javascript", "termux", "magisk", "wasm", "python",
+];
+const ENTITY_TECH_RE = new RegExp("\\b(?:" + ENTITY_TECH.join("|") + ")\\b", "gi");
+const ENTITY_FILE_EXT_RE = /\.(?:md|markdown|jsonl?|js|mjs|kt|kts|so|sh|apk|sqlite|db|txt|log|zip|tar|gz|png|jpg|webp)$/i;
+
+// Один и тот же смысл не должен распадаться из-за пробелов и дефисов:
+// «RTX 3080» и «rtx3080», «Haru-4B» и «haru4b» — это один узел.
+export function entitySlug(name) {
+  return String(name || "").toLowerCase().replace(/ё/g, "е")
+    .replace(/[^a-z0-9а-я]+/gi, "").slice(0, 64);
+}
+
+export function entityId(kind, name) {
+  const slug = entitySlug(name);
+  return slug ? `ent:${kind}:${slug}` : "";
+}
+
+// Типизированные понятия проекта. Ключевое слово обязательно: иначе любое
+// словосочетание с заглавной буквы стало бы «проектом» и граф заполнился бы
+// шумом. Имя — до четырёх слов, каждое следующее должно начинаться с заглавной
+// или цифры, поэтому «проект OpenCode Mobile использует» даёт только имя.
+// Точка не входит в имя намеренно: иначе «OpenCode Mobile. Haru-4B» склеилось
+// бы в один проект, перепрыгнув границу предложения.
+const PROPER_NAME = String.raw`[A-ZА-ЯЁ][\wА-Яа-яЁё+-]*(?:\s+[A-ZА-ЯЁ0-9][\wА-Яа-яЁё+-]*){0,3}`;
+const ENTITY_PROJECT_RE = new RegExp(
+  String.raw`(?<![\p{L}])(?:[Пп]роект\p{L}*|[Pp]roject\p{L}*)\s+[«"'“]?(${PROPER_NAME})`, "gu");
+const ENTITY_SUBSYSTEM_RE = new RegExp(
+  String.raw`(?<![\p{L}])(?:[Пп]одсистем\p{L}*|[Ss]ubsystem\p{L}*|[Кк]омпонент\p{L}*|[Cc]omponent\p{L}*|[Мм]одул\p{L}*|[Mm]odule\p{L}*)\s+[«"'“]?(${PROPER_NAME})`, "gu");
+const ENTITY_EXPERIMENT_RE = new RegExp(
+  String.raw`(?<![\p{L}])(?:[Ээ]ксперимент\p{L}*|[Ee]xperiment\p{L}*|[Ии]сследован\p{L}*|[Rr]esearch\p{L}*)\s+[«"'“]?(${PROPER_NAME})`, "gu");
+
+// Порядок важен: сначала самые специфичные виды (проект, подсистема,
+// эксперимент, модель, железо, дата, идентификатор), иначе общие tech-слова
+// съедят лимит и понятие потеряется.
+export function extractEntities(text, opts = {}) {
+  const s = String(text || "");
+  const limit = Math.max(1, Math.min(Number(opts.limit) || ENTITY_LIMIT, 32));
+  const out = new Map();
+  const perKind = new Map();
+  const caps = {
+    project: 3, subsystem: 3, experiment: 2,
+    model: 4, hardware: 4, date: 2, identifier: 6, tech: 4,
+  };
+  const add = (kind, raw) => {
+    if (out.size >= limit) return;
+    const name = String(raw || "").replace(/\s+/g, " ").trim();
+    if (name.length < 2 || name.length > 80) return;
+    if (kind === "identifier" && ENTITY_FILE_EXT_RE.test(name)) return;
+    if ((perKind.get(kind) || 0) >= (caps[kind] || 4)) return;
+    const id = entityId(kind, name);
+    if (!id || out.has(id)) return;
+    out.set(id, { id, kind, name });
+    perKind.set(kind, (perKind.get(kind) || 0) + 1);
+  };
+  for (const m of s.matchAll(ENTITY_PROJECT_RE)) add("project", m[1]);
+  for (const m of s.matchAll(ENTITY_SUBSYSTEM_RE)) add("subsystem", m[1]);
+  for (const m of s.matchAll(ENTITY_EXPERIMENT_RE)) add("experiment", m[1]);
+  for (const m of s.matchAll(ENTITY_MODEL_RE)) add("model", m[0]);
+  for (const m of s.matchAll(ENTITY_HW_RE)) add("hardware", m[0]);
+  for (const m of s.matchAll(ENTITY_DEVICE_RE)) add("hardware", m[0]);
+  // Даты — ось времени: без них «ноябрь/декабрь» остаются прозой.
+  for (const m of s.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)) add("date", `${m[1]}-${m[2]}-${m[3]}`);
+  for (const m of s.matchAll(/\b(\d{2})\.(\d{2})\.(20\d{2})\b/g)) add("date", `${m[3]}-${m[2]}-${m[1]}`);
+  // Технические идентификаторы в бэктиках и «слитные» имена вида snake_case.
+  for (const m of s.matchAll(/`([^`\n]{3,60})`/g)) add("identifier", m[1]);
+  for (const m of s.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/gi)) add("identifier", m[0]);
+  for (const m of s.matchAll(ENTITY_TECH_RE)) add("tech", m[0]);
+  return [...out.values()];
+}
+
+// Типизированные связи между понятиями: не «упоминается рядом», а «A — часть B»
+// или «A зависит от B». Паттерны намеренно узкие: связь создаётся только когда
+// обе стороны названы явно. Для depends_on оба конца должны быть уже известными
+// понятиями (модель/железо/технология), иначе узел не выдумывается из прозы.
+const PART_OF_MARK = String.raw`(?:подсистем\p{L}*|компонент\p{L}*|част\p{L}*|модул\p{L}*|subsystem\p{L}*|component\p{L}*|module\p{L}*)`;
+const TYPED_REL_PATTERNS = [
+  {
+    relation: "part_of", left: "subsystem", right: "project",
+    // Флаги без i: PROPER_NAME должен требовать заглавную букву, а не
+    // принимать «зависит» за продолжение имени.
+    re: new RegExp(String.raw`(${PROPER_NAME})\s*(?:—|–|-|is|является|это)?\s*${PART_OF_MARK}\s+(?:проект\p{L}*\s+|of\s+)?(${PROPER_NAME})`, "gu"),
+  },
+  {
+    relation: "part_of", left: "subsystem", right: "project",
+    re: new RegExp(String.raw`(${PROPER_NAME})\s+(?:входит в|является частью|в составе)\s+(?:проект\p{L}*\s+)?(${PROPER_NAME})`, "gu"),
+  },
+  {
+    relation: "depends_on",
+    re: new RegExp(String.raw`(${PROPER_NAME})\s+(?:зависит от|depends on)\s+(${PROPER_NAME})`, "gu"),
+  },
+];
+
+function cleanEntityName(raw) {
+  return String(raw || "").replace(/\s+/g, " ").trim()
+    .replace(/^[«"'“]+|[.,;:»"'”]+$/g, "").slice(0, 80);
+}
+
+export function extractTypedRelations(text, entities) {
+  const s = String(text || "");
+  const nodes = new Map();
+  const edges = [];
+  const addNode = (kind, raw) => {
+    const name = cleanEntityName(raw);
+    if (name.length < 2) return "";
+    const id = entityId(kind, name);
+    if (!id) return "";
+    if (!nodes.has(id)) nodes.set(id, { id, kind, name });
+    return id;
+  };
+  const known = new Map();
+  const list = Array.isArray(entities) ? entities : extractEntities(s, { limit: 32 });
+  for (const e of list) known.set(entitySlug(e.name), e.id);
+  for (const pat of TYPED_REL_PATTERNS) {
+    for (const m of s.matchAll(pat.re)) {
+      const a = String(m[1] || "").trim();
+      const b = String(m[2] || "").trim();
+      if (!a || !b) continue;
+      const from = pat.left ? addNode(pat.left, a) : (known.get(entitySlug(a)) || "");
+      const to = pat.right ? addNode(pat.right, b) : (known.get(entitySlug(b)) || "");
+      if (!from || !to || from === to) continue;
+      if (edges.some((e) => e.from === from && e.to === to && e.relation === pat.relation)) continue;
+      edges.push({ from, to, relation: pat.relation });
+    }
+  }
+  return { nodes: [...nodes.values()], edges };
+}
+
+// Upsert сущности + ребро от записи к понятию. Если таблицы graph нет (индекс
+// используется отдельно от ядра), молча возвращаем пусто: связывание — надстройка,
+// а не условие индексации.
+export function linkEntities(DB, refId, text, opts = {}) {
+  const at = Number(opts.at) || Date.now();
+  const relation = String(opts.relation || "mentions_entity");
+  const entities = extractEntities(text, opts);
+  const typed = extractTypedRelations(text, entities);
+  const all = new Map(entities.map((e) => [e.id, e]));
+  for (const n of typed.nodes) if (!all.has(n.id)) all.set(n.id, n);
+  if (!all.size) return [];
+  try { DB.prepare("SELECT 1 FROM graph LIMIT 1").get(); } catch { return []; }
+  // store может прийти раньше первой индексации — таблица поднимается сама.
+  try { DB.exec(ENTITY_SCHEMA); } catch { return []; }
+  const up = DB.prepare(`INSERT INTO entity(id, kind, name, created, last_seen)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen`);
+  const ins = DB.prepare("INSERT OR IGNORE INTO graph(source, target, relation, created) VALUES (?, ?, ?, ?)");
+  const insOld = DB.prepare("INSERT OR IGNORE INTO graph(source, target, relation) VALUES (?, ?, ?)");
+  const put = (source, target, rel) => {
+    try { ins.run(source, target, rel, at); } catch { insOld.run(source, target, rel); }
+  };
+  for (const e of all.values()) {
+    up.run(e.id, e.kind, e.name, at, at);
+    put(refId, e.id, relation);
+  }
+  for (const edge of typed.edges) put(edge.from, edge.to, edge.relation);
+  return [...all.keys()];
+}
+
 
 export function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
@@ -165,10 +358,18 @@ export function chunkMarkdown(text, source, kind, maxLen = 800, overlap = 80) {
 //   opts.whitelist  — явный override для тестов (манифест не читается);
 //   opts.manifest===false — явный открытый режим;
 //   манифест есть   — индексируем только перечисленные в нём файлы;
-//   манифеста нет   — старый обход дерева (обратная совместимость).
+//   манифеста нет   — bootstrap из allowlist стартового комплекта; обход дерева
+//                     остаётся только для whitelist/тестов.
 // sha256 в манифесте — не «версия контента», а замок: несовпадение исключает
-// источник, чтобы правка рабочей памяти не меняла индекс молча.
+// источник, чтобы подброшенный файл не попал в индекс молча.
 const MANIFEST_REL = "memory/sources.json";
+
+// Стартовый комплект WorkspaceSeed кладёт в MOBILE_AGENT при первом запуске.
+// Раньше без манифеста индекс просто не поднимался, и на чистой установке
+// память по документам молчала: документы есть, разрешения на индексацию нет.
+// Bootstrap индексирует ровно эти имена — новые пути по-прежнему требуют
+// явного relock, поэтому контейнер остаётся закрытым.
+export const BOOTSTRAP_SOURCES = ["СОСТОЯНИЕ.md", "ЖУРНАЛ.md", "ХАРНЕС.md"];
 
 function readSourceManifest(docsDir, opts) {
   if (opts.whitelist || opts.manifest === false) return null;
@@ -178,43 +379,146 @@ function readSourceManifest(docsDir, opts) {
   } catch { return null; }
 }
 
+function sha256File(full) {
+  return sha256(readFileSync(full, "utf8"));
+}
+
+function writeSourceManifest(docsDir, sources) {
+  mkdirSync(join(docsDir, "memory"), { recursive: true });
+  const manifest = {
+    version: 1,
+    note: "Источники ядра памяти. sha — замок: правка одобренного файла обновляет замок при следующем индексе, новый путь требует memory_index_relock.",
+    sources,
+  };
+  writeFileSync(join(docsDir, MANIFEST_REL), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  return manifest;
+}
+
+// Пересчёт замка без ручного sha256sum. Обновляем только уже одобренные пути:
+// их содержимое меняет сам агент/пользователь, и требовать правки JSON после
+// каждой строки — это способ держать индекс мёртвым. Новые пути появляются
+// только через add (memory_index_relock), то есть явное решение.
+export function relockManifest(docsDir, opts = {}) {
+  const m = readSourceManifest(docsDir, {});
+  if (!m) return { ok: false, reason: "no-manifest", relocked: [], added: [], missing: [] };
+  const relocked = [];
+  const missing = [];
+  const added = [];
+  const byPath = new Map();
+  for (const s of m.sources) {
+    const rel = String((s && s.path) || "");
+    if (!rel || byPath.has(rel)) continue;
+    const full = join(docsDir, rel);
+    let sha;
+    try {
+      if (relative(docsDir, full).startsWith("..") || !statSync(full).isFile()) {
+        missing.push(rel);
+        continue;
+      }
+      sha = sha256File(full);
+    } catch {
+      missing.push(rel);
+      continue;
+    }
+    if (String(s.sha || "").toLowerCase() !== sha) relocked.push(rel);
+    byPath.set(rel, sha);
+  }
+  for (const raw of Array.isArray(opts.add) ? opts.add : []) {
+    const rel = String(raw || "").trim().replace(/^\.\//, "");
+    if (!rel || byPath.has(rel) || !rel.endsWith(".md")) continue;
+    const full = join(docsDir, rel);
+    try {
+      if (relative(docsDir, full).startsWith("..") || !statSync(full).isFile()) {
+        missing.push(rel);
+        continue;
+      }
+      byPath.set(rel, sha256File(full));
+      added.push(rel);
+    } catch {
+      missing.push(rel);
+    }
+  }
+  if (relocked.length || added.length) {
+    writeSourceManifest(docsDir, [...byPath].map(([path, sha]) => ({ path, sha })));
+  }
+  return { ok: true, relocked, added, missing, total: byPath.size };
+}
+
+// Первый запуск: манифеста нет, но стартовый комплект уже на диске. Собираем
+// контейнер из него, чтобы память работала из коробки. Пустой каталог — не
+// повод писать пустой манифест: честнее остаться в no-manifest и сказать об этом.
+export function bootstrapManifest(docsDir) {
+  if (readSourceManifest(docsDir, {})) return { created: false, sources: [] };
+  const sources = [];
+  for (const rel of BOOTSTRAP_SOURCES) {
+    try {
+      const full = join(docsDir, rel);
+      if (statSync(full).isFile()) sources.push({ path: rel, sha: sha256File(full) });
+    } catch {
+      // нет файла — это не ошибка старта, просто источник не создан
+    }
+  }
+  if (!sources.length) return { created: false, sources: [] };
+  writeSourceManifest(docsDir, sources);
+  return { created: true, sources: sources.map((s) => s.path) };
+}
+
 export function manifestStatus(docsDir) {
   const m = readSourceManifest(docsDir, {});
-  if (!m) return { enabled: false, accepted: 0, rejected: [], total: 0 };
-  const rejected = [];
+  if (!m) return { enabled: false, accepted: 0, stale: [], missing: [], rejected: [], total: 0 };
+  const stale = [];
+  const missing = [];
   let accepted = 0;
   for (const s of m.sources) {
-    const rel = String(s && s.path || "");
+    const rel = String((s && s.path) || "");
     try {
       const full = join(docsDir, rel);
       if (relative(docsDir, full).startsWith("..") || !statSync(full).isFile()) {
-        rejected.push(rel);
+        missing.push(rel);
       } else if (s.sha && sha256(readFileSync(full, "utf8")) !== String(s.sha).toLowerCase()) {
-        rejected.push(rel);
+        stale.push(rel);
       } else accepted++;
-    } catch { rejected.push(rel); }
+    } catch {
+      missing.push(rel);
+    }
   }
-  return { enabled: true, accepted, rejected, total: m.sources.length };
+  // rejected оставлен для совместимости со старыми читателями статуса.
+  return { enabled: true, accepted, stale, missing, rejected: [...stale, ...missing], total: m.sources.length };
 }
 
 // Точка автономного старта: ядро само читает свой контейнер, сверяет замки
-// и индексирует только доверенные источники. Без манифеста считаем, что
-// контейнер не сформирован (при requireManifest:false — явный открытый режим
-// для миграции/тестов, с честным статусом "open").
+// и индексирует только доверенные источники. Нет манифеста — пробуем bootstrap
+// из стартового комплекта; нет и его — честный no-manifest (при
+// requireManifest:false — явный открытый режим для миграции/тестов).
 export function bootContainer(DB, root, opts = {}) {
-  const status = manifestStatus(root);
+  const initial = manifestStatus(root);
+  if (!initial.enabled && opts.requireManifest === false) {
+    const r = indexDocs(DB, root, { ...opts, manifest: false });
+    return { ...r, status: "open", root, accepted: r.files, stale: [], missing: [],
+      rejected: [], total: r.files, bootstrapped: [], relocked: [], index_sha: containerSha(DB) };
+  }
+  let status = initial;
+  let bootstrapped = [];
   if (!status.enabled) {
-    if (opts.requireManifest === false) {
-      const r = indexDocs(DB, root, { ...opts, manifest: false });
-      return { status: "open", root, files: r.files, accepted: r.files,
-        rejected: [], total: r.files, index_sha: containerSha(DB) };
+    const boot = bootstrapManifest(root);
+    if (!boot.created) {
+      return { status: "no-manifest", root, files: 0, ...status, bootstrapped, relocked: [],
+        index_sha: containerSha(DB) };
     }
-    return { status: "no-manifest", root, files: 0, ...status, index_sha: containerSha(DB) };
+    bootstrapped = boot.sources;
+    status = manifestStatus(root);
+  }
+  let relocked = [];
+  if (status.stale.length) {
+    const rl = relockManifest(root, {});
+    relocked = rl.relocked || [];
+    if (rl.ok) status = manifestStatus(root);
   }
   const r = indexDocs(DB, root, opts);
   return {
-    status: status.rejected.length ? "partial" : "ok",
-    root, files: r.files, ...status, index_sha: containerSha(DB),
+    ...r,
+    status: bootstrapped.length ? "bootstrapped" : (status.rejected.length ? "partial" : "ok"),
+    root, ...status, bootstrapped, relocked, index_sha: containerSha(DB),
   };
 }
 
@@ -268,9 +572,19 @@ export function collectSources(docsDir, opts = {}) {
   // Канонический порядок: сначала авторитетные источники, затем путь.
   // ord = fileIdx*100000 + chunkIdx, поэтому порядок обхода не может зависеть
   // от readdirSync — иначе пересборка FTS меняет топ ядра (/apk-53/).
-  return files.sort((a, b) =>
+  files.sort((a, b) =>
     (AUTHORITY[kindOf(b.rel)] ?? 0.6) - (AUTHORITY[kindOf(a.rel)] ?? 0.6) ||
     (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  // Правила живут в корневом AGENTS.md рядом с MOBILE_AGENT. Индексируем его
+  // неявно: манифест запрещает выход за docsDir, а правила нужны поиску.
+  // Добавляем после сортировки, чтобы не сдвигать ord рабочих доков.
+  if (!files.some((f) => f.rel === "AGENTS.md")) {
+    const full = join(docsDir, "..", "AGENTS.md");
+    try {
+      if (statSync(full).isFile()) files.push({ full, rel: "AGENTS.md" });
+    } catch {}
+  }
+  return files;
 }
 
 function statsOf(DB) {
@@ -334,6 +648,12 @@ export function indexFiles(DB, files, opts = {}) {
         delFtsDoc.run(rel);
         delFtsAnchor.run(rel);
         delFtsAnchorV4.run(rel);
+        // Старые рёбра чанков этого файла снимаются вместе с чанками: id чанка
+        // включает sha текста, поэтому правка абзаца рождает новый id, а ребро
+        // старого осталось бы висеть в графе мёртвым узлом.
+        try {
+          DB.prepare("DELETE FROM graph WHERE source IN (SELECT id FROM doc_chunks WHERE source=?)").run(rel);
+        } catch { /* графа нет — индекс живёт отдельно */ }
         delChunks.run(rel);
       }
       let ci = 0;
@@ -347,6 +667,10 @@ export function indexFiles(DB, files, opts = {}) {
         // то же место в массиве files, поэтому переиндексация одного документа
         // не перемещает его чанки относительно остальных.
         insChunk.run(c.id, c.source, c.heading, c.line_from, c.line_to, c.kind, c.text, trigram, anchors, lemmas, sha, oldCreated.get(c.id) ?? now, fileIdx * 100000 + ci);
+        // Понятия из чанка становятся узлами графа. Это и есть мост между
+        // документами и остальной памятью: запрос по сущности дойдёт до чанка
+        // даже там, где FTS не совпал ни одним словом.
+        linkEntities(DB, c.id, c.heading + "\n" + c.text, { at: now });
         ci++;
       }
       insSource.run(rel, sha, mtime, chunks.length, kind, now);

@@ -43,7 +43,7 @@ try {
   // --- Заморозка старых сплитов -----------------------------------------
   const raw = [
     { id: "g01", query: "куда plugin пишет отчёт moltbook", expect_source: "СОСТОЯНИЕ.md" },
-    { id: "g02", query: "правило 51 память читать самому", expect_source: "ПРАВИЛА.md" },
+    { id: "g02", query: "правило 51 память читать самому", expect_source: "AGENTS.md" },
     { id: "g03", query: "/apk-40 sha установки verify/", expect_source: "ХАРНЕС.md" },
   ];
   const frozenRow = { ...raw[0], split: "train", split_policy: "manual-freeze", hash_salt: null };
@@ -82,7 +82,7 @@ try {
   const p = join(dir, "gold.jsonl");
   gc.writeGold(p, x);
   eq(gc.readGold(p), x, "writeGold/readGold roundtrip");
-  const added = gc.appendGold(p, [{ query: "новый кейс", split: "train", expect_source: "ПРАВИЛА.md" }]);
+  const added = gc.appendGold(p, [{ query: "новый кейс", split: "train", expect_source: "AGENTS.md" }]);
   eq(added.added.length, 1, "appendGold добавил одну строку");
   eq(added.added[0].id, "g03", "appendGold продолжил нумерацию ID");
   eq(gc.readGold(p).length, 3, "файл обновлён");
@@ -101,9 +101,9 @@ try {
     null, "посторонний вопрос не становится алиасом");
 
   const cands = [
-    { id: "s001", query: "какая температура в печи", status: "raw", suggested_split: "train", expect_source: "ПРАВИЛА.md" },
-    { id: "s002", query: "температура печи какая сейчас", status: "raw", suggested_split: "held-out", expect_source: "ПРАВИЛА.md" },
-    { id: "s003", query: "  Какая   температура в печи ", status: "raw", suggested_split: "train", expect_source: "ПРАВИЛА.md" },
+    { id: "s001", query: "какая температура в печи", status: "raw", suggested_split: "train", expect_source: "AGENTS.md" },
+    { id: "s002", query: "температура печи какая сейчас", status: "raw", suggested_split: "held-out", expect_source: "AGENTS.md" },
+    { id: "s003", query: "  Какая   температура в печи ", status: "raw", suggested_split: "train", expect_source: "AGENTS.md" },
   ];
   const ded = gc.dedupCandidates(cands, [], 0.75);
   eq(ded[0].alias_of, null, "первый кандидат отдельный");

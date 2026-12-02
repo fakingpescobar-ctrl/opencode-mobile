@@ -1,8 +1,8 @@
-{"id":"h01","query":"почему ответ под глубиной дерева молтбук не виден читателям","expect_source":"ПРАВИЛА.md","expect_kind":"rule"}
-{"id":"h02","query":"что делать когда moltbook_publish вернул deferred с resume","expect_source":"ПРАВИЛА.md","expect_kind":"rule"}
-{"id":"h03","query":"как отличить 404 от удалённого комментария","expect_source":"ПРАВИЛА.md","expect_kind":"rule"}
-{"id":"h04","query":"где лежит эталон плагина и как обновить plugin.sha256","expect_source":"ПРАВИЛА.md","expect_kind":"rule"}
-{"id":"h05","query":"какой файл токена GitHub использовать для пуша","expect_source":"ПРАВИЛА.md","expect_any":["ПРАВИЛА.md","СОСТОЯНИЕ.md"],"expect_kind":"rule"}
+{"id":"h01","query":"почему ответ под глубиной дерева молтбук не виден читателям","expect_source":"AGENTS.md","expect_kind":"rule"}
+{"id":"h02","query":"что делать когда moltbook_publish вернул deferred с resume","expect_source":"AGENTS.md","expect_kind":"rule"}
+{"id":"h03","query":"как отличить 404 от удалённого комментария","expect_source":"AGENTS.md","expect_kind":"rule"}
+{"id":"h04","query":"где лежит эталон плагина и как обновить plugin.sha256","expect_source":"AGENTS.md","expect_kind":"rule"}
+{"id":"h05","query":"какой файл токена GitHub использовать для пуша","expect_source":"AGENTS.md","expect_any":["AGENTS.md","СОСТОЯНИЕ.md"],"expect_kind":"rule"}
 {"id":"h06","query":"какой вес якорей и графа в гибридной формуле поиска","expect_source":"АРХИТЕКТУРА_ПАМЯТИ.md","expect_kind":"rule"}
 {"id":"h07","query":"как называется инструмент полного снимка графа","expect_source":"ХАРНЕС.md","expect_any":["ХАРНЕС.md","СОСТОЯНИЕ.md","ЖУРНАЛ.md"],"expect_kind":"path"}
 {"id":"h08","query":"версия llama-bench-musl и функция произвольного промпта","expect_source":"ХАРНЕС.md","expect_any":["ХАРНЕС.md","СОСТОЯНИЕ.md","ЖУРНАЛ.md"],"expect_kind":"rule"}
@@ -15,6 +15,6 @@
 {"id":"h15","query":"где лежит архив stale копии MOLTBOOK_REPORT","expect_source":"ЖУРНАЛ.md","expect_any":["ЖУРНАЛ.md","СОСТОЯНИЕ.md"],"expect_kind":"journal"}
 {"id":"h16","query":"какая операция применяется вместо безвозвратного удаления записи","expect_source":"АРХИТЕКТУРА_ПАМЯТИ.md","expect_kind":"rule"}
 {"id":"h17","query":"как работает фильтр as_of для поиска по дате","expect_source":"АРХИТЕКТУРА_ПАМЯТИ.md","expect_kind":"rule"}
-{"id":"h18","query":"чем tested отличается от verified-live","expect_source":"ПРАВИЛА.md","expect_kind":"rule"}
+{"id":"h18","query":"чем tested отличается от verified-live","expect_source":"AGENTS.md","expect_kind":"rule"}
 {"id":"h19","query":"почему LLM не заменяет ранжирование ядра","expect_source":"СОСТОЯНИЕ.md","expect_kind":"state"}
-{"id":"h20","query":"какой каталог отчёта moltbook после apk-40","expect_source":"СОСТОЯНИЕ.md","expect_any":["СОСТОЯНИЕ.md","ПРАВИЛА.md","ХАРНЕС.md"],"expect_kind":"state"}
+{"id":"h20","query":"какой каталог отчёта moltbook после apk-40","expect_source":"СОСТОЯНИЕ.md","expect_any":["СОСТОЯНИЕ.md","AGENTS.md","ХАРНЕС.md"],"expect_kind":"state"}
