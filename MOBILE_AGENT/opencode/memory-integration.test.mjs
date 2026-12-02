@@ -8,7 +8,7 @@
 // Тест не трогает живой MCP и не пишет в рабочую БД.
 
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -60,6 +60,22 @@ for (const f of CORE_FILES) {
   const stagedJs = readFileSync(STAGE + "memory.js");
   eq(Buffer.compare(js, stagedJs), 0, "memory.js: staged копия байт в байт");
 }
+{
+  // Сид приложения: единственный AGENTS.md без отдельного ПРАВИЛА.md и с
+  // авто-политикой. Иначе новый пользователь получает устаревшую инструкцию.
+  const appDir = join(ROOT, "..", "app", "src", "main", "assets", "agent");
+  const seed = readFileSync(join(appDir, "AGENTS.md"), "utf8");
+  truthy(seed.includes("memory_auto_policy"), "сид знает memory_auto_policy");
+  truthy(seed.includes("memory_state"), "сид знает memory_state");
+  truthy(seed.includes("part_of"), "сид знает типизированные связи");
+  truthy(seed.includes("memory_index_relock"), "сид знает замок индекса");
+  truthy(seed.includes("Отдельного файла правил нет"), "сид — единственный источник правил");
+  eq(existsSync(join(appDir, "rules.md")), false, "ПРАВИЛА.md больше не кладётся");
+  const kt = readFileSync(join(ROOT, "..", "app", "src", "main", "java",
+    "org", "opencode", "mobile", "server", "WorkspaceSeed.kt"), "utf8");
+  eq(kt.includes("agent/rules.md"), false, "WorkspaceSeed не создаёт ПРАВИЛА.md");
+  truthy(kt.includes("ensureAgentFile"), "старый сид обновляется мягко");
+}
 
 // ---------------------------------------------------------------- 2. memory.js
 section("2. Живой memory.js: импорты, инструменты, диспатч");
@@ -87,9 +103,11 @@ section("2. Живой memory.js: импорты, инструменты, дис
     "memory_thread", "memory_graph", "memory_bench", "memory_index_stats",
     "memory_ingest", "memory_approve", "memory_rollback",
     "memory_proposal_accept", "memory_proposal_reject", "memory_proposal_rollback",
+    "memory_proposal_list",
     "memory_outcome", "memory_dream", "memory_audit_verify", "memory_gate",
     "memory_llm_status", "memory_llm_search",
-    "memory_map", "memory_suggest", "memory_signal",
+    "memory_map", "memory_suggest", "memory_signal", "memory_tier", "memory_state",
+    "memory_auto_policy",
   ];
   for (const t of tools) {
     truthy(js.includes('name: "' + t + '"'), t + ": зарегистрирован");
@@ -105,9 +123,14 @@ section("2. Живой memory.js: импорты, инструменты, дис
     "успех = control, провал = miss");
   truthy(js.includes("noteBoot(\"recordSignalCandidate:"),
     "сбой буфера не роняет MCP");
-  // Волна 1: fail-closed манифест, подпись оператора, receipt цитат.
-  truthy(js.includes("manifestStatus(DOCS_DIR)"), "ensureCoreIndex сверяет манифест ДО индексации");
-  truthy(js.includes('status: "no-manifest"'), "без манифеста индекс не строится");
+  // Волна 1: fail-closed контейнер, подпись оператора, receipt цитат.
+  truthy(js.includes("bootContainer(DB, DOCS_DIR)"), "ensureCoreIndex поднимает контейнер по манифесту");
+  truthy(js.includes('noteBoot("index bootstrapped'), "bootstrap стартового комплекта виден в boot.log");
+  truthy(js.includes('noteBoot("index relocked'), "auto-relock одобренных файлов виден в boot.log");
+  truthy(js.includes('case "memory_index_relock"'), "relock — явный инструмент, а не тихая правка");
+  const idxJs = readFileSync(CORE + "memory-index.mjs", "utf8");
+  truthy(idxJs.includes('status: "no-manifest"'), "без документов индекс не строится молча");
+  truthy(idxJs.includes("BOOTSTRAP_SOURCES"), "bootstrap ограничен allowlist, а не обходом дерева");
   truthy(js.includes("MCP_OPERATOR_ID"), "подпись оператора — отдельный env, недоступный модели");
   truthy(js.includes("requireOperator("), "approve/rollback требуют подпись оператора");
   truthy(js.includes("externalApproval === true"), "внешний provenance требует явного одобрения");
