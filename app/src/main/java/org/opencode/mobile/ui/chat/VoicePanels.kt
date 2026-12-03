@@ -195,17 +195,16 @@ internal fun TtsPanel(
                 fontSize = 10.sp,
                 modifier = Modifier.padding(top = 10.dp),
             )
-            return
+        } else {
+            Spacer(Modifier.height(10.dp))
+            TtsEngineSection(tts, ttsFallback)
+            when (tts.config.engine) {
+                TtsEngine.ElevenLabs -> ElevenKeySection(tts, elevenKey)
+                TtsEngine.Qwen3G4 -> Qwen3G4Section(context)
+                else -> TtsVoiceSection(tts, context)
+            }
+            TtsDumpSection(context, tts)
         }
-
-        Spacer(Modifier.height(10.dp))
-        TtsEngineSection(tts, ttsFallback)
-        when (tts.config.engine) {
-            TtsEngine.ElevenLabs -> ElevenKeySection(tts, elevenKey)
-            TtsEngine.Qwen3G4 -> Qwen3G4Section(context)
-            else -> TtsVoiceSection(tts, context)
-        }
-        TtsDumpSection(context, tts)
     }
 }
 

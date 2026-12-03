@@ -40,6 +40,7 @@ internal object Qwen3G4Tts {
     private const val RETRY_COOLDOWN_MS = 60_000L
     private const val CONNECT_MS = 5_000
     private const val SPEECH_READ_MS = 180_000
+    private const val VOICE_READ_MS = 60_000
     private const val HEALTH_CONNECT_MS = 1_000
     private const val HEALTH_READ_MS = 1_000
     private const val LOG_MAX_BYTES = 4L * 1024 * 1024
@@ -47,12 +48,23 @@ internal object Qwen3G4Tts {
     private const val PCM16_MAX = 32_768f
     private const val BITS_PER_BYTE = 8
 
+    /**
+     * Референс голоса. Модель `-base` без `voice` выбирает случайного диктора
+     * на каждый запрос, поэтому ответ читался разными голосами. Референс
+     * регистрируется в tts-server один раз после старта и передаётся в каждом
+     * запросе полем `voice`.
+     */
+    private const val VOICE_NAME = "callum"
+    private const val VOICE_ASSET = "tts/callum-ref-24k.wav"
+
     private val lock = Any()
     private val requestLock = Any()
 
     private var process: Process? = null
     private var runningDir: String? = null
     private var lastAttemptAt = 0L
+    private var voiceRegistered = false
+    private var voiceAttempted = false
 
     /** Причина прошлого отказа; null — последний старт удался. */
     @Volatile
@@ -75,6 +87,8 @@ internal object Qwen3G4Tts {
         val p = process ?: return
         process = null
         runningDir = null
+        voiceRegistered = false
+        voiceAttempted = false
         runCatching { p.destroy() }
         Thread {
             runCatching { p.waitFor() }
@@ -89,11 +103,13 @@ internal object Qwen3G4Tts {
      * Блокируется на загрузке модели (до [HEALTH_TIMEOUT_MS]) — вызывается с
      * фонового потока загрузчика озвучки, а не с UI.
      */
+    @Suppress("ReturnCount")
     fun start(context: Context, dir: File): Qwen3G4Client? {
         val app = context.applicationContext
         synchronized(lock) {
             val running = process
             if (running != null && running.isAlive && runningDir == dir.absolutePath) {
+                registerVoice(app)
                 return Qwen3G4Client(app, dir)
             }
             stopLocked()
@@ -123,8 +139,57 @@ internal object Qwen3G4Tts {
             }
             lastError = null
             Log.i(TAG, "tts-server готов: ${dir.absolutePath}")
+            registerVoice(app)
             return Qwen3G4Client(app, dir)
         }
+    }
+
+    /**
+     * Зарегистрировать референсный голос в живом сервере.
+     *
+     * Реестр голосов живёт в памяти процесса: после каждого перезапуска
+     * `tts-server` регистрация повторяется. Неудача не блокирует синтез —
+     * сервер просто выберет случайного диктора.
+     */
+    private fun registerVoice(context: Context) {
+        if (voiceRegistered || voiceAttempted) return
+        voiceAttempted = true
+        val wav =
+            runCatching {
+                context.assets.open(VOICE_ASSET).use { it.readBytes() }
+            }.getOrNull()
+        if (wav == null || wav.size < WAV_MIN_BYTES) {
+            Log.w(TAG, "нет ассета референса $VOICE_ASSET")
+            return
+        }
+        val body =
+            JSONObject()
+                .put("name", VOICE_NAME)
+                .put("wav_b64", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP))
+                .toString()
+        val startedAt = System.currentTimeMillis()
+        runCatching {
+            val conn =
+                (URL("http://$HOST:$PORT/v1/audio/voices").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_MS
+                    readTimeout = VOICE_READ_MS
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+            try {
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                if (code == HTTP_OK) {
+                    voiceRegistered = true
+                    Log.i(TAG, "голос $VOICE_NAME зарегистрирован за ${System.currentTimeMillis() - startedAt} мс")
+                } else {
+                    Log.w(TAG, "регистрация голоса HTTP $code: ${errorBody(conn).take(200)}")
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }.onFailure { Log.w(TAG, "регистрация голоса упала: ${it.message}") }
     }
 
     private fun launch(context: Context, dir: File): Process? {
@@ -217,6 +282,7 @@ internal object Qwen3G4Tts {
         val body =
             JSONObject()
                 .put("input", text)
+                .put("voice", VOICE_NAME)
                 .put("language", languageOf(text))
                 .put("response_format", "wav")
                 .toString()
@@ -300,7 +366,7 @@ internal object Qwen3G4Tts {
                     var p = dataStart
                     for (i in 0 until frames) {
                         var acc = 0f
-                        for (c in 0 until channels) {
+                        repeat(channels) {
                             acc += leShort(bytes, p) / PCM16_MAX
                             p += 2
                         }
