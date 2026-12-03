@@ -48,6 +48,10 @@ internal object Qwen3G4Tts {
     private const val PCM16_MAX = 32_768f
     private const val BITS_PER_BYTE = 8
 
+    /** Старший бит 16-битного сэмпла: всё, что выше, — отрицательное число. */
+    private const val SIGN_BIT_16 = 0x8000
+    private const val FULL_RANGE_16 = 0x10000
+
     /**
      * Референс голоса. Модель `-base` без `voice` выбирает случайного диктора
      * на каждый запрос, поэтому ответ читался разными голосами. Референс
@@ -383,8 +387,17 @@ internal object Qwen3G4Tts {
     private fun ascii(bytes: ByteArray, offset: Int): String =
         String(bytes, offset, 4, Charsets.ISO_8859_1)
 
-    private fun leShort(bytes: ByteArray, offset: Int): Int =
-        (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl BITS_PER_BYTE)
+    /**
+     * Знаковый 16-битный little-endian.
+     *
+     * Раньше здесь возвращалось беззнаковое 0..65535: отрицательные полуволны
+     * PCM превращались в +2.0 вместо −1.0, сигнал выпрямлялся наполовину —
+     * отсюда хрип и «рация» в озвучке.
+     */
+    private fun leShort(bytes: ByteArray, offset: Int): Int {
+        val raw = (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl BITS_PER_BYTE)
+        return if (raw >= SIGN_BIT_16) raw - FULL_RANGE_16 else raw
+    }
 
     private fun leInt(bytes: ByteArray, offset: Int): Int =
         (bytes[offset].toInt() and 0xFF) or
