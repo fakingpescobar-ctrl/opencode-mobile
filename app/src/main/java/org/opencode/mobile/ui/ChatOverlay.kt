@@ -1092,7 +1092,11 @@ fun ChatOverlay(
                         ),
                     )
                 if (plan.stop) TtsNarrator.stop()
-                if (ttsOn && plan.speak) {
+                // tts.on читаем внутри цикла, а не снаружи: LaunchedEffect(Unit)
+                // захватывает ttsOn на моменте запуска и больше не обновляется.
+                // Включил озвучку уже после старта — поллер продолжал видеть
+                // ttsOn=false и молчал (ни одного лога нарратора).
+                if (tts.on && plan.speak) {
                     if (plan.finishPrevious) TtsNarrator.onNewAssistantMessage()
                     plan.finalMessages.forEach {
                         TtsNarrator.onAssistantText(context, it, isFinal = true)
