@@ -282,6 +282,9 @@ object TtsNarrator {
         speaker?.release()
         speaker = null
         loadedFor = ""
+        // Резидентный musl-процесс держит ~600 МБ модели. При выходе из чата
+        // его надо отпустить, иначе память не вернётся до убийства приложения.
+        Qwen3G4Tts.stop()
     }
 
     /** Движок и спикер живут между ответами: модель грузится один раз, не каждый ответ. */
@@ -293,7 +296,7 @@ object TtsNarrator {
         // обязана поднимать новый движок, иначе озвучка продолжила бы старым.
         // Плюс ревизия ключа ElevenLabs — иначе ввод нового ключа при том же
         // голосе/модели оставил бы движок со старым ключом (или без него).
-        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.elevenVoice}:" +
+        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.elevenVoice}:" +
             "${cfg.elevenModel}:${ElevenLabsSecret.revision(context)}:${context.filesDir}"
         if (key == loadedFor) return speaker
         // Ключ ставим ДО фоновой загрузки, чтобы два быстрые вызова подряд
@@ -314,6 +317,10 @@ object TtsNarrator {
             // установлена»: причина уходит в `fallbackReason`, ключ снимается,
             // следующая попытка возможна.
             runCatching {
+                // Переход с G4 на любой другой движок (включая Off) должен
+                // освободить 600 МБ, даже если новый движок не поднялся:
+                // иначе пустой tts-server живёт в фоне неопределённо долго.
+                if (cfg.engine != TtsEngine.Qwen3G4) Qwen3G4Tts.stop()
                 val resolved = SpeechFactory.build(context, cfg)
                 val synth = resolved.synth
                 // Пока грузились (~2 с на Supertonic), юзер мог сменить движок, и ключ

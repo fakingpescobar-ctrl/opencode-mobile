@@ -101,6 +101,8 @@ import org.opencode.mobile.server.RuntimeValidation
 import org.opencode.mobile.server.Workspace
 import org.opencode.mobile.stt.ModelDownloader
 import org.opencode.mobile.stt.SttModels
+import org.opencode.mobile.tts.Qwen3G4ModelDownloader
+import org.opencode.mobile.tts.Qwen3G4Models
 import org.opencode.mobile.tts.TtsModelDownloader
 import java.io.File
 import java.text.SimpleDateFormat
@@ -220,6 +222,9 @@ private data class StorageSnapshot(
      */
     val ttsVoiceReady: Boolean,
     val ttsVoiceBytes: Long,
+    /** Локальный пакет Qwen3-TTS G4. */
+    val qwenReady: Boolean,
+    val qwenBytes: Long,
     /**
      * Готовность СКАЧИВАЕМЫХ движков (те, что лежат в APK, не считаются):
      * сколько установлено из скольких.
@@ -392,6 +397,25 @@ fun DiagnosticsScreen(
             }
         }
     }
+    // Qwen3-TTS G4: семь файлов (~930 МБ) из отдельного релиза. Не в APK.
+    var qwenDl by remember { mutableStateOf<TtsDownloadState>(TtsDownloadState.Idle) }
+    val startQwenDownload: () -> Unit = {
+        if (qwenDl !is TtsDownloadState.Running) {
+            qwenDl = TtsDownloadState.Running(0L, Qwen3G4ModelDownloader.TOTAL_BYTES)
+            scope.launch {
+                try {
+                    Qwen3G4ModelDownloader.download(context) { done, total ->
+                        qwenDl = TtsDownloadState.Running(done, total)
+                    }
+                    qwenDl = TtsDownloadState.Idle
+                    refreshKey++
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    qwenDl = TtsDownloadState.Failed(e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+    }
     // GGUF-модель семантического сопроцессора ядра памяти. В APK её нет:
     // каталог с URL/размером/sha256 лежит в assets, сам файл качается сюда,
     // в files/musl/ — рядом с libllama-bench.so. После сверки sha ставится .ok.
@@ -428,6 +452,8 @@ fun DiagnosticsScreen(
                     ggmlReady = ggmlReady,
                     ttsVoiceReady = TtsModelDownloader.isReady(context),
                     ttsVoiceBytes = TtsModelDownloader.bytesOnDisk(context),
+                    qwenReady = Qwen3G4ModelDownloader.isReady(context),
+                    qwenBytes = Qwen3G4ModelDownloader.bytesOnDisk(context),
                     enginesReady = Engine.entries.count { !it.bundled && EngineStore.isReady(context, it) },
                     enginesTotal = Engine.entries.count { !it.bundled },
                     coreReady =
@@ -927,6 +953,15 @@ fun DiagnosticsScreen(
                         bytesOnDisk = snapshot?.ttsVoiceBytes ?: 0L,
                         state = ttsDl,
                         onDownload = { startTtsDownload() },
+                    )
+                }
+
+                DiagSection("Озвучка (Qwen3-TTS G4, offline)", ttsTone) {
+                    Qwen3G4VoiceRows(
+                        ready = snapshot?.qwenReady == true,
+                        bytesOnDisk = snapshot?.qwenBytes ?: 0L,
+                        state = qwenDl,
+                        onDownload = { startQwenDownload() },
                     )
                 }
 
@@ -2055,6 +2090,40 @@ private fun TtsVoiceRows(
         TtsDownloadState.Idle ->
             if (!ready) {
                 downloadButton("Скачать модель озвучки (~" + TtsModelDownloader.sizeLabel() + ")") { onDownload() }
+            }
+    }
+}
+
+@Composable
+private fun Qwen3G4VoiceRows(
+    ready: Boolean,
+    bytesOnDisk: Long,
+    state: TtsDownloadState,
+    onDownload: () -> Unit,
+) {
+    InfoRow(
+        "Пакет Qwen3-TTS G4",
+        if (ready) "готов · ${fmtBytes(bytesOnDisk)}" else "не скачан · ${Qwen3G4Models.sizeLabel()}",
+        if (ready) Color(0xFF7BD88F) else Color(0xFFFF6F5A),
+    )
+    when (val dl = state) {
+        is TtsDownloadState.Running -> {
+            val ratio = if (dl.total > 0) (dl.done.toFloat() / dl.total).coerceIn(0f, 1f) else 0f
+            InfoRow(
+                "Загрузка Qwen3-TTS G4",
+                "${(ratio * PERCENT_MAX).toInt()}% · ${fmtBytes(dl.done)} из ${fmtBytes(dl.total)}",
+                Color(0xFFFFC107),
+            )
+        }
+
+        is TtsDownloadState.Failed -> {
+            InfoRow("Qwen3-TTS G4 не скачался", dl.message, Color(0xFFFF6F5A))
+            downloadButton("Повторить (докачка)") { onDownload() }
+        }
+
+        TtsDownloadState.Idle ->
+            if (!ready) {
+                downloadButton("Скачать G4 (~${Qwen3G4Models.sizeLabel()})") { onDownload() }
             }
     }
 }

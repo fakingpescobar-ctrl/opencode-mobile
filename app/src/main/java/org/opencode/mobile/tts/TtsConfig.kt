@@ -12,6 +12,9 @@ enum class TtsEngine(
     Off("off", "Выключено"),
     Sherpa("sherpa", "Supertonic (offline)"),
 
+    /** Локальный Qwen3-TTS G4 (codec8) через резидентный tts-server. */
+    Qwen3G4("qwen3-g4", "Qwen3-TTS G4 (локально)"),
+
     /**
      * Облако. Требует API-ключа (ElevenLabsSecret) и работает только при
      * доступном api.elevenlabs.io — из РФ хост закрыт, нужен VPN.
@@ -21,6 +24,9 @@ enum class TtsEngine(
 
     /** Движок ходит в сеть — локальная модель ему не нужна. */
     val isCloud: Boolean get() = this == ElevenLabs
+
+    /** Локальный движок, которому нужен скачанный пакет файлов. */
+    val isLocalModel: Boolean get() = this == Sherpa || this == Qwen3G4
 
     companion object {
         /**
@@ -59,17 +65,28 @@ data class TtsConfig(
     val elevenVoice: String = DEFAULT_ELEVEN_VOICE,
     /** Model ID облака. */
     val elevenModel: String = DEFAULT_ELEVEN_MODEL,
+    /** Модель Qwen3-TTS: локальный пакет G4. */
+    val qwenModel: String = DEFAULT_QWEN_MODEL,
 ) {
     val isEnabled: Boolean get() = engine != TtsEngine.Off
 
     /** Нужен ли облаку ключ: без него движок сразу уйдёт в локальный откат. */
     val needsCloudKey: Boolean get() = engine.isCloud
 
-    /** Каталог модели внутри filesDir/models/tts/. */
-    fun modelDir(context: Context): File = TtsModels.dir(context, model)
+    /** Каталог выбранной локальной модели текущего движка. */
+    fun modelDir(context: Context): File =
+        when (engine) {
+            TtsEngine.Qwen3G4 -> Qwen3G4Models.dir(context, qwenModel)
+            else -> TtsModels.dir(context, model)
+        }
 
-    /** Модель скачана и готова к синтезу. */
-    fun modelInstalled(context: Context): Boolean = TtsModels.isReady(modelDir(context))
+    /** Модель текущего локального движка скачана и готова к синтезу. */
+    fun modelInstalled(context: Context): Boolean =
+        when (engine) {
+            TtsEngine.Qwen3G4 -> Qwen3G4Models.isReady(modelDir(context))
+            TtsEngine.Sherpa -> TtsModels.isReady(modelDir(context))
+            else -> true
+        }
 
     companion object {
         const val PREFS = "chat_overlay"
@@ -79,11 +96,13 @@ data class TtsConfig(
         const val KEY_RATE = "tts_speech_rate"
         const val KEY_ELEVEN_VOICE = "tts_eleven_voice"
         const val KEY_ELEVEN_MODEL = "tts_eleven_model"
+        const val KEY_QWEN_MODEL = "tts_qwen_model"
 
         /** Отладочный ключ: дамп PCM в filesDir/tts-dump.pcm для проверки озвучки. */
         const val KEY_DUMP = "tts_dump_pcm"
 
         const val DEFAULT_MODEL = "supertonic-3-tts-int8"
+        const val DEFAULT_QWEN_MODEL = Qwen3G4Models.DEFAULT_MODEL
 
         /**
          * Голос и модель облака по умолчанию — те, что проверены живым запросом
@@ -134,6 +153,7 @@ data class TtsConfig(
                 elevenModel = prefs
                     .getString(KEY_ELEVEN_MODEL, DEFAULT_ELEVEN_MODEL)
                     ?.takeIf { it.isNotBlank() } ?: DEFAULT_ELEVEN_MODEL,
+                qwenModel = prefs.getString(KEY_QWEN_MODEL, DEFAULT_QWEN_MODEL) ?: DEFAULT_QWEN_MODEL,
             )
         }
 
@@ -151,11 +171,12 @@ data class TtsConfig(
                 .putBoolean(KEY_DUMP, config.dumpPcm)
                 .putString(KEY_ELEVEN_VOICE, config.elevenVoice)
                 .putString(KEY_ELEVEN_MODEL, config.elevenModel)
+                .putString(KEY_QWEN_MODEL, config.qwenModel)
                 .apply()
             Log.d(
                 "TTS",
                 "saved engine=${config.engine.prefValue} model=${config.model} " +
-                    "sid=${config.sid} rate=${config.speechRate}",
+                    "sid=${config.sid} qwen=${config.qwenModel} rate=${config.speechRate}",
             )
         }
     }

@@ -80,8 +80,40 @@ internal object SpeechFactory {
         when (cfg.engine) {
             TtsEngine.Off -> Resolved(null, TtsEngine.Off, null)
             TtsEngine.Sherpa -> local(context, cfg)
+            TtsEngine.Qwen3G4 -> qwen(context, cfg)
             TtsEngine.ElevenLabs -> cloud(context, cfg)
         }
+
+    /**
+     * Локальный Qwen3-TTS G4: поднимает резидентный `tts-server`.
+     *
+     * Скачанный пакет проверяется по точным размерам файлов ([Qwen3G4Models.isReady]),
+     * а не по «файл существует»: недокачанный `.gguf` иначе падал бы внутри
+     * сервера невнятной ошибкой. Причина отказа сервера берётся из
+     * [Qwen3G4Tts.lastError], а не придумывается здесь.
+     */
+    private fun qwen(
+        context: Context,
+        cfg: TtsConfig,
+    ): Resolved {
+        val dir = cfg.modelDir(context)
+        if (!Qwen3G4Models.isReady(dir)) {
+            return Resolved(
+                null,
+                TtsEngine.Qwen3G4,
+                "Qwen3-TTS G4 не скачана — скачай модель в Настройки -> Диагностика",
+            )
+        }
+        val client = Qwen3G4Tts.start(context, dir)
+        if (client == null) {
+            return Resolved(
+                null,
+                TtsEngine.Qwen3G4,
+                Qwen3G4Tts.lastError ?: "Qwen3-TTS G4: tts-server не поднялся",
+            )
+        }
+        return Resolved(client, TtsEngine.Qwen3G4, null)
+    }
 
     private fun cloud(
         context: Context,
