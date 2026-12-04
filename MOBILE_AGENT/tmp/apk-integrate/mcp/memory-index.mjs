@@ -342,7 +342,15 @@ export function chunkMarkdown(text, source, kind, maxLen = 800, overlap = 80) {
         line_to: Math.max(from, to),
       });
       if (end >= body.length) break;
-      pos = Math.max(pos + 1, end - overlap);
+      // Начало следующего чанка — на границе слова. Иначе перекрытие режет
+      // слово пополам, и оба куска теряют термин, который FTS ищет целиком.
+      let next = end - overlap;
+      if (next > pos + 1) {
+        let snap = next;
+        while (snap > pos + 1 && !/\s/.test(body[snap - 1])) snap--;
+        if (snap > pos + 1) next = snap;
+      }
+      pos = Math.max(pos + 1, next);
       part++;
     }
   }
@@ -707,5 +715,42 @@ export function indexFiles(DB, files, opts = {}) {
 // Удобная обёртка: индексировать всю рабочую память.
 export function indexDocs(DB, docsDir, opts = {}) {
   const files = collectSources(docsDir, opts);
-  return { files: files.length, ...indexFiles(DB, files, opts) };
+  const res = indexFiles(DB, files, opts);
+  // Источник, убранный из манифеста, должен исчезнуть из индекса: иначе он
+  // остаётся в doc_sources/doc_chunks и продолжает выдаваться в поиске, хотя
+  // замок его больше не разрешает. Патчим только авторитетный набор: whitelist
+  // и manifest:false — это фильтр вызова, а не весь корпус.
+  const authoritative = opts.prune !== false && !opts.whitelist && opts.manifest !== false;
+  const pruned = authoritative ? pruneSources(DB, files) : [];
+  const out = { files: files.length, ...res, pruned };
+  // statsOf снят до чистки: после удаления источников счётчики обязаны быть
+  // честными, иначе «sources: 2» врёт о том, что реально лежит в индексе.
+  if (pruned.length) Object.assign(out, statsOf(DB));
+  return out;
+}
+
+// Снять с индекса источники, которых больше нет в авторитетном списке.
+// Возвращает их пути — молчаливое исчезновение доков хуже, чем видимый список.
+function pruneSources(DB, files) {
+  const keep = new Set(files.map((f) => f.rel));
+  let stale = [];
+  try {
+    stale = DB.prepare("SELECT path FROM doc_sources").all()
+      .map((r) => r.path).filter((p) => !keep.has(p));
+  } catch { return []; }
+  for (const rel of stale) {
+    try {
+      DB.prepare("DELETE FROM graph WHERE source IN (SELECT id FROM doc_chunks WHERE source=?)").run(rel);
+    } catch { /* графа нет — индекс живёт отдельно */ }
+    for (const sql of [
+      "DELETE FROM doc_fts WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source=?)",
+      "DELETE FROM anchor_fts WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source=?)",
+      `DELETE FROM ${ANCHOR_FTS_V4} WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source=?)`,
+      "DELETE FROM doc_chunks WHERE source=?",
+      "DELETE FROM doc_sources WHERE path=?",
+    ]) {
+      try { DB.prepare(sql).run(rel); } catch { /* таблицы может не быть в старой базе */ }
+    }
+  }
+  return stale;
 }

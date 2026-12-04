@@ -2102,6 +2102,16 @@ export function heldoutSubset(gold) {
   return held.length ? held : all;
 }
 
+// Допуск гейта не может быть меньше шага измерения. На 30 held-out кейсах
+// один кейс = 0.033, и порог 0.02 превращал шум в «регресс»: status мигал
+// pass/FAIL при неизменном коде. Верхний предел 0.2 — гейт, терпящий больше,
+// уже не гейт (тот же порядок, что у масс-гарда авто-политики).
+export function gateTolerance(heldout, explicit) {
+  if (Number.isFinite(explicit)) return Number(explicit);
+  const step = 1 / Math.max(1, Number(heldout) || 1);
+  return Math.min(0.2, Math.max(0.02, Math.round(step * 1000) / 1000));
+}
+
 // Held-out gate: детерминированная fifth-подвыборка gold, которой не касались
 // правки весов. При регрессе >maxDrop можно явно включить авто-откат по audit_id.
 export function runHeldoutGate(DB, suite, gold, opts = {}) {
@@ -2109,9 +2119,11 @@ export function runHeldoutGate(DB, suite, gold, opts = {}) {
   const evalGold = heldoutSubset(gold);
   const metric = runBench(DB, String(suite || "core") + "-holdout", evalGold, opts);
   const baseline = Number.isFinite(opts.baseline) ? Number(opts.baseline) : null;
-  const maxDrop = Number.isFinite(opts.maxDrop) ? Number(opts.maxDrop) : 0.02;
+  const maxDrop = gateTolerance(evalGold.length, opts.maxDrop);
   const delta = baseline == null ? 0 : metric.recall5 - baseline;
-  const pass = baseline == null || delta >= -maxDrop;
+  // Эпсилон: 1/30 в double не равно ровно 0.033, без него один кейс шума
+  // на границе допуска всё равно читался бы как FAIL.
+  const pass = baseline == null || delta >= -maxDrop - 0.0005;
   let rolledBack = false;
   if (!pass && opts.autoRollback === true && opts.audit_id) {
     rollback(DB, String(opts.audit_id));
@@ -2243,7 +2255,7 @@ export function runBench(DB, suite, gold, opts = {}) {
   }
   const n = Math.max(1, gold.length);
   const sha = indexSha(DB);
-  const maxDrop = Number.isFinite(opts.maxDrop) ? Number(opts.maxDrop) : 0.02;
+  const maxDrop = gateTolerance(n, opts.maxDrop);
   // Gate сравнивает только тот же suite на том же индексе. Раньше брался
   // MAX(recall5) по всей таблице: holdout (4 вопроса) и temporal-замеры
   // попадали в baseline полного прогона, и «регресс» был артефактом сравнения
@@ -2257,7 +2269,7 @@ export function runBench(DB, suite, gold, opts = {}) {
   if (prev && prev.best != null) {
     const delta = recall5 - prev.best;
     gate = {
-      status: delta >= -maxDrop ? "pass" : "FAIL",
+      status: delta >= -maxDrop - 0.0005 ? "pass" : "FAIL",
       delta: Math.round(delta * 1000) / 1000,
       baseline: prev.best, maxDrop,
     };

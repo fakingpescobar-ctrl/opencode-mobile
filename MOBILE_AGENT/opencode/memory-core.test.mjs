@@ -91,6 +91,16 @@ section("2. Индексатор и FTS5");
   eq(new Set(chunks.map((c) => c.id)).size, chunks.length, "id чанков уникальны");
   truthy(chunks.every((c) => c.text.length <= 41), "чанки не превышают maxLen");
 
+  // Перекрытие не режет слово пополам: следующий чанк начинается на границе слова.
+  const words = Array.from({ length: 160 }, (_, i) => "w" + i).join(" ");
+  const parts = idx.chunkMarkdown(words, "words.md", "doc", 60, 15);
+  truthy(parts.length >= 3, "длинный текст режется на несколько чанков");
+  const boundaryOk = parts.slice(1).every((c) => {
+    const at = words.indexOf(c.text);
+    return at > 0 && /\s/.test(words[at - 1]);
+  });
+  truthy(boundaryOk, "каждый следующий чанк начинается с границы слова");
+
   truthy(idx.looksSecret("токен ghp_abcdefghijklmnopqrst здесь"), "ловим ghp_");
   truthy(idx.looksSecret("Authorization: Bearer abcdefghijklmnopqrstu"), "ловим Bearer");
   eq(idx.looksSecret("путь к ghtoken записан в правилах"), false, "слово «ghtoken» не секрет");
@@ -980,7 +990,11 @@ section("10. Bench gate: baseline только для того же suite и ind
   r = core.runBench(D, suite, mini);
   eq(r.gate.status, "FAIL", "свой baseline ловит регресс");
   truthy(r.gate.delta < 0, "delta отрицательный: " + r.gate.delta);
-  eq(r.gate.maxDrop, 0.02, "порог по умолчанию 0.02");
+  eq(r.gate.maxDrop, 0.2, "на одном кейсе допуск упирается в 0.2");
+  eq(core.gateTolerance(30), 0.033, "30 кейсов: шаг измерения 0.033");
+  eq(core.gateTolerance(113), 0.02, "113 кейсов: порог не ниже 0.02");
+  eq(core.gateTolerance(3), 0.2, "малый набор не терпит больше 0.2");
+  eq(core.gateTolerance(30, 0.5), 0.5, "явный допуск сильнее расчёта");
 
   D.exec("DELETE FROM bench_result");
   put(suite, 1, sha);
@@ -1023,6 +1037,15 @@ section("11. Манифест источников: закрытый конте�
   // Явные override'ы не конфликтуют с манифестом.
   eq(idx.indexDocs(D, dir, { whitelist: ["b.md"] }).files, 1, "whitelist перекрывает манифест");
   eq(idx.indexDocs(D, dir, { manifest: false }).files, 2, "manifest:false возвращает обход дерева");
+
+  // Источник, убранный из манифеста, исчезает из индекса, а не живёт тенью:
+  // раньше doc_sources/doc_chunks оставались и продолжали выдаваться в поиске.
+  writeManifest(idx.sha256(readFileSync(join(dir, "a.md"), "utf8")));
+  const pruned = idx.indexDocs(D, dir, {});
+  eq(pruned.pruned, ["b.md"], "снятый с манифеста источник назван");
+  eq(pruned.sources, 1, "в индексе остался один источник");
+  eq(D.prepare("SELECT count(*) n FROM doc_chunks WHERE source='b.md'").get().n, 0, "чанки снятого источника удалены");
+  eq(D.prepare("SELECT count(*) n FROM doc_fts WHERE chunk_id LIKE 'b.md:%'").get().n, 0, "FTS снятого источника очищен");
   D.close();
   rmSync(dir, { recursive: true, force: true });
 }
