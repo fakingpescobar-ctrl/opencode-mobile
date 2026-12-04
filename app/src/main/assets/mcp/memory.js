@@ -390,7 +390,26 @@ function maybeAutoGate(stat) {
   const changed = Number(stat.added || 0) + Number(stat.updated || 0) > 0
     || (Array.isArray(stat.relocked) && stat.relocked.length > 0)
     || (Array.isArray(stat.bootstrapped) && stat.bootstrapped.length > 0);
-  if (!changed) { autoGateSha = sha; return; }
+  if (!changed) {
+    // Процесс перезапустился, а индекс не менялся: autoGateResult живёт в памяти
+    // и пропал, поэтому gate в статистике становился null. Восстанавливаем из
+    // bench_result последний замер ЭТОГО index_sha и честно помечаем его cached:
+    // recall5 известен, сравнение с baseline — нет (baseline не хранится).
+    autoGateSha = sha;
+    try {
+      const row = DB.prepare(`SELECT recall5, mrr, ndcg, at FROM bench_result
+        WHERE suite='gold-holdout' AND index_sha=? ORDER BY at DESC LIMIT 1`).get(sha);
+      if (row) {
+        autoGateResult = {
+          status: "cached", cached: true, index_sha: sha, at: row.at,
+          recall5: row.recall5, mrr: row.mrr, ndcg: row.ndcg,
+          baseline: null, delta: 0,
+          note: "замер этого index_sha из bench_result; baseline не сохранялся",
+        };
+      }
+    } catch { /* bench_result недоступен — gate останется null, как раньше */ }
+    return;
+  }
   autoGateSha = sha;
   let gold = [];
   try { gold = coreGold({}); } catch { return; /* нет gold — не изображаем гейт */ }

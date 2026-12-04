@@ -2745,7 +2745,7 @@ export function lastAutoReport(DB) {
     if (!r) return null;
     let details = [];
     try { details = JSON.parse(r.details || "[]"); } catch { details = []; }
-    return { ...r, details, ok: r.status === "applied" };
+    return { ...r, details, ok: r.status === "applied" || r.status === "noop" };
   } catch { return null; }
 }
 

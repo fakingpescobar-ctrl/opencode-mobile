@@ -1738,6 +1738,7 @@ section("17. Авто-политика: utility, архив, гард, гейт,
     "высокий usage поднимает в core");
   truthy(/само: 1 в архив/.test(run1.report), "строка отчёта: " + run1.report);
   truthy(/gate: pass/.test(run1.report), "гейт pass в отчёте");
+  eq(core.lastAutoReport(D1).ok, true, "applied отдаёт ok=true");
   const st1 = core.memoryState(D1, { entity: "погода", at, limit: 10 });
   truthy(st1.text.includes("само:"), "memory_state показывает строку политики");
   truthy(!!st1.policy && st1.policy.status === "applied", "memory_state отдаёт policy");
@@ -1762,6 +1763,16 @@ section("17. Авто-политика: utility, архив, гард, гейт,
   truthy(/лимита/.test(run2.report), "в отчёте причина гарда");
   const run2b = core.runAutoPolicy(D2, { at, dryRun: true });
   eq(run2b.status, "guard", "гард важнее dry-run");
+  eq(core.lastAutoReport(D2).ok, false, "guard — не успех: ok=false");
+
+  // 17c2. noop — это успех: здоровый пустой проход не должен выглядеть сбоем.
+  const Dnoop = mk();
+  put(Dnoop, { id: "fresh", content: "Свежая заметка.", created: at - 86400000 });
+  const runNoop = core.runAutoPolicy(Dnoop, { at });
+  eq(runNoop.status, "noop", "нечего менять — noop");
+  eq(core.lastAutoReport(Dnoop).ok, true, "noop отдаёт ok=true");
+  const stNoop = core.memoryState(Dnoop, { entity: "заметка", at, limit: 5 });
+  eq(stNoop.policy && stNoop.policy.ok, true, "memory_state: policy.ok=true на noop");
 
   // 17d. Гейт: битая аудит-цепочка — откат всего прохода, запись остаётся.
   const D3 = mk();
