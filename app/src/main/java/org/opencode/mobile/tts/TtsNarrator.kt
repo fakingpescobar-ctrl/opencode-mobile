@@ -106,6 +106,9 @@ object TtsNarrator {
      * спикер освободится внутри загрузчика, сервер и чат не трогаем.
      */
     fun reconfigure(context: Context) {
+        // RUAccent опционален: подхватится лениво при следующем синтезе (файлы/флаг).
+        runCatching { RuAccentPreprocessor.reloadIfNeeded(context.applicationContext) }
+            .onFailure { Log.w(TAG, "ruaccent reload: ${it.message}") }
         val cfg = TtsConfig.read(context)
         loadedFor = ""
         deferred = null
@@ -292,6 +295,10 @@ object TtsNarrator {
         context: Context,
         cfg: TtsConfig,
     ): TtsSpeaker? {
+        // RUAccent опционален: если компонент скачан и ударения включены —
+        // поднимаем словарь один раз (дальше reloadIfNeeded выходит сразу).
+        // Без компонента это no-op, поведение озвучки не меняется.
+        RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
         // Голос и модель облака входят в ключ пересоздания: смена голоса в UI
         // обязана поднимать новый движок, иначе озвучка продолжила бы старым.
         // Плюс ревизия ключа ElevenLabs — иначе ввод нового ключа при том же

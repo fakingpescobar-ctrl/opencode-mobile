@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,6 +104,9 @@ import org.opencode.mobile.stt.ModelDownloader
 import org.opencode.mobile.stt.SttModels
 import org.opencode.mobile.tts.Qwen3G4ModelDownloader
 import org.opencode.mobile.tts.Qwen3G4Models
+import org.opencode.mobile.tts.RuAccentModelDownloader
+import org.opencode.mobile.tts.RuAccentModels
+import org.opencode.mobile.tts.RuAccentPreprocessor
 import org.opencode.mobile.tts.TtsModelDownloader
 import java.io.File
 import java.text.SimpleDateFormat
@@ -205,6 +209,24 @@ private sealed interface TtsDownloadState {
     ) : TtsDownloadState
 }
 
+/**
+ * Состояние закачки RUAccent (ударения для русского TTS). Отдельно от [TtsDownloadState]:
+ * это не модель озвучки, а опциональный препроцессор на ~500 МБ, и живёт он в своём
+ * каталоге. Без него Supertonic работает как раньше.
+ */
+private sealed interface RuAccentDownloadState {
+    data object Idle : RuAccentDownloadState
+
+    data class Running(
+        val done: Long,
+        val total: Long,
+    ) : RuAccentDownloadState
+
+    data class Failed(
+        val message: String,
+    ) : RuAccentDownloadState
+}
+
 /** Снапшот моделей и хранилища, собранный один раз на IO при открытии. */
 private data class StorageSnapshot(
     val free: Long,
@@ -222,6 +244,14 @@ private data class StorageSnapshot(
      */
     val ttsVoiceReady: Boolean,
     val ttsVoiceBytes: Long,
+    /**
+     * RUAccent (ударения для русского): скачан ли и сколько занимает, плюс
+     * включены ли сами ударения. Отдельно от модели озвучки: это опциональный
+     * препроцессор, и без него TTS работает.
+     */
+    val ruAccentReady: Boolean,
+    val ruAccentBytes: Long,
+    val ruAccentStress: Boolean,
     /** Локальный пакет Qwen3-TTS G4. */
     val qwenReady: Boolean,
     val qwenBytes: Long,
@@ -416,6 +446,41 @@ fun DiagnosticsScreen(
             }
         }
     }
+    // RUAccent: опциональные ударения для русского текста перед Supertonic.
+    // ~500 МБ, в APK не входит — качается по кнопке. Без него TTS работает.
+    var ruAccentDl by remember { mutableStateOf<RuAccentDownloadState>(RuAccentDownloadState.Idle) }
+    val startRuAccentDownload: () -> Unit = {
+        if (ruAccentDl !is RuAccentDownloadState.Running) {
+            ruAccentDl = RuAccentDownloadState.Running(0L, RuAccentModels.TOTAL_BYTES)
+            scope.launch {
+                try {
+                    RuAccentModelDownloader.download(context) { done, total ->
+                        ruAccentDl = RuAccentDownloadState.Running(done, total)
+                    }
+                    ruAccentDl = RuAccentDownloadState.Idle
+                    refreshKey++
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    ruAccentDl = RuAccentDownloadState.Failed(e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+    }
+    val deleteRuAccent: () -> Unit = {
+        RuAccentModelDownloader.delete(context)
+        ruAccentDl = RuAccentDownloadState.Idle
+        refreshKey++
+    }
+    val toggleRuAccentStress: () -> Unit = {
+        val on = !RuAccentModels.stressEnabled(context)
+        RuAccentPreprocessor.setApplyStress(context, on)
+        // Первое включение строит словарь в фоне (миллионы словоформ), поэтому
+        // не обновляем экран сразу, а ждём, пока он закончит.
+        scope.launch {
+            while (RuAccentPreprocessor.isBuilding()) delay(1_000L)
+            refreshKey++
+        }
+    }
     // GGUF-модель семантического сопроцессора ядра памяти. В APK её нет:
     // каталог с URL/размером/sha256 лежит в assets, сам файл качается сюда,
     // в files/musl/ — рядом с libllama-bench.so. После сверки sha ставится .ok.
@@ -452,6 +517,9 @@ fun DiagnosticsScreen(
                     ggmlReady = ggmlReady,
                     ttsVoiceReady = TtsModelDownloader.isReady(context),
                     ttsVoiceBytes = TtsModelDownloader.bytesOnDisk(context),
+                    ruAccentReady = RuAccentModelDownloader.isReady(context),
+                    ruAccentBytes = RuAccentModelDownloader.bytesOnDisk(context),
+                    ruAccentStress = RuAccentModels.stressEnabled(context),
                     qwenReady = Qwen3G4ModelDownloader.isReady(context),
                     qwenBytes = Qwen3G4ModelDownloader.bytesOnDisk(context),
                     enginesReady = Engine.entries.count { !it.bundled && EngineStore.isReady(context, it) },
@@ -953,6 +1021,15 @@ fun DiagnosticsScreen(
                         bytesOnDisk = snapshot?.ttsVoiceBytes ?: 0L,
                         state = ttsDl,
                         onDownload = { startTtsDownload() },
+                    )
+                    RuAccentRows(
+                        ready = snapshot?.ruAccentReady == true,
+                        bytesOnDisk = snapshot?.ruAccentBytes ?: 0L,
+                        stressOn = snapshot?.ruAccentStress == true,
+                        state = ruAccentDl,
+                        onDownload = { startRuAccentDownload() },
+                        onDelete = { deleteRuAccent() },
+                        onToggleStress = { toggleRuAccentStress() },
                     )
                 }
 
@@ -2125,6 +2202,66 @@ private fun Qwen3G4VoiceRows(
             if (!ready) {
                 downloadButton("Скачать G4 (~${Qwen3G4Models.sizeLabel()})") { onDownload() }
             }
+    }
+}
+
+/**
+ * Карточка RUAccent: скачиваемый препроцессор ударений для русского TTS.
+ *
+ * Компонент опциональный, поэтому «не скачан» — нейтральный серый, а не красный:
+ * без него озвучка работает, просто может ошибаться в ударениях.
+ */
+@Composable
+private fun RuAccentRows(
+    ready: Boolean,
+    bytesOnDisk: Long,
+    stressOn: Boolean,
+    state: RuAccentDownloadState,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleStress: () -> Unit,
+) {
+    InfoRow(
+        "RUAccent (ударения, turbo3.1)",
+        if (ready) "скачан · ${fmtBytes(bytesOnDisk)}" else "не скачан · ~${RuAccentModelDownloader.sizeLabel()}",
+        if (ready) Color(0xFF7BD88F) else MoltIdle,
+    )
+    Text(
+        "Расставляет ударения в русском тексте перед озвучкой Supertonic " +
+            "(замок/замок, мука/мука). Без него озвучка работает, но может " +
+            "ошибаться в ударениях. Скачивается отдельно, в APK не входит.",
+        color = MoltIdle,
+        fontSize = TINY,
+        lineHeight = TINY_LINE,
+    )
+    when (val dl = state) {
+        is RuAccentDownloadState.Running -> {
+            val ratio = if (dl.total > 0) (dl.done.toFloat() / dl.total).coerceIn(0f, 1f) else 0f
+            InfoRow(
+                "Загрузка RUAccent",
+                "${(ratio * PERCENT_MAX).toInt()}% · ${fmtBytes(dl.done)} из ${fmtBytes(dl.total)}",
+                Color(0xFFFFC107),
+            )
+        }
+
+        is RuAccentDownloadState.Failed -> {
+            InfoRow("RUAccent не скачался", dl.message, Color(0xFFFF6F5A))
+            downloadButton("Повторить (докачка)") { onDownload() }
+        }
+
+        RuAccentDownloadState.Idle ->
+            if (!ready) {
+                downloadButton("Скачать RUAccent (~" + RuAccentModelDownloader.sizeLabel() + ")") { onDownload() }
+            }
+    }
+    if (ready && state !is RuAccentDownloadState.Running) {
+        InfoRow(
+            "Ударения",
+            if (stressOn) "включены" else "выключены",
+            if (stressOn) Color(0xFF7BD88F) else MoltIdle,
+        )
+        downloadButton(if (stressOn) "Выключить ударения" else "Включить ударения (эксперимент)") { onToggleStress() }
+        downloadButton("Удалить RUAccent (${fmtBytes(bytesOnDisk)})", warn = true) { onDelete() }
     }
 }
 

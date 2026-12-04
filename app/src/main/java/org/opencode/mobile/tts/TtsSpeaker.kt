@@ -135,9 +135,17 @@ class TtsSpeaker(
             // Движок читает «59 записей» по-английски (fifty-nine), поэтому
             // числа переводим в русские слова ДО синтеза.
             val spoken = RuNumbers.convert(sentence)
+            // Опционально: RUAccent (ударения/омографы). Если не установлен или упал —
+            // фолбэк на исходный текст, озвучка не ломается.
+            val forSynth = try {
+                RuAccentPreprocessor.process(spoken)
+            } catch (t: Throwable) {
+                Log.w(TAG, "ruaccent препроцессор упал, читаю без ударений: ${t.message}")
+                spoken
+            }
             val audio =
                 try {
-                    synth.synthesize(spoken, sid, speed)
+                    synth.synthesize(forSynth, sid, speed)
                 } catch (t: Throwable) {
                     Log.e(TAG, "ᨭ⥧ 㯠� �� <${sentence.take(40)}>: ${t.message}")
                     null
