@@ -17,6 +17,7 @@ import {
   ingest, approve, rollback, runBench, autoLinkMemory, differentialGold,
   detectMemoryContradictions, normalizeTier, memoryImportance, memoryTierStats, TIERS,
   normalizeLayer, memoryLayer, memoryLayerStats, memoryState, runScenarioBench,
+  runStateBench,
   memoryUtility, runAutoPolicy, lastAutoReport,
 } from "./memory-core.js";
 import { bootContainer, relockManifest } from "./memory-index.mjs";
@@ -561,10 +562,13 @@ function coreBench(args) {
   // Сценарный gold: состояние собирается в SAVEPOINT и откатывается — живая
   // база не меняется, но проверяются решения/ограничения/связи, а не только поиск.
   if (String(a.suite || "") === "scenario") return runScenarioBench(DB, { at: a.at });
+  // Восстановление контекста: доля засеянного состояния, которую memory_state
+  // вернул в правильный раздел, без архивного и чужого. Тоже SAVEPOINT + откат.
+  if (String(a.suite || "") === "state") return runStateBench(DB, { at: a.at });
   // differential — не файл gold, а набор, собранный из живого корпуса:
   // корпус меняется вместе с набором, ceiling всегда 1.0, проверяется конвейер.
   if (String(a.suite || "") === "differential" && !Array.isArray(a.gold)) {
-    const cases = differentialGold(DB, a.limit || 24);
+    const cases = differentialGold(DB, a.limit || 96);
     if (!cases.length) throw new Error("differential: нет чанков для генерации кейсов");
     return { ...runBench(DB, "differential", cases, { scope: a.scope }), generated: cases.length };
   }
@@ -690,7 +694,7 @@ const memoryTools = [
       fuzzy: { type: "boolean" } }, required: ["node"] } },
   { name: "memory_graph", description: " Полный снимок графа памяти: узлы и рёбра со связями. Для интерактивной 3D-карты в диагностике.",
     inputSchema: { type: "object", properties: { limit: { type: "number" } } } },
-  { name: "memory_bench", description: " Измерить recall@5/MRR/nDCG на gold-наборе. mode=adaptive сравнивает фиксированный и адаптивный бюджет; gate регресса recall@5 ≤2 п.п. встроен. ceiling — доля кейсов, разрешимых на текущем индексе, recall5_resolvable — качество после вычета исчезнувших источников: иначе recall меряет пустоту, а не поиск. suite=differential собирает leave-one-out кейсы из живого корпуса (corpus-bound gold для этого не нужен). suite=proposal запускает детерминированный проход предложений и возвращает счётчики, не меняя индекс. suite=scenario прогоняет сценарный gold (решения, ограничения, слои, типизированные связи) в SAVEPOINT с откатом.",
+  { name: "memory_bench", description: " Измерить recall@5/MRR/nDCG на gold-наборе. mode=adaptive сравнивает фиксированный и адаптивный бюджет; gate регресса recall@5 ≤2 п.п. встроен. ceiling — доля кейсов, разрешимых на текущем индексе, recall5_resolvable — качество после вычета исчезнувших источников: иначе recall меряет пустоту, а не поиск. suite=differential собирает leave-one-out кейсы из живого корпуса (corpus-bound gold для этого не нужен). suite=proposal запускает детерминированный проход предложений и возвращает счётчики, не меняя индекс. suite=scenario прогоняет сценарный gold (решения, ограничения, слои, типизированные связи) в SAVEPOINT с откатом. suite=state меряет Context Reconstruction Accuracy: долю засеянного состояния, которую memory_state восстановил в правильном разделе, без архивного, вытесненного и чужого проекта.",
     inputSchema: { type: "object", properties: {
       suite: { type: "string" }, mode: { type: "string", enum: ["core", "adaptive"] },
       gold_path: { type: "string" }, gold: { type: "array", items: { type: "object" } },

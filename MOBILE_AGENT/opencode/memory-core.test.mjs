@@ -1190,6 +1190,9 @@ section("11e. Линейка: ceiling и differential по живому корп
     "# СОСТОЯНИЕ\n\nГолосовой движок собран, проверка на телефоне пройдена.\n");
   writeFileSync(join(dir, "ХАРНЕС.md"),
     "# ХАРНЕС\n\nБаза памяти лежит в .memory/memory.sqlite, сборка идёт через CI.\n");
+  writeFileSync(join(dir, "ЖУРНАЛ.md"),
+    "# ЖУРНАЛ\n\nСобрали телефонию, проверили задержку канала, замерили "
+    + "энергопотребление передатчика, обновили прошивку ретранслятора.\n");
   const D = new Database(":memory:");
   idx.bootContainer(D, dir);
 
@@ -1199,6 +1202,12 @@ section("11e. Линейка: ceiling и differential по живому корп
   const diff = core.runBench(D, "differential", cases);
   eq(diff.ceiling, 1, "differential разрешим всегда");
   truthy(diff.recall5 >= 0.5, "конвейер находит вырезанный термин: " + diff.recall5);
+  // Расширение линейки: на один чанк до двух кейсов, id уникальны, лимит цел.
+  const many = core.differentialGold(D, 96);
+  truthy(many.filter((c) => c.expect_source === "ЖУРНАЛ.md").length >= 2,
+    "на чанк больше одного кейса");
+  eq(new Set(many.map((c) => c.id)).size, many.length, "id differential-кейсов уникальны");
+  truthy(many.length <= 96, "лимит differential соблюдён: " + many.length);
 
   // Кейс про удалённый источник не должен считаться провалом качества.
   const mixed = cases.slice(0, 2).concat([
@@ -1662,6 +1671,15 @@ section("16. Слои памяти, типизированный граф, ко�
   truthy(sc.ok, "сценарный gold зелёный: " + failedScenarios.join(" | "));
   eq(D.prepare("SELECT count(*) n FROM memories WHERE id LIKE 'sc-%'").get().n, 0,
     "сценарии не оставили строк в базе");
+
+  // 16e. Восстановление контекста: accuracy по засеянному состоянию.
+  const stb = core.runStateBench(D, { at });
+  truthy(stb.total >= 15, "state-бенч собрал проверки: " + stb.total);
+  const failedState = stb.cases.filter((c) => !c.ok)
+    .map((c) => c.id + ":" + c.failed.join(","));
+  eq(stb.accuracy, 1, "state accuracy 1.0: " + failedState.join(" | "));
+  eq(D.prepare("SELECT count(*) n FROM memories WHERE id LIKE 'st-%'").get().n, 0,
+    "state-кейсы не оставили строк в базе");
   D.close();
 }
 

@@ -2140,20 +2140,26 @@ function percentile(values, p) {
   return Math.round(sorted[rank - 1] * 1000) / 1000;
 }
 
-// Leave-one-out набор из живого корпуса: из чанка вырезается самый
-// отличительный термин, запрос собирается из заголовка и оставшихся слов, а
-// ожидание — «в топ-5 есть чанк этого источника, где термин сохранился».
-// Корпус меняется — набор меняется вместе с ним, ceiling всегда 1.0. Это
-// проверка конвейера (индекс, FTS, дедуп), а не семантики.
-export function differentialGold(DB, limit = 24) {
+// Leave-one-out набор из живого корпуса: из чанка вырезается отличительный
+// термин, запрос собирается из заголовка и оставшихся слов, а ожидание — «в
+// топ-5 есть чанк этого источника, где термин сохранился». Корпус меняется —
+// набор меняется вместе с ним, ceiling всегда 1.0. Это проверка конвейера
+// (индекс, FTS, дедуп), а не семантики.
+//
+// На один чанк берём до двух терминов с разными окнами контекста: одного кейса
+// на чанк мало — на живом корпусе выходило 15 кейсов, и MRR/nDCG на такой
+// выборке дрожал сильнее, чем менялся от правок ранжирования. 60–100 кейсов
+// дают устойчивую линейку, не превращая differential в семантический gold.
+export function differentialGold(DB, limit = 96) {
   ensureCoreSchema(DB);
   let rows;
   try {
     rows = DB.prepare("SELECT id, source, heading, text, ord FROM doc_chunks ORDER BY source, ord, id").all();
   } catch { return []; }
   const sources = new Set(rows.map((r) => r.source)).size || 1;
-  const max = Math.max(1, Math.min(Number(limit) || 24, 60));
+  const max = Math.max(1, Math.min(Number(limit) || 96, 150));
   const cap = Math.max(1, Math.ceil(max / sources));
+  const perChunk = 2;
   const perSource = new Map();
   const gold = [];
   for (const r of rows) {
@@ -2163,18 +2169,27 @@ export function differentialGold(DB, limit = 24) {
     if ((perSource.get(r.source) || 0) >= cap) continue;
     const heading = String(r.heading || "").replace(/^#+\s*/, "").trim();
     const words = [...text.matchAll(/[A-Za-zА-Яа-яЁё0-9_./-]{5,}/g)].map((m) => m[0]);
-    const token = words
-      .filter((w) => !plainText(heading).includes(plainText(w)))
-      .sort((a, b) => b.length - a.length)[0];
-    if (!token) continue;
-    const clue = words.filter((w) => w !== token).slice(0, 6).join(" ");
-    const query = (heading + " " + clue).trim().slice(0, 180);
-    if (query.length < 12) continue;
-    gold.push({
-      id: `diff-${gold.length + 1}`, query,
-      expect_text: token, expect_source: r.source, expect_kind: "differential",
-    });
-    perSource.set(r.source, (perSource.get(r.source) || 0) + 1);
+    const headingPlain = plainText(heading);
+    const tokens = [...new Set(words.filter((w) => !headingPlain.includes(plainText(w))))]
+      .sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+    let made = 0;
+    for (const token of tokens) {
+      if (made >= perChunk || gold.length >= max) break;
+      if ((perSource.get(r.source) || 0) >= cap) break;
+      const rest = words.filter((w) => w !== token);
+      // Второй кейс чанка смотрит на следующее окно, а не повторяет тот же
+      // контекст: иначе два запроса почти совпадают и меряют одно и то же.
+      let clue = rest.slice(made * 5, made * 5 + 6).join(" ");
+      if (clue.length < 8) clue = rest.slice(0, 6).join(" ");
+      const query = (heading + " " + clue).trim().slice(0, 180);
+      if (query.length < 12) continue;
+      gold.push({
+        id: `diff-${gold.length + 1}`, query,
+        expect_text: token, expect_source: r.source, expect_kind: "differential",
+      });
+      perSource.set(r.source, (perSource.get(r.source) || 0) + 1);
+      made++;
+    }
   }
   return gold;
 }
@@ -2360,16 +2375,17 @@ function insertScenarioMemory(DB, cols, row, at) {
     type: row.type || "conversation",
     tags: "",
     project: row.project || "",
-    created: at - (Number(row.ageDays) || 0) * 86400000,
+    created: row.created != null && Number.isFinite(Number(row.created))
+      ? Number(row.created) : at - (Number(row.ageDays) || 0) * 86400000,
     provenance: "own-test",
     modality: "observed",
     doubt: "",
-    topic_key: "",
-    slot_value: "",
+    topic_key: row.topic_key || "",
+    slot_value: row.slot_value || "",
     tier: row.tier || "working",
     layer: row.layer || "",
-    superseded_by: "",
-    superseded_at: 0,
+    superseded_by: row.superseded_by || "",
+    superseded_at: row.superseded_by ? at : 0,
   };
   const names = Object.keys(values).filter((k) => cols.has(k));
   if (!names.length) throw new Error("memories table has no usable columns");
@@ -2417,6 +2433,167 @@ export function runScenarioBench(DB, opts = {}) {
   return {
     suite: "scenario", at, ok: passed === cases.length,
     passed, total: cases.length, cases,
+  };
+}
+
+// ---- Восстановление контекста (Context Reconstruction Accuracy) -------------
+// Сценарий проверяет отдельные утверждения; здесь меряем долю восстановленного
+// состояния: сколько засеянных решений/ограничений/задач/связей memory_state
+// вернул в правильный раздел и сколько чужого/архивного/вытесненного протекло.
+// Ошибка в классификации, фильтре tier или изоляции проекта роняет accuracy,
+// поэтому это метрика конвейера состояния, а не булев тест. Живая база не
+// меняется: кейсы идут в SAVEPOINT и откатываются.
+const STATE_CASES = [
+  {
+    id: "orbital-relay",
+    entity: "Orbital Relay",
+    project: "orbital",
+    seed: [
+      { id: "st-o-graph", type: "note", tier: "core",
+        content: "Orbital Relay — подсистема Ground Station." },
+      { id: "st-o-dec1", type: "decision", tier: "core",
+        content: "Решено: Orbital Relay работает на частоте 2.4 ГГц." },
+      { id: "st-o-dec2", type: "decision", tier: "working",
+        content: "Решено: телеметрия хранится в SQLite." },
+      { id: "st-o-lim", type: "constraint", tier: "core",
+        content: "Ограничение: не более 40 Вт на передатчик." },
+      { id: "st-o-task", type: "task", tier: "working",
+        content: "Надо: замерить задержку канала." },
+      { id: "st-o-arch", type: "decision", tier: "archived",
+        content: "Решено: старый протокол AX.25 отложен." },
+      { id: "st-o-foreign", type: "decision", tier: "core", project: "garden",
+        content: "Решено: купить семена для дачи." },
+    ],
+    expect: {
+      sections: {
+        decisions: [/2\.4 ГГц/, /SQLite/],
+        constraints: [/40 Вт/],
+        tasks: [/задержку канала/],
+      },
+      relations: [{ relation: "part_of", source: /Orbital Relay/, target: /Ground Station/ }],
+      exclude: [/AX\.25/, /семена/],
+    },
+  },
+  {
+    id: "three-layers",
+    entity: "Layer Probe",
+    project: "layers",
+    seed: [
+      { id: "st-l-sem", type: "decision", content: "Решено: Layer Probe делит знание на слои." },
+      { id: "st-l-epi", type: "conversation", content: "Сегодня обсуждали Layer Probe на созвоне." },
+      { id: "st-l-pro", type: "lesson", content: "Урок: перед сборкой гонять тесты Layer Probe." },
+    ],
+    expect: {
+      sections: {
+        decisions: [/делит знание/],
+        events: [/на созвоне/],
+        knowledge: [/гонять тесты/],
+      },
+      layers: { semantic: 1, episodic: 1, procedural: 1 },
+    },
+  },
+  {
+    id: "superseded-hygiene",
+    entity: "Slot Probe",
+    project: "slots",
+    seed: [
+      { id: "st-s-new", type: "decision", topic_key: "db-engine", slot_value: "postgres",
+        content: "Решено: Slot Probe использует postgres 16." },
+      { id: "st-s-old", type: "decision", topic_key: "db-engine", slot_value: "sqlite",
+        superseded_by: "st-s-new", content: "Решено: Slot Probe использует sqlite." },
+    ],
+    expect: {
+      sections: { decisions: [/postgres 16/] },
+      exclude: [/использует sqlite/],
+    },
+  },
+  {
+    id: "open-contradiction",
+    entity: "Thermal Probe",
+    project: "thermal",
+    propose: true,
+    seed: [
+      { id: "st-c-a", type: "decision", topic_key: "thermal-limit", slot_value: "60",
+        content: "Решено: Thermal Probe держит 60 градусов." },
+      { id: "st-c-b", type: "decision", topic_key: "thermal-limit", slot_value: "85",
+        content: "Решено: Thermal Probe держит 85 градусов." },
+    ],
+    expect: {
+      sections: { decisions: [/60 градусов/, /85 градусов/] },
+      contradictions: [/thermal-limit|градус/],
+    },
+  },
+];
+
+function stateCheckList(st, expect) {
+  const checks = [];
+  const add = (name, ok) => checks.push({ name, ok: !!ok });
+  const sections = (expect && expect.sections) || {};
+  for (const [section, patterns] of Object.entries(sections)) {
+    for (const re of patterns) {
+      add(`${section}: ${re}`,
+        (st[section] || []).some((r) => re.test(String(r.content))));
+    }
+  }
+  for (const rel of (expect && expect.relations) || []) {
+    add(`relation:${rel.relation}`, st.relations.some((r) =>
+      r.relation === rel.relation
+      && rel.source.test(r.source_name) && rel.target.test(r.target_name)));
+  }
+  for (const re of (expect && expect.contradictions) || []) {
+    add(`contradictions: ${re}`, st.contradictions.some((p) =>
+      re.test([p.evidence, p.content, p.topic_key].filter(Boolean).join(" "))));
+  }
+  const all = [...st.decisions, ...st.tasks, ...st.constraints,
+    ...st.knowledge, ...st.events, ...st.facts];
+  for (const re of (expect && expect.exclude) || []) {
+    add(`exclude: ${re}`, !all.some((r) => re.test(String(r.content))));
+  }
+  for (const [layer, need] of Object.entries((expect && expect.layers) || {})) {
+    add(`layer:${layer}`, (st.counts.layers[layer] || 0) >= need);
+  }
+  return checks;
+}
+
+export function runStateBench(DB, opts = {}) {
+  ensureCoreSchema(DB);
+  const at = Number.isFinite(opts.at) ? Number(opts.at) : Date.now();
+  const cols = scenarioColumns(DB);
+  if (!cols.size) {
+    return { suite: "state", at, ok: false, accuracy: 0, passed: 0, total: 0,
+      cases: [], reason: "memories table not found" };
+  }
+  const cases = [];
+  DB.exec("SAVEPOINT memory_state_bench");
+  try {
+    for (const c of STATE_CASES) {
+      for (const row of c.seed) {
+        insertScenarioMemory(DB, cols, { ...row, project: row.project || c.project }, at);
+      }
+      if (c.propose) runProposalPass(DB, { at, consolidateAfterDays: 90 });
+      const st = memoryState(DB, {
+        entity: c.entity || "", project: c.project || "", at, limit: 20,
+      });
+      const checks = stateCheckList(st, c.expect);
+      const failed = checks.filter((x) => !x.ok).map((x) => x.name);
+      cases.push({ id: c.id, ok: failed.length === 0, checks, failed });
+      for (const row of c.seed) {
+        try {
+          DB.prepare("DELETE FROM memories WHERE id=?").run(row.id);
+          DB.prepare("DELETE FROM graph WHERE source=?").run(row.id);
+        } catch { /* строки могло не быть — не повод падать */ }
+      }
+    }
+  } finally {
+    try { DB.exec("ROLLBACK TO memory_state_bench"); } catch { /* сейвпоинт уже снят */ }
+    try { DB.exec("RELEASE memory_state_bench"); } catch { /* нечего освобождать */ }
+  }
+  const total = cases.reduce((n, c) => n + c.checks.length, 0);
+  const passed = cases.reduce((n, c) => n + c.checks.filter((x) => x.ok).length, 0);
+  const accuracy = total ? Math.round((passed / total) * 1000) / 1000 : 0;
+  return {
+    suite: "state", at, ok: total > 0 && passed === total,
+    accuracy, passed, total, cases,
   };
 }
 
