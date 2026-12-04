@@ -23,10 +23,18 @@ CREATE INDEX IF NOT EXISTS idx_entity_kind ON entity(kind);
 CREATE INDEX IF NOT EXISTS idx_entity_name ON entity(name);
 `;
 
+// Версия чанкера. Меняется при любой правке нарезки: sha и mtime файла не
+// отражают код, поэтому без этого поля обновление APK оставляло в базе старые
+// чанки (144 из 146-й сборки), и новый чанкер не применялся до правки каждого
+// документа. Смена версии = одноразовая переиндексация всех источников.
+// 0 — строки, записанные до появления колонки.
+export const CHUNKER_VERSION = 1;
+
 export const DOC_SCHEMA = `
 CREATE TABLE IF NOT EXISTS doc_sources (
   path TEXT PRIMARY KEY, sha TEXT NOT NULL, mtime INTEGER NOT NULL,
-  chunks INTEGER NOT NULL, kind TEXT NOT NULL, indexed_at INTEGER NOT NULL
+  chunks INTEGER NOT NULL, kind TEXT NOT NULL, indexed_at INTEGER NOT NULL,
+  chunker INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS doc_chunks (
   id TEXT PRIMARY KEY, source TEXT NOT NULL, heading TEXT NOT NULL,
@@ -342,15 +350,7 @@ export function chunkMarkdown(text, source, kind, maxLen = 800, overlap = 80) {
         line_to: Math.max(from, to),
       });
       if (end >= body.length) break;
-      // Начало следующего чанка — на границе слова. Иначе перекрытие режет
-      // слово пополам, и оба куска теряют термин, который FTS ищет целиком.
-      let next = end - overlap;
-      if (next > pos + 1) {
-        let snap = next;
-        while (snap > pos + 1 && !/\s/.test(body[snap - 1])) snap--;
-        if (snap > pos + 1) next = snap;
-      }
-      pos = Math.max(pos + 1, next);
+      pos = Math.max(pos + 1, end - overlap);
       part++;
     }
   }
@@ -533,7 +533,10 @@ export function bootContainer(DB, root, opts = {}) {
 export function containerSha(DB) {
   try {
     const rows = DB.prepare("SELECT path, sha FROM doc_sources ORDER BY path").all();
-    return createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 16);
+    // Версия чанкера входит в сигнатуру: правка нарезки меняет то, что лежит
+    // в индексе, хотя sha документов прежние. Без этого cached-гейт и baseline
+    // сравнивали бы разные движки под одним index_sha.
+    return createHash("sha256").update(JSON.stringify({ chunker: CHUNKER_VERSION, rows })).digest("hex").slice(0, 16);
   } catch { return ""; }
 }
 
@@ -607,17 +610,19 @@ export function indexFiles(DB, files, opts = {}) {
   DB.exec(DOC_SCHEMA);
   // Старые базы не знают про ord — добавляем колонку точечно, без миграции.
   try { DB.exec("ALTER TABLE doc_chunks ADD COLUMN ord INTEGER NOT NULL DEFAULT 0"); } catch {}
+  // Та же точечная миграция для версии чанкера: 0 = нарезка до 148-й сборки.
+  try { DB.exec("ALTER TABLE doc_sources ADD COLUMN chunker INTEGER NOT NULL DEFAULT 0"); } catch {}
   const now = Date.now();
   let added = 0, updated = 0, skipped = 0, secret = 0;
-  const getSource = DB.prepare("SELECT sha, mtime, chunks FROM doc_sources WHERE path = ?");
+  const getSource = DB.prepare("SELECT sha, mtime, chunks, chunker FROM doc_sources WHERE path = ?");
   const delChunks = DB.prepare("DELETE FROM doc_chunks WHERE source = ?");
   const delFtsDoc = DB.prepare("DELETE FROM doc_fts WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source = ?)");
   const delFtsAnchor = DB.prepare("DELETE FROM anchor_fts WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source = ?)");
   // v4 чистится и наполняется тем же набором строк, что и v3, в том же порядке.
   const delFtsAnchorV4 = DB.prepare(`DELETE FROM ${ANCHOR_FTS_V4} WHERE chunk_id IN (SELECT id FROM doc_chunks WHERE source = ?)`);
-  const insSource = DB.prepare(`INSERT INTO doc_sources(path, sha, mtime, chunks, kind, indexed_at)
-    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
-    sha=excluded.sha, mtime=excluded.mtime, chunks=excluded.chunks, kind=excluded.kind, indexed_at=excluded.indexed_at`);
+  const insSource = DB.prepare(`INSERT INTO doc_sources(path, sha, mtime, chunks, kind, indexed_at, chunker)
+    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
+    sha=excluded.sha, mtime=excluded.mtime, chunks=excluded.chunks, kind=excluded.kind, indexed_at=excluded.indexed_at, chunker=excluded.chunker`);
   const insChunk = DB.prepare(`INSERT INTO doc_chunks(id, source, heading, line_from, line_to, kind, text, trigram, anchors, lemmas, sha, created, ord)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const insFtsDoc = DB.prepare("INSERT INTO doc_fts(chunk_id, text) VALUES (?, ?)");
@@ -636,7 +641,7 @@ export function indexFiles(DB, files, opts = {}) {
       }
       const sha = sha256(text);
       const prev = getSource.get(rel);
-      if (prev && prev.sha === sha && prev.mtime === mtime) { skipped++; continue; }
+      if (prev && prev.sha === sha && prev.mtime === mtime && prev.chunker === CHUNKER_VERSION) { skipped++; continue; }
       if (looksSecret(text)) { secret++; continue; }
       const kind = kindOf(rel);
       const chunks = chunkMarkdown(text, rel, kind, opts.maxLen || 800, opts.overlap || 80);
@@ -681,7 +686,7 @@ export function indexFiles(DB, files, opts = {}) {
         linkEntities(DB, c.id, c.heading + "\n" + c.text, { at: now });
         ci++;
       }
-      insSource.run(rel, sha, mtime, chunks.length, kind, now);
+      insSource.run(rel, sha, mtime, chunks.length, kind, now, CHUNKER_VERSION);
       if (prev) updated++; else added++;
     }
     // Пересчитать ord для ВСЕХ чанков, включая те, что достались от старой БД

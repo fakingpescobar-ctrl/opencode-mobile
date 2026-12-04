@@ -91,16 +91,6 @@ section("2. Индексатор и FTS5");
   eq(new Set(chunks.map((c) => c.id)).size, chunks.length, "id чанков уникальны");
   truthy(chunks.every((c) => c.text.length <= 41), "чанки не превышают maxLen");
 
-  // Перекрытие не режет слово пополам: следующий чанк начинается на границе слова.
-  const words = Array.from({ length: 160 }, (_, i) => "w" + i).join(" ");
-  const parts = idx.chunkMarkdown(words, "words.md", "doc", 60, 15);
-  truthy(parts.length >= 3, "длинный текст режется на несколько чанков");
-  const boundaryOk = parts.slice(1).every((c) => {
-    const at = words.indexOf(c.text);
-    return at > 0 && /\s/.test(words[at - 1]);
-  });
-  truthy(boundaryOk, "каждый следующий чанк начинается с границы слова");
-
   truthy(idx.looksSecret("токен ghp_abcdefghijklmnopqrst здесь"), "ловим ghp_");
   truthy(idx.looksSecret("Authorization: Bearer abcdefghijklmnopqrstu"), "ловим Bearer");
   eq(idx.looksSecret("путь к ghtoken записан в правилах"), false, "слово «ghtoken» не секрет");
@@ -1046,6 +1036,12 @@ section("11. Манифест источников: закрытый конте�
   eq(pruned.sources, 1, "в индексе остался один источник");
   eq(D.prepare("SELECT count(*) n FROM doc_chunks WHERE source='b.md'").get().n, 0, "чанки снятого источника удалены");
   eq(D.prepare("SELECT count(*) n FROM doc_fts WHERE chunk_id LIKE 'b.md:%'").get().n, 0, "FTS снятого источника очищен");
+
+  // Смена версии чанкера переиндексирует источник, хотя sha и mtime те же:
+  // иначе обновление APK оставляло в базе чанки старого движка.
+  D.exec("UPDATE doc_sources SET chunker = 0");
+  eq(idx.indexDocs(D, dir, {}).updated, 1, "старая версия чанкера форсирует переиндексацию");
+  eq(idx.indexDocs(D, dir, {}).skipped, 1, "после переиндексации версия совпадает");
   D.close();
   rmSync(dir, { recursive: true, force: true });
 }
