@@ -174,7 +174,8 @@ section("4. Pack на staged-модулях (изолированная БД)");
   const DB = new Database(":memory:");
   const stat = idx.indexDocs(DB, ROOT);
   truthy(stat.chunks > 300, "проиндексировано >300 чанков: " + stat.chunks);
-  truthy(stat.sources >= 8, "источников >=8: " + stat.sources);
+  const wantSources = idx.collectSources(ROOT).length;
+  truthy(stat.sources >= wantSources, "источников >= " + wantSources + ": " + stat.sources);
 
   const hits = core.recallDocs(DB, "как агент пользоваться памятью", { limit: 6 });
   truthy(hits.length > 0, "поиск вернул чанки");

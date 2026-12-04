@@ -13,6 +13,14 @@
     {
       "path": "ЖУРНАЛ.md",
       "sha": "e0ba46c43daf34bf86e225e50a95116f3b3153f27c5f0b7bc169c7e3e531c212"
+    },
+    {
+      "path": "АРХИТЕКТУРА_ПАМЯТИ.md",
+      "sha": "8a9af18ef5fcc297a715c306580d830c690ef57d34ef4d2c9208b1fe6c17c3ea"
+    },
+    {
+      "path": "docs/MOLTBOOK_ADVICE.md",
+      "sha": "d3cf623c3e48a03aa8adb7b555e6b4243cb538bcc39b85f2ba246f366a71e5a9"
     }
   ]
 }

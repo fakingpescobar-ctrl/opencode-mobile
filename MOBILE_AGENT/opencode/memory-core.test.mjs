@@ -99,14 +99,15 @@ section("2. Индексатор и FTS5");
   eq(idx.sha256("abc"), idx.sha256("abc"), "sha256 детерминирован");
 
   const DB = new Database(":memory:");
+  const wantFiles = idx.collectSources(DOCS).length;
   const stat1 = idx.indexDocs(DB, DOCS);
-  truthy(stat1.files >= 10, "найдены файлы памяти: " + stat1.files);
+  truthy(stat1.files >= wantFiles, "найдены все файлы памяти: " + stat1.files + "/" + wantFiles);
   truthy(stat1.chunks > 300, "проиндексировано >300 чанков: " + stat1.chunks);
   eq(stat1.secret, 0, "секретов в памяти нет");
   const stat2 = idx.indexDocs(DB, DOCS);
   eq(stat2.added, 0, "повторная индексация ничего не добавляет");
   eq(stat2.updated, 0, "повторная индексация ничего не обновляет");
-  truthy(stat2.skipped >= 10, "инкрементальность работает: " + stat2.skipped);
+  truthy(stat2.skipped >= wantFiles, "инкрементальность работает: " + stat2.skipped + "/" + wantFiles);
   const withLemmas = DB.prepare("SELECT count(*) n FROM doc_chunks WHERE lemmas != ''").get().n;
   truthy(withLemmas > 300, "колонка lemmas заполнена: " + withLemmas);
   const fts = DB.prepare("SELECT count(*) n FROM doc_fts WHERE doc_fts MATCH ?").get('"память"');

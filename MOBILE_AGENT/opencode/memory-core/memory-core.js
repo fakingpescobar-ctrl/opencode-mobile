@@ -962,17 +962,24 @@ function l0Rerank(DB, query, anchors, useRaw, head, bonus) {
   return out;
 }
 
-// --- Волна 4: диверсификация топ-5 (только mode:"wave4") -------------------
-// Pareto-правка: НЕ меняем score и не трогаем веса — даём каждому источнику
-// не более одного слота в первых пяти позициях. Отсеянные чанки того же
-// документа остаются в хвосте и попадают в выдачу при limit > 5.
-function wave4Diversify(head, limit) {
-  const used = new Set();
+// --- Диверсификация головы выдачи -------------------------------------------
+// Pareto-правка: НЕ меняем score и не трогаем веса. В первых пяти позициях
+// разрешаем не больше perSource чанков одного источника, остальные уходят в
+// хвост в прежнем порядке. Зачем: большой документ (архитектура/советы) иначе
+// занимал весь топ-5 и вытеснял маленькие живые доки, хотя вопрос был про них.
+// Замер на живом индексе (113 gold / 30 held-out): perSource=2 даёт recall@5
+// 0.611→0.735 и MRR 0.479→0.513, differential (точный чанк) остаётся 1.000.
+// perSource=1 — это прежняя Волна 4 (mode:"wave4"), её оставляем как режим.
+function diversifyBySource(head, limit, perSource = 2) {
+  const headLen = Math.min(5, limit);
+  if (!(perSource > 0) || head.length <= headLen) return head.slice(0, limit);
+  const used = new Map();
   const picked = [];
   const rest = [];
   for (const h of head) {
-    if (picked.length < 5 && used.has(h.source)) { rest.push(h); continue; }
-    used.add(h.source);
+    const n = used.get(h.source) || 0;
+    if (picked.length < headLen && n >= perSource) { rest.push(h); continue; }
+    used.set(h.source, n + 1);
     picked.push(h);
   }
   return picked.concat(rest).slice(0, limit);
@@ -1217,12 +1224,14 @@ function recallDocsOnce(DB, query, opts = {}) {
   // а дефолтный legacy-путь не меняется вообще.
   if (mode === "l0" || mode === "wave4") {
     const head = l0Rerank(DB, query, anchors, useRaw, dedup.slice(0, 20), L0_ENTITY_BONUS);
-    if (mode === "wave4") {
-      return wave4Diversify(head, limit);
-    }
-    return head.slice(0, limit);
+    // l0 — это legacy + entity-бонус, поэтому диверсификация та же (2 на
+    // источник), иначе «l0 без entity» перестаёт совпадать с legacy.
+    return diversifyBySource(head, limit, mode === "wave4" ? 1 : 2);
   }
-  return dedup.slice(0, limit);
+  // Дефолт: не больше двух чанков одного источника в голове. opt-out —
+  // opts.perSource <= 0 (нужен замерам и точному чанк-поиску).
+  const perSource = Number.isFinite(opts.perSource) ? Math.max(0, opts.perSource) : 2;
+  return diversifyBySource(dedup, limit, perSource);
 }
 
 // Упаковка контекста в бюджет токенов по секциям. Главный инструмент агента.
