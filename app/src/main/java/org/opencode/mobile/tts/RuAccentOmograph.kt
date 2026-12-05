@@ -57,7 +57,7 @@ internal object RuAccentOmograph {
             val parts = ArrayList<String>(options.size)
             for (hyp in options) {
                 val score = scorePair(clean, hyp)
-                val tid = tokenizer.hypothesisTokenId(hyp)
+                val tid = tok.hypothesisTokenId(hyp)
                 parts.add(hyp + "=" + "%.4f".format(score) + "#" + (tid?.toString() ?: "?"))
                 if (score > bestScore) {
                     bestScore = score
