@@ -57,7 +57,8 @@ internal object RuAccentOmograph {
             val parts = ArrayList<String>(options.size)
             for (hyp in options) {
                 val score = scorePair(clean, hyp)
-                parts.add(hyp + "=" + "%.4f".format(score))
+                val tid = tokenizer.hypothesisTokenId(hyp)
+                parts.add(hyp + "=" + "%.4f".format(score) + "#" + (tid?.toString() ?: "?"))
                 if (score > bestScore) {
                     bestScore = score
                     best = hyp
@@ -218,8 +219,8 @@ internal class RobertaBpeTokenizer(
     data class Encoded(val ids: List<Int>, val attention: List<Int>, val typeIds: List<Int>)
 
     fun encodePair(text: String, textPair: String, maxLen: Int): Encoded {
-        val a = bpeEncode(text)
-        val b = bpeEncode(textPair)
+        val a = encodeText(text)
+        val b = encodeHypothesis(textPair)
         val ids = ArrayList<Int>(a.size + b.size + 6)
         val type = ArrayList<Int>(a.size + b.size + 6)
         ids.add(bosId); type.add(0)
@@ -233,6 +234,53 @@ internal class RobertaBpeTokenizer(
         val att = List(trimmedIds.size) { 1 }
         return Encoded(trimmedIds, att, trimmedType)
     }
+
+    /**
+     * Кодирует текст, сохраняя спецмаркеры <w> / </w> как отдельные токены.
+     * Без этого они дробятся BPE и модель не видит границы омографа.
+     */
+    private fun encodeText(text: String): List<Int> {
+        val out = mutableListOf<Int>()
+        var i = 0
+        while (i < text.length) {
+            when {
+                text.startsWith("<w>", i) -> {
+                    out.add(vocab["<w>"] ?: unkId)
+                    i += 3
+                }
+                text.startsWith("</w>", i) -> {
+                    out.add(vocab["</w>"] ?: unkId)
+                    i += 4
+                }
+                else -> {
+                    val nextW = text.indexOf("<w>", i).let { if (it < 0) Int.MAX_VALUE else it }
+                    val nextWc = text.indexOf("</w>", i).let { if (it < 0) Int.MAX_VALUE else it }
+                    val next = minOf(nextW, nextWc)
+                    val end = if (next == Int.MAX_VALUE) text.length else next
+                    if (end > i) {
+                        out.addAll(bpeEncode(text.substring(i, end)))
+                        i = end
+                    } else {
+                        i++
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * Гипотеза — вариант омографа с '+' (например "з+амок" / "зам+ок").
+     * В added_tokens.json такие формы лежат целиком как один токен.
+     */
+    private fun encodeHypothesis(text: String): List<Int> {
+        vocab[text]?.let { return listOf(it) }
+        val lower = text.lowercase()
+        vocab[lower]?.let { return listOf(it) }
+        return bpeEncode(text)
+    }
+
+    internal fun hypothesisTokenId(text: String): Int? = vocab[text] ?: vocab[text.lowercase()]
 
     private fun bpeEncode(text: String): List<Int> {
         val out = mutableListOf<Int>()
