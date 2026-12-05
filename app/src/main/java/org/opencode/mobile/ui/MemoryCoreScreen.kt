@@ -206,7 +206,9 @@ internal fun MemoryCoreScreen(
  * Ядро памяти как изометрический куб из 3×3×3 вокселей. У каждого вокселя
  * свой ритм и свой период: он выдвигается из центра и возвращается тогда,
  * когда ему выпало, поэтому картинка не читается как один общий цикл.
- * Рисуется кодом, а не гифкой — масштабируется без мыла и берёт цвет из палитры.
+ * Раз в ~18 с все воксели сходятся в идеальный куб и снова расползаются,
+ * а вылетающий воксель вспыхивает ярче. Рисуется кодом, а не гифкой —
+ * масштабируется без мыла и берёт цвет из палитры экрана.
  */
 @Composable
 private fun CoreCube(modifier: Modifier = Modifier) {
@@ -264,17 +266,41 @@ private fun CoreCube(modifier: Modifier = Modifier) {
             val phase = (time / period + seedB) % 1f
             val window = 0.14f + seedD * 0.12f
             val pulse = if (phase < window) sin(phase / window * Math.PI.toFloat()) else 0f
-            val travel = pulse * half * (0.45f + seedC * 1.15f)
+
+            // Редкий общий «сбор»: раз в ~18 с все воксели плавно съезжаются
+            // в идеальный куб, держатся собранными и снова расползаются.
+            val gatherPeriod = 18f
+            val gp = (time / gatherPeriod) % 1f
+            val gather = when {
+                gp < 0.04f -> smooth01(gp / 0.04f)
+                gp < 0.08f -> 1f
+                gp < 0.12f -> 1f - smooth01((gp - 0.08f) / 0.04f)
+                else -> 0f
+            }
+            val livePulse = pulse * (1f - gather)
+
+            val travel = livePulse * half * (0.45f + seedC * 1.15f)
             val layer = (gx + gz) / (2f * (grid - 1))
+            val baseColor = lerp(Color(0xFF39FF88), Color(0xFF00E5FF), layer * 0.45f)
+            // Вылетевший воксель вспыхивает ярче и чуть выбеливается к белому.
+            val flash = livePulse
+            val color = lerp(baseColor, Color(0xFFEFFFFF), flash * 0.55f)
+            val alpha = ((0.55f + 0.45f * layer) * (1f + flash * 0.35f)).coerceAtMost(1f)
             drawCubeCell(
                 centerX = baseX + dirX * travel,
                 centerY = baseY + dirY * travel,
                 half = half * 0.94f,
-                color = lerp(Color(0xFF39FF88), Color(0xFF00E5FF), layer * 0.45f),
-                alpha = (0.55f + 0.45f * layer) * (1f - pulse * 0.15f),
+                color = color,
+                alpha = alpha,
             )
         }
     }
+}
+
+/** Плавный шаг 0..1 для мягкого входа/выхода общего «сбора». */
+private fun smooth01(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
 }
 
 /** Один воксель куба: три видимые грани, почти прозрачная заливка и светящиеся рёбра. */
