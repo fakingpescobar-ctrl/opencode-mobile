@@ -3,21 +3,21 @@ package org.opencode.mobile.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 // Панели шапки. Строкой, а не enum: открыта всегда максимум одна, и живёт она в
 // одной переменной activePanel.
@@ -131,8 +130,9 @@ private fun Indicators(
     )
 }
 
-// Иконка ядра памяти: тот же кружок и та же подсветка открытого экрана, что у
-// ⚡, но внутри — 🧠. Tap закрывает клавиатуру: карточка полноэкранная.
+// Иконка ядра памяти: та же material-иконка и та же подсветка открытого
+// экрана, что у остальных кнопок шапки, — эмодзи 🧠 выбивался из набора.
+// Tap закрывает клавиатуру: карточка полноэкранная.
 @Composable
 private fun MemoryCoreChip(
     active: Boolean,
@@ -140,49 +140,37 @@ private fun MemoryCoreChip(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    Box(
-        Modifier
-            .padding(start = 3.dp)
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(if (active) Color(0xFF3A3A3A) else Color.Transparent)
-            .clickable {
-                keyboard?.hide()
-                focusManager.clearFocus()
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "🧠",
-            fontSize = 12.sp,
-            color = if (active) Color.White else Color(0xFFBDBDBD),
-        )
-    }
+    Icon(
+        imageVector = Icons.Filled.Psychology,
+        contentDescription = "Ядро памяти (MemoryCore)",
+        tint = if (active) Color.White else Color(0xFFBDBDBD),
+        modifier =
+            iconModifier(active)
+                .clickable {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                    onClick()
+                }
+                .padding(2.dp),
+    )
 }
 
-// Чип производительности: тот же кружок 20.dp и та же подсветка, что у
-// остальных иконок, но внутри — символ ⚡, а не Material FlashOn.
+// Чип производительности: та же material-иконка Bolt, что и у остальных
+// кнопок шапки, вместо текстового ⚡ — символ выбивался из набора.
 @Composable
 private fun PerformanceChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .padding(start = 3.dp)
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(if (active) Color(0xFF3A3A3A) else Color.Transparent)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "⚡",
-            fontSize = 13.sp,
-            color = if (active) Color.White else Color(0xFFBDBDBD),
-        )
-    }
+    Icon(
+        imageVector = Icons.Filled.FlashOn,
+        contentDescription = "Производительность",
+        tint = if (active) Color.White else Color(0xFFBDBDBD),
+        modifier =
+            iconModifier(active)
+                .clickable(onClick = onClick)
+                .padding(2.dp),
+    )
 }
 
 // Оформление ответов модели: цвет и шрифт. Иконка цвета тонируется ТЕКУЩИМ

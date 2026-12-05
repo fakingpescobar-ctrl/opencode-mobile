@@ -2,6 +2,12 @@
 
 package org.opencode.mobile.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -35,9 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +62,8 @@ import org.opencode.mobile.engine.GgufModel
 import org.opencode.mobile.engine.GgufStore
 import org.opencode.mobile.server.MemoryTools
 import org.opencode.mobile.server.MemoryWire
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Состояние закачки GGUF-модели для ядра памяти. Отдельное от STT/озвучки:
@@ -127,19 +142,38 @@ internal fun MemoryCoreScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Ядро памяти",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "MemoryCore⚡",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        style =
+                            TextStyle(
+                                brush =
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF39FF88),
+                                            Color(0xFF00E5FF),
+                                            Color(0xFFFFC107),
+                                        ),
+                                    ),
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp,
+                                letterSpacing = 0.5.sp,
+                            ),
                     )
                     Text(
-                        text = "SQLite · FTS5 · граф · записи агента",
+                        text = "память агента · SQLite + FTS5",
                         color = Color(0xFF8A8A8A),
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                CoreOrb()
                 Box(
                     Modifier
+                        .padding(start = 6.dp)
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF1C1C1C))
@@ -159,10 +193,149 @@ internal fun MemoryCoreScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
+                CoreDescription()
                 CoreHero(refreshKey)
                 MemoryCorePanel(context, refreshKey, ggufDl, startGgufDownload)
                 Spacer(Modifier.height(24.dp))
             }
+        }
+    }
+}
+
+/**
+ * Анимированное ядро: светящийся шар в двух орбитах и частицы. Маленькое
+ * (64 dp), потому что стоит рядом с названием в шапке, а не отдельным экраном;
+ * крутится, пока карточка открыта — на закрытом экране анимации нет.
+ */
+@Composable
+private fun CoreOrb(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "memory-core-orb")
+    val phase by
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(durationMillis = 9000, easing = LinearEasing)),
+            label = "orb-phase",
+        )
+    Canvas(modifier.size(64.dp)) {
+        val c = center
+        val radius = size.minDimension / 2f
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0x5539FF88), Color(0x0039FF88)),
+                    center = c,
+                    radius = radius,
+                ),
+            radius = radius,
+            center = c,
+        )
+        repeat(2) { ring ->
+            val rx = radius * (0.62f + ring * 0.14f)
+            val breathe = 0.85f + 0.15f * sin(phase + ring)
+            val ry = rx * (0.30f + 0.08f * ring) * breathe
+            drawOval(
+                color = Color(0x5539FF88),
+                topLeft = Offset(c.x - rx, c.y - ry),
+                size = Size(rx * 2f, ry * 2f),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
+        val core = radius * 0.30f
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFE6FFF1), Color(0xFF39FF88), Color(0xFF0B5E36)),
+                    center = Offset(c.x - core * 0.25f, c.y - core * 0.25f),
+                    radius = core * 1.6f,
+                ),
+            radius = core,
+            center = c,
+        )
+        repeat(16) { i ->
+            val angle = phase * (1f + (i % 4) * 0.12f) + i * 0.72f
+            val rx = radius * (0.58f + (i % 3) * 0.12f)
+            val ry = rx * 0.38f
+            val depth = (sin(angle) + 1f) / 2f
+            drawCircle(
+                color = Color(0xFF39FF88).copy(alpha = 0.25f + 0.75f * depth),
+                radius = 1.2f + 1.8f * depth,
+                center = Offset(c.x + cos(angle) * rx, c.y + sin(angle) * ry),
+            )
+        }
+    }
+}
+
+/**
+ * Полное описание ядра на всю ширину экрана: что это и чем полезно. Настройки
+ * идут ниже — сначала человек понимает, что открыл, потом крутит тумблеры.
+ */
+@Composable
+private fun CoreDescription() {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
+        Text(
+            text =
+                "Локальная память агента, которая не исчезает вместе с чатом. " +
+                    "SQLite + FTS5, гибридный поиск и граф связей — всё на телефоне, без облака.",
+            color = Color(0xFFD6D6D6),
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+        CoreFeature(
+            "Переживает сессии",
+            "Правила, решения, найденные причины и уроки лежат в базе, а не в контексте модели.",
+        )
+        CoreFeature(
+            "Гибридный поиск",
+            "BM25, векторная близость, граф, свежесть и доверие источника. На выходе — " +
+                "пак под бюджет токенов с объяснением why.",
+        )
+        CoreFeature(
+            "Граф памяти",
+            "Записи связаны с файлами, понятиями и тегами. Карту графа можно вращать " +
+                "и тапать по узлам.",
+        )
+        CoreFeature(
+            "Свои и чужие",
+            "Provenance и trust: внешние советы не применяются сами, а спорные версии " +
+                "уходят человеку.",
+        )
+        CoreFeature(
+            "Без тихих потерь",
+            "Аудит, предложения и откат. Удаление записи — только вручную и с подтверждением.",
+        )
+        CoreFeature(
+            "Экономия контекста",
+            "Чанки выбирает детерминированный код; LLM подключается только при низкой уверенности.",
+        )
+        CoreFeature(
+            "Приватно",
+            "Модель и память работают на устройстве, наружу ничего не уходит.",
+        )
+    }
+}
+
+@Composable
+private fun CoreFeature(
+    title: String,
+    body: String,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier
+                .padding(top = 5.dp)
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF39FF88)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color(0xFF7BD88F), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(body, color = Color(0xFF9A9A9A), fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
 }
