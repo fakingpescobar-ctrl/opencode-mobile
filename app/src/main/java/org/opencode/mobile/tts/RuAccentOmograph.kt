@@ -44,11 +44,12 @@ internal object RuAccentOmograph {
         fun resolveWord(text: String, word: String, wordStart: Int, wordEnd: Int): String? {
             val options = dict[word.lowercase()] ?: return null
             if (options.size < 2) return options.firstOrNull()
+            // Как в оригинале ruaccent: " <w>" + word.lower() + "</w> ".
             val marked = buildString(text.length + 16) {
                 append(text, 0, wordStart)
-                append("<w>")
-                append(text, wordStart, wordEnd)
-                append("</w>")
+                append(" <w>")
+                append(word.lowercase())
+                append("</w> ")
                 append(text, wordEnd, text.length)
             }
             val clean = marked.replace(Regex("\\s+(?=[,.?!:;…])"), "")
@@ -69,7 +70,7 @@ internal object RuAccentOmograph {
         }
 
         private fun scorePair(text: String, hypothesis: String): Float {
-            val enc = tok.encodePair(text, hypothesis, maxLen = 256)
+            val enc = tok.encodePair(text, hypothesis, maxLen = 512)
             val ids = LongArray(enc.ids.size) { enc.ids[it].toLong() }
             val mask = LongArray(enc.attention.size) { enc.attention[it].toLong() }
             val shape = longArrayOf(1, ids.size.toLong())
@@ -130,7 +131,7 @@ internal object RuAccentOmograph {
             val session = env().createSession(model.absolutePath, opts)
             val r = Resolver(session, tokenizer, dict)
             resolver = r
-            Log.i(TAG, "omograph loaded (dict=${dict.size}, vocab=${tokenizer.vocabSize})")
+            Log.i(TAG, "omograph loaded (dict=${dict.size}, vocab=${tokenizer.vocabSize}, w=${tokenizer.hypothesisTokenId("<w>")})")
             return r
         } catch (t: Throwable) {
             failed = true
@@ -347,6 +348,9 @@ internal class RobertaBpeTokenizer(
         fun load(vocabFile: File, mergesFile: File): RobertaBpeTokenizer {
             val vocab = HashMap<String, Int>(70000)
             parseVocabJson(vocabFile.readText(Charsets.UTF_8), vocab)
+            // Без этого <w>, </w> и формы вида "зам+ок" уходят в <unk>.
+            val addedFile = File(vocabFile.parentFile, "added_tokens.json")
+            if (addedFile.isFile) parseVocabJson(addedFile.readText(Charsets.UTF_8), vocab)
             val merges = ArrayList<Pair<String, String>>(120000)
             val ranks = HashMap<Pair<String, String>, Int>(120000)
             mergesFile.bufferedReader(Charsets.UTF_8).useLines { lines ->
