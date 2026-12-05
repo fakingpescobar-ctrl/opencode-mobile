@@ -85,7 +85,7 @@ internal sealed interface GgufDownloadState {
 }
 
 /**
- * Полноэкранная карточка ядра памяти, открывается иконкой 🧠 в шапке чата.
+ * Полноэкранная карточка ядра памяти, открывается иконкой чипа памяти в шапке чата.
  *
  * Раньше пульт жил глубоко в диагностике; теперь это отдельный экран с
  * собственной шапкой. Содержимое не дублируется: [MemoryCorePanel] тот же,
@@ -272,16 +272,7 @@ private fun CoreOrb(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun CoreDescription() {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
-        Text(
-            text =
-                "Локальная память агента, которая не исчезает вместе с чатом. " +
-                    "SQLite + FTS5, гибридный поиск и граф связей — всё на телефоне, без облака.",
-            color = Color(0xFFD6D6D6),
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-        )
-        Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
         CoreFeature(
             "Переживает сессии",
             "Правила, решения, найденные причины и уроки лежат в базе, а не в контексте модели.",

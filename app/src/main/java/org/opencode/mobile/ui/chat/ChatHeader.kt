@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.OfflineBolt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material.icons.filled.VolumeUp
@@ -114,24 +114,24 @@ private fun Indicators(
         onClick = { actions.onTogglePanel(PANEL_MCP) },
         modifier = Modifier.padding(start = 2.dp),
     )
-    // Мозг: полноэкранная карточка ядра памяти. Стоит ровно между MCP и
+    // Чип памяти: полноэкранная карточка ядра памяти. Стоит ровно между MCP и
     // молнией, как просил оператор, поэтому соседние чипы ужаты на 2 dp —
     // иначе QuotaBadge в weight(1f) обрезал бы «Online» и пинг.
     MemoryCoreChip(
         active = state.memoryCore,
         onClick = actions.onMemoryCore,
     )
-    // Молния: открывает живые метрики (GPU/CPU/RAM + график ядер). Сам знак ⚡,
-    // а не Material-иконка FlashOn — именно тот вид, что был в запросе. Стоит
-    // ПОСЛЕ MCP, чтобы не теснить цифры пинга слева.
+    // Молния: открывает живые метрики (GPU/CPU/RAM + график ядер). Иконка
+    // OfflineBolt из того же material-набора. Стоит ПОСЛЕ MCP, чтобы не
+    // теснить цифры пинга слева.
     PerformanceChip(
         active = state.activePanel == PANEL_PERF,
         onClick = { actions.onTogglePanel(PANEL_PERF) },
     )
 }
 
-// Иконка ядра памяти: та же material-иконка и та же подсветка открытого
-// экрана, что у остальных кнопок шапки, — эмодзи 🧠 выбивался из набора.
+// Иконка ядра памяти: чип памяти (Icons.Filled.Memory) в том же наборе и с
+// той же подсветкой открытого экрана, что у остальных кнопок шапки.
 // Tap закрывает клавиатуру: карточка полноэкранная.
 @Composable
 private fun MemoryCoreChip(
@@ -141,7 +141,7 @@ private fun MemoryCoreChip(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     Icon(
-        imageVector = Icons.Filled.Psychology,
+        imageVector = Icons.Filled.Memory,
         contentDescription = "Ядро памяти (MemoryCore)",
         tint = if (active) Color.White else Color(0xFFBDBDBD),
         modifier =
@@ -155,15 +155,15 @@ private fun MemoryCoreChip(
     )
 }
 
-// Чип производительности: та же material-иконка Bolt, что и у остальных
-// кнопок шапки, вместо текстового ⚡ — символ выбивался из набора.
+// Чип производительности: молния в круге (Icons.Filled.OfflineBolt) — тот же
+// material-набор, что у остальных кнопок шапки, вместо текстового ⚡.
 @Composable
 private fun PerformanceChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
     Icon(
-        imageVector = Icons.Filled.FlashOn,
+        imageVector = Icons.Filled.OfflineBolt,
         contentDescription = "Производительность",
         tint = if (active) Color.White else Color(0xFFBDBDBD),
         modifier =
