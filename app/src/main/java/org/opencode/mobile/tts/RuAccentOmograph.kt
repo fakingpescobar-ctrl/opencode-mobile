@@ -98,6 +98,10 @@ internal object RuAccentOmograph {
     @Volatile private var resolver: Resolver? = null
     private val loading = AtomicBoolean(false)
     @Volatile private var failed = false
+    @Volatile private var lastError: String? = null
+
+    fun peek(): Resolver? = resolver
+    fun lastError(): String? = lastError
 
     fun get(context: Context): Resolver? {
         resolver?.let { return it }
@@ -123,6 +127,7 @@ internal object RuAccentOmograph {
             return r
         } catch (t: Throwable) {
             failed = true
+            lastError = "${t.javaClass.simpleName}: ${t.message}"
             Log.e(TAG, "omograph load failed: ${t.javaClass.simpleName}: ${t.message}")
             return null
         } finally {
@@ -130,7 +135,7 @@ internal object RuAccentOmograph {
         }
     }
 
-    fun reset() { closeQuietly(resolver); resolver = null; failed = false }
+    fun reset() { closeQuietly(resolver); resolver = null; failed = false; lastError = null }
 
     private fun loadOmographDict(gz: File): Map<String, List<String>> {
         val out = HashMap<String, List<String>>(8192)

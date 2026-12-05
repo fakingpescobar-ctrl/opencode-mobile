@@ -63,16 +63,39 @@ internal object RuAccentPreprocessor {
     /** Идёт построение словаря (для статуса в диагностике). */
     fun isBuilding(): Boolean = building.get()
 
+    @Volatile private var lastDebug: String = "not-run"
+
+    fun debugState(): String {
+        val omo = runCatching {
+            val ctx = appContext
+            if (ctx == null) "ctx-null" else {
+                val r = RuAccentOmograph.peek()
+                val err = RuAccentOmograph.lastError()
+                "omographLoaded=${r != null} omographErr=${err ?: "-"}"
+            }
+        }.getOrElse { "omographStateErr:${it.javaClass.simpleName}" }
+        return "loaded=$loaded stress=$applyStress idx=${index != null} ctx=${appContext != null} $omo last=$lastDebug"
+    }
+
     /**
      * Применить ударения. Возвращает исходный текст, если компонент не готов,
      * ударения выключены или что-то упало. Никогда не бросает наружу.
      */
     fun process(text: String): String {
-        if (!loaded || !applyStress || text.isBlank()) return text
-        val idx = index ?: return text
+        if (!loaded || !applyStress || text.isBlank()) {
+            lastDebug = "skip loaded=$loaded stress=$applyStress blank=${text.isBlank()}"
+            return text
+        }
+        val idx = index ?: run {
+            lastDebug = "no-index"
+            return text
+        }
         return runCatching { stress(text, idx) }
-            .onFailure { Log.w(TAG, "ошибка препроцессора, фолбэк: ${it.message}") }
-            .getOrDefault(text)
+            .onSuccess { out -> lastDebug = "ok in=${text.take(40)} out=${out.take(70)}" }
+            .onFailure {
+                Log.w(TAG, "ошибка препроцессора, фолбэк: ${it.message}")
+                lastDebug = "err:${it.javaClass.simpleName}:${it.message}"
+            }.getOrDefault(text)
     }
 
     /** Ленивая загрузка. Безопасно вызывать часто. */
@@ -187,6 +210,10 @@ internal object RuAccentPreprocessor {
         return runCatching { RuAccentOmograph.get(ctx) }.getOrNull()
     }
 
+    @Volatile private var lastOmograph: String = "none"
+
+    fun omographDebug(): String = "omograph=$lastOmograph"
+
     private fun omographStressPos(
         resolver: RuAccentOmograph.Resolver?,
         text: String,
@@ -195,11 +222,24 @@ internal object RuAccentPreprocessor {
         start: Int,
         end: Int,
     ): Int? {
-        if (resolver == null) return null
+        if (resolver == null) {
+            if (lower == "замок" || lower == "замка" || lower == "замки") lastOmograph = "no-resolver for $lower"
+            return null
+        }
         if (!resolver.hasWord(lower)) return null
-        val chosen = runCatching { resolver.resolveWord(text, word, start, end) }.getOrNull() ?: return null
+        val chosen = runCatching { resolver.resolveWord(text, word, start, end) }
+            .onFailure { lastOmograph = "err:${it.javaClass.simpleName}:${it.message}" }
+            .getOrNull()
+        if (chosen == null) {
+            lastOmograph = "null for $lower"
+            return null
+        }
         val plus = chosen.indexOf('+')
-        if (plus < 0) return null
+        if (plus < 0) {
+            lastOmograph = "no-plus $lower -> $chosen"
+            return null
+        }
+        lastOmograph = "ok $lower -> $chosen"
         // '+' стоит перед ударной гласной в варианте без '+' в тексте.
         return plus.coerceIn(0, word.length - 1)
     }

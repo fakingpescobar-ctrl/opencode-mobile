@@ -550,7 +550,9 @@ object AppInstallBridge {
                 .put("duration_sec", result.durationSec)
                 .put("peak", result.peak)
                 .put("file", result.file ?: JSONObject.NULL)
-                .put("played", result.played),
+                .put("played", result.played)
+                .put("synth_text", result.synthText)
+                .put("debug", result.debug),
         )
     }
 

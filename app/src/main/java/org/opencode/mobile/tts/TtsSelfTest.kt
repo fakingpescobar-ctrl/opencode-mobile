@@ -56,6 +56,8 @@ object TtsSelfTest {
         val peak: Double,
         val file: String?,
         val played: Boolean,
+        val synthText: String = "",
+        val debug: String = "",
     )
 
     /**
@@ -107,6 +109,8 @@ object TtsSelfTest {
             peak = peak,
             file = if (saved != null) file.path else null,
             played = played,
+            synthText = forSynth,
+            debug = RuAccentPreprocessor.debugState() + " | " + RuAccentPreprocessor.omographDebug(),
         )
     }
 
