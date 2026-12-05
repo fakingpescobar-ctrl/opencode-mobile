@@ -206,9 +206,10 @@ internal fun MemoryCoreScreen(
 }
 
 /**
- * Ядро памяти как изометрический куб из 3×3×3 ячеек: стоит собранным, потом
- * разлетается из центра и сходится обратно. Рисуется кодом, а не гифкой —
- * масштабируется без мыла и берёт цвет из палитры экрана.
+ * Ядро памяти как изометрический куб из 3×3×3 вокселей: стоит собранным,
+ * потом воксели выдвигаются из центра вразнобой — у каждого своя задержка,
+ * поэтому куб распадается не разом, — и так же вперемешку собирается обратно.
+ * Рисуется кодом, а не гифкой: масштабируется без мыла и берёт цвет из палитры.
  */
 @Composable
 private fun CoreCube(modifier: Modifier = Modifier) {
@@ -224,8 +225,7 @@ private fun CoreCube(modifier: Modifier = Modifier) {
         val grid = 3
         val middle = (grid - 1) / 2f
         val half = min(size.width / 8.0f, size.height / 8.8f)
-        val burst = scatterAmount(phase)
-        // От дальних ячеек к ближним: иначе заливка передних граней съедает
+        // От дальних вокселей к ближним: иначе заливка передних граней съедает
         // рёбра тех, что стоят за ними.
         val order =
             (0 until grid * grid * grid).sortedBy { i ->
@@ -253,6 +253,10 @@ private fun CoreCube(modifier: Modifier = Modifier) {
                 dirY /= dirLength
             }
             val wobble = (i * 0.618f) % 1f
+            // Своя задержка у каждого вокселя: куб распадается и собирается
+            // не строем, а вразнобой, в случайном порядке.
+            val delay = ((i * 0.7548776f) % 1f) * 0.16f
+            val burst = scatterAmount((phase - delay + 1f) % 1f)
             val travel = burst * half * (0.7f + wobble * 0.6f)
             val layer = (gx + gz) / (2f * (grid - 1))
             drawCubeCell(
@@ -269,10 +273,10 @@ private fun CoreCube(modifier: Modifier = Modifier) {
 /** Насколько куб разлетелся: 0 — собран, 1 — ячейки на максимуме разлёта. */
 private fun scatterAmount(phase: Float): Float =
     when {
-        phase < 0.30f -> 0f
-        phase < 0.48f -> easeOut((phase - 0.30f) / 0.18f)
-        phase < 0.62f -> 1f
-        phase < 0.82f -> 1f - easeInOut((phase - 0.62f) / 0.20f)
+        phase < 0.28f -> 0f
+        phase < 0.50f -> easeOut((phase - 0.28f) / 0.22f)
+        phase < 0.70f -> 1f
+        phase < 0.88f -> 1f - easeInOut((phase - 0.70f) / 0.18f)
         else -> 0f
     }
 
