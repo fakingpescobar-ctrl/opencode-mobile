@@ -34,8 +34,26 @@ class SupertonicTts private constructor(
         speed: Float,
     ): TtsAudio {
         if (text.isBlank()) return TtsAudio(FloatArray(0), sampleRate)
-        val audio: GeneratedAudio = tts.generate(text, sid.coerceIn(0, numSpeakers - 1), speed)
+        // Supertonic 3 ожидает языковой тег в тексте (<ru>...</ru> / <na>...).
+        // Без тега модель угадывает произношение сама и на русском часто ошибается
+        // (дорого/легко/нет). Оборачиваем только кириллицу и только если тега ещё нет.
+        val prepared = wrapLang(text)
+        val audio: GeneratedAudio = tts.generate(prepared, sid.coerceIn(0, numSpeakers - 1), speed)
         return TtsAudio(audio.samples, audio.sampleRate)
+    }
+
+    private fun wrapLang(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.startsWith("<") && trimmed.endsWith(">") && LANG_TAG_RE.containsMatchIn(trimmed)) {
+            return text
+        }
+        val lang = if (CYRILLIC_RE.containsMatchIn(text)) "ru" else return text
+        return "<$lang>$text</$lang>"
+    }
+
+    private companion object {
+        val CYRILLIC_RE = Regex("[А-Яа-яЁё]")
+        val LANG_TAG_RE = Regex("^<[a-z]{2}>.*</[a-z]{2}>$", RegexOption.DOT_MATCHES_ALL)
     }
 
     fun release() = tts.free()

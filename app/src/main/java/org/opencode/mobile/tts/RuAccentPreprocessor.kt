@@ -57,54 +57,6 @@ internal object RuAccentPreprocessor {
 
     private val wordRe = Regex("[А-Яа-яЁё]+")
 
-    /** Частые слова, где орфографическая «г» читается как [в]. */
-    private val PRONOUNCE =
-        mapOf(
-            "сегодня" to "севодня",
-            "итого" to "итово",
-            "ничего" to "ничево",
-            "чего" to "чево",
-            "кого" to "ково",
-            "его" to "ево",
-            "него" to "нево",
-            "этого" to "этово",
-            "того" to "тово",
-            "которого" to "которово",
-            "своего" to "своево",
-            "моего" to "моево",
-            "твоего" to "твоево",
-            "нашего" to "нашево",
-            "вашего" to "вашево",
-            "всего" to "всево",
-            "одного" to "одново",
-            "другого" to "другово",
-            "самого" to "самово",
-            "первого" to "первово",
-            "второго" to "второво",
-            "нового" to "новово",
-            "старого" to "старово",
-            "большого" to "большово",
-            "хорошего" to "хорошево",
-            "плохого" to "плохово",
-        )
-
-    /** Наречия на -ого, где «г» остаётся [г], а не [в]. */
-    private val OG_EXCEPTIONS =
-        setOf(
-            "много",
-            "немного",
-            "намного",
-            "премного",
-            "строго",
-            "дорого",
-            "недорого",
-            "настрого",
-            "полого",
-            "отлого",
-            "убого",
-            "неубого",
-        )
-
     fun isReady(context: Context): Boolean = loaded && RuAccentModels.isReady(context)
 
     /** Идёт построение словаря (для статуса в диагностике). */
@@ -210,44 +162,35 @@ internal object RuAccentPreprocessor {
     ): String =
         wordRe.replace(text) { m ->
             val word = m.value
-            // Произношение чиним до акута: замена «г»→«в» не меняет длину,
-            // поэтому позиция ударной гласной из словаря остаётся верной.
-            val spoken = pronounce(word)
-            if (word.length < 3) return@replace spoken
-            val pos = idx.stressPosition(word.lowercase())
-            if (pos < 0 || pos >= spoken.length) return@replace spoken
-            // Акут ставим только после гласной: после согласной модель читает
-            // его отдельным звуком «и» (проверено на живом синтезе).
-            if (!isVowel(spoken[pos])) return@replace spoken
-            buildString(spoken.length + STRESS_MARKER.length) {
-                append(spoken, 0, pos + 1)
-                append(STRESS_MARKER)
-                append(spoken, pos + 1, spoken.length)
-            }
+            val lower = word.lowercase()
+            val pos = idx.stressPosition(lower)
+            val stressed = if (pos >= 0 && pos < word.length && isVowel(word[pos])) insertStress(word, pos) else word
+            pronounce(word, stressed)
+        }
+
+    private fun insertStress(word: String, pos: Int): String =
+        buildString(word.length + STRESS_MARKER.length) {
+            append(word, 0, pos + 1)
+            append(STRESS_MARKER)
+            append(word, pos + 1, word.length)
         }
 
     /**
-     * Орфография → живое произношение для частых слов, где «г» читается как [в].
+     * Точечные фиксы произношения, которые модель Supertonic сама читает криво.
      *
-     * Словарь RUAccent даёт ударение, но не произношение: «сегодня» он размечает
-     * как сего́дня, а модель читает орфографическую «г» твёрдо — «сеГОдня».
-     * В живой речи там [в]: «сеВОдня». Меняем только «г»→«в» в генетивных
-     * окончаниях и в закрытом списке слов; длина слова не меняется, поэтому
-     * позиция ударения остаётся той же.
+     * Не делаем широкий «-ого/-его → -ово/-ево»: это ломает живую речь
+     * (красного→красново и т.п.) и не лечит «дорого/строго». Только подтверждённые
+     * случаи. С «сегодня» акут из словаря сохраняем: сего́дня → сево́дня.
      */
-    private fun pronounce(word: String): String {
-        val lower = word.lowercase()
-        PRONOUNCE[lower]?.let { return matchCase(word, it) }
-        // -его: всегда [в] (его, чего, синего, свежего, лучшего).
-        if (lower.length > 3 && lower.endsWith("его")) {
-            return matchCase(word, lower.dropLast(2) + "во")
-        }
-        // -ого: [в] в прилагательных/местоимениях, но [г] в наречиях
-        // (много, строго, дорого). Наречия перечислены явно.
-        if (lower.length > 3 && lower.endsWith("ого") && lower !in OG_EXCEPTIONS) {
-            return matchCase(word, lower.dropLast(2) + "во")
-        }
-        return word
+    private fun pronounce(original: String, stressed: String): String {
+        val lower = original.lowercase()
+        val replacement =
+            when (lower) {
+                // В живой речи [в], а модель по орфографии читает твёрдое [г].
+                "сегодня" -> stressed.replace("г", "в").replace("Г", "В")
+                else -> return stressed
+            }
+        return matchCase(original, replacement)
     }
 
     private fun matchCase(original: String, replacement: String): String =
