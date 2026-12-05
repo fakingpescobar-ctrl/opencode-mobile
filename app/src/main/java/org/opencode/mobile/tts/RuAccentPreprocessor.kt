@@ -57,6 +57,54 @@ internal object RuAccentPreprocessor {
 
     private val wordRe = Regex("[А-Яа-яЁё]+")
 
+    /** Частые слова, где орфографическая «г» читается как [в]. */
+    private val PRONOUNCE =
+        mapOf(
+            "сегодня" to "севодня",
+            "итого" to "итово",
+            "ничего" to "ничево",
+            "чего" to "чево",
+            "кого" to "ково",
+            "его" to "ево",
+            "него" to "нево",
+            "этого" to "этово",
+            "того" to "тово",
+            "которого" to "которово",
+            "своего" to "своево",
+            "моего" to "моево",
+            "твоего" to "твоево",
+            "нашего" to "нашево",
+            "вашего" to "вашево",
+            "всего" to "всево",
+            "одного" to "одново",
+            "другого" to "другово",
+            "самого" to "самово",
+            "первого" to "первово",
+            "второго" to "второво",
+            "нового" to "новово",
+            "старого" to "старово",
+            "большого" to "большово",
+            "хорошего" to "хорошево",
+            "плохого" to "плохово",
+        )
+
+    /** Наречия на -ого, где «г» остаётся [г], а не [в]. */
+    private val OG_EXCEPTIONS =
+        setOf(
+            "много",
+            "немного",
+            "намного",
+            "премного",
+            "строго",
+            "дорого",
+            "недорого",
+            "настрого",
+            "полого",
+            "отлого",
+            "убого",
+            "неубого",
+        )
+
     fun isReady(context: Context): Boolean = loaded && RuAccentModels.isReady(context)
 
     /** Идёт построение словаря (для статуса в диагностике). */
@@ -162,17 +210,51 @@ internal object RuAccentPreprocessor {
     ): String =
         wordRe.replace(text) { m ->
             val word = m.value
-            if (word.length < 3) return@replace word
+            // Произношение чиним до акута: замена «г»→«в» не меняет длину,
+            // поэтому позиция ударной гласной из словаря остаётся верной.
+            val spoken = pronounce(word)
+            if (word.length < 3) return@replace spoken
             val pos = idx.stressPosition(word.lowercase())
-            if (pos < 0 || pos >= word.length) return@replace word
+            if (pos < 0 || pos >= spoken.length) return@replace spoken
             // Акут ставим только после гласной: после согласной модель читает
             // его отдельным звуком «и» (проверено на живом синтезе).
-            if (!isVowel(word[pos])) return@replace word
-            buildString(word.length + STRESS_MARKER.length) {
-                append(word, 0, pos + 1)
+            if (!isVowel(spoken[pos])) return@replace spoken
+            buildString(spoken.length + STRESS_MARKER.length) {
+                append(spoken, 0, pos + 1)
                 append(STRESS_MARKER)
-                append(word, pos + 1, word.length)
+                append(spoken, pos + 1, spoken.length)
             }
+        }
+
+    /**
+     * Орфография → живое произношение для частых слов, где «г» читается как [в].
+     *
+     * Словарь RUAccent даёт ударение, но не произношение: «сегодня» он размечает
+     * как сего́дня, а модель читает орфографическую «г» твёрдо — «сеГОдня».
+     * В живой речи там [в]: «сеВОдня». Меняем только «г»→«в» в генетивных
+     * окончаниях и в закрытом списке слов; длина слова не меняется, поэтому
+     * позиция ударения остаётся той же.
+     */
+    private fun pronounce(word: String): String {
+        val lower = word.lowercase()
+        PRONOUNCE[lower]?.let { return matchCase(word, it) }
+        // -его: всегда [в] (его, чего, синего, свежего, лучшего).
+        if (lower.length > 3 && lower.endsWith("его")) {
+            return matchCase(word, lower.dropLast(2) + "во")
+        }
+        // -ого: [в] в прилагательных/местоимениях, но [г] в наречиях
+        // (много, строго, дорого). Наречия перечислены явно.
+        if (lower.length > 3 && lower.endsWith("ого") && lower !in OG_EXCEPTIONS) {
+            return matchCase(word, lower.dropLast(2) + "во")
+        }
+        return word
+    }
+
+    private fun matchCase(original: String, replacement: String): String =
+        when {
+            original.all { !it.isLetter() || it.isUpperCase() } -> replacement.uppercase()
+            original.first().isUpperCase() -> replacement.substring(0, 1).uppercase() + replacement.substring(1)
+            else -> replacement
         }
 
     private fun isVowel(c: Char): Boolean =
