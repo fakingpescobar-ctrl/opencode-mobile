@@ -464,7 +464,7 @@ fun DiagnosticsScreen(
             refreshKey++
         }
     }
-    // RUAccent: опциональные ударения для русского текста перед Supertonic.
+    LaunchedEffect(refreshKey) {
         snap =
             withContext(Dispatchers.IO) {
                 val modelsDir = ModelDownloader.modelsDir(context)
