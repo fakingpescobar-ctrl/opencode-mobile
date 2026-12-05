@@ -477,6 +477,9 @@ dependencies {
     // Терминальный эмулятор для TUI opencode (Termux lib, не приложение):
     // рендер ANSI-вывода + PTY-управление.
     implementation("com.github.termux.termux-app:terminal-view:v0.118.3")
+    // RUAccent фаза 2: общий ONNX Runtime для nn_stress_usage / nn_omograph / nn_yo.
+    // sherpa-onnx вшит отдельно и эти модели не крутит.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Instrumented smoke-тест нативного слоя (PR3): nativeInit -> nativeTranscribe.
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

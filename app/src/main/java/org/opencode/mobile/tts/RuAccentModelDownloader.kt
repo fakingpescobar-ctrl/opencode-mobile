@@ -75,6 +75,9 @@ internal object RuAccentModelDownloader {
             onProgress(done, total)
         }
         RuAccentPreprocessor.resetLoadAttempt()
+        // После скачивания включаем ударения автоматически — компонент уже есть,
+        // ручных шагов быть не должно. Пользователь может выключить тумблером.
+        RuAccentPreprocessor.setApplyStress(context, true)
         // Подхватить на лету: нарратор пересоберёт цепочку, препроцессор лениво загрузится.
         TtsNarrator.reconfigure(context)
         Log.i(TAG, "RUAccent готов: ${baseDir.absolutePath}, ${bytesOnDisk(context)} б")

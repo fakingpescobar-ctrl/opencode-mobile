@@ -51,6 +51,7 @@ internal object RuAccentPreprocessor {
     @Volatile private var failed = false
     @Volatile private var applyStress = false
     @Volatile private var index: AccentIndex? = null
+    @Volatile private var appContext: Context? = null
 
     private val loading = AtomicBoolean(false)
     private val building = AtomicBoolean(false)
@@ -119,10 +120,12 @@ internal object RuAccentPreprocessor {
         failed = false
         index?.close()
         index = null
+        runCatching { RuAccentOnnx.reset() }
         Log.i(TAG, "выгружен")
     }
 
     private fun load(context: Context) {
+        appContext = context.applicationContext
         val dir = RuAccentModels.dir(context)
         if (!RuAccentModels.isReady(context)) {
             Log.i(TAG, "модель не готова: ${dir.absolutePath}")
@@ -159,14 +162,77 @@ internal object RuAccentPreprocessor {
     private fun stress(
         text: String,
         idx: AccentIndex,
-    ): String =
-        wordRe.replace(text) { m ->
+    ): String {
+        val stressMarks = stressWordRanges(text)
+        val omograph = omographResolver()
+        return wordRe.replace(text) { m ->
             val word = m.value
             val lower = word.lowercase()
-            val pos = idx.stressPosition(lower)
-            val stressed = if (pos >= 0 && pos < word.length && isVowel(word[pos])) insertStress(word, pos) else word
+            val omographPos = omographStressPos(omograph, text, word, lower, m.range.first, m.range.last + 1)
+            val pos = omographPos ?: idx.stressPosition(lower)
+            val shouldStress =
+                when {
+                    pos < 0 || pos >= word.length || !isVowel(word[pos]) -> false
+                    omographPos != null -> true
+                    stressMarks == null -> true
+                    else -> shouldStressRange(stressMarks, m.range.first, m.range.last + 1)
+                }
+            val stressed = if (shouldStress) insertStress(word, pos) else word
             pronounce(word, stressed)
         }
+    }
+
+    private fun omographResolver(): RuAccentOmograph.Resolver? {
+        val ctx = appContext ?: return null
+        return runCatching { RuAccentOmograph.get(ctx) }.getOrNull()
+    }
+
+    private fun omographStressPos(
+        resolver: RuAccentOmograph.Resolver?,
+        text: String,
+        word: String,
+        lower: String,
+        start: Int,
+        end: Int,
+    ): Int? {
+        if (resolver == null) return null
+        if (!resolver.hasWord(lower)) return null
+        val chosen = runCatching { resolver.resolveWord(text, word, start, end) }.getOrNull() ?: return null
+        val plus = chosen.indexOf('+')
+        if (plus < 0) return null
+        // '+' стоит перед ударной гласной в варианте без '+' в тексте.
+        return plus.coerceIn(0, word.length - 1)
+    }
+
+    /**
+     * Диапазоны слов, которым модель stress_usage_predictor советует ставить ударение.
+     * null = модель недоступна (нет onnxruntime/не загружена/ошибка) -> фолбэк на старое
+     * поведение "ставим по словарю всему".
+     */
+    private fun stressWordRanges(text: String): List<IntRange>? {
+        val ctx = appContext ?: return null
+        val model = runCatching { RuAccentOnnx.stressUsage(ctx) }.getOrNull() ?: return null
+        val marks = runCatching { model.predict(text) }.getOrNull() ?: return null
+        if (marks.isEmpty()) return emptyList()
+        val out = ArrayList<IntRange>(marks.size)
+        for (m in marks) {
+            if (m.label == "STRESS") out.add(m.start until m.end)
+        }
+        return out
+    }
+
+    private fun shouldStressRange(
+        marks: List<IntRange>,
+        start: Int,
+        end: Int,
+    ): Boolean {
+        for (r in marks) {
+            if (r.last < start) continue
+            if (r.first >= end) break
+            if (r.first < end && r.last >= start) return true
+        }
+        return false
+    }
 
     private fun insertStress(word: String, pos: Int): String =
         buildString(word.length + STRESS_MARKER.length) {
