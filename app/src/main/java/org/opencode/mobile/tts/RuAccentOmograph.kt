@@ -36,6 +36,8 @@ internal object RuAccentOmograph {
         fun hasWord(lower: String): Boolean = dict.containsKey(lower)
         fun dictSize(): Int = dict.size
 
+        @Volatile var lastScores: String = "none"
+
         /**
          * Возвращает выбранный вариант с '+' (например "за+мок") или null.
          */
@@ -52,13 +54,16 @@ internal object RuAccentOmograph {
             val clean = marked.replace(Regex("\\s+(?=[,.?!:;…])"), "")
             var bestScore = Float.NEGATIVE_INFINITY
             var best: String? = null
+            val parts = ArrayList<String>(options.size)
             for (hyp in options) {
                 val score = scorePair(clean, hyp)
+                parts.add(hyp + "=" + "%.4f".format(score))
                 if (score > bestScore) {
                     bestScore = score
                     best = hyp
                 }
             }
+            lastScores = parts.joinToString(",")
             return best
         }
 

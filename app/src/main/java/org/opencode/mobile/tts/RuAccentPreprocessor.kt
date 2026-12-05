@@ -264,7 +264,7 @@ internal object RuAccentPreprocessor {
             lastOmograph = "no-plus $lower -> $chosen"
             return null
         }
-        lastOmograph = "ok $lower -> $chosen"
+        lastOmograph = "ok $lower -> $chosen scores=${resolver.lastScores}"
         // '+' стоит перед ударной гласной в варианте без '+' в тексте.
         return plus.coerceIn(0, word.length - 1)
     }
