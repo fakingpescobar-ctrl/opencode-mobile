@@ -110,7 +110,8 @@ object TtsSelfTest {
             file = if (saved != null) file.path else null,
             played = played,
             synthText = forSynth,
-            debug = RuAccentPreprocessor.debugState() + " | " + RuAccentPreprocessor.omographDebug(),
+            debug = RuAccentPreprocessor.debugState() + " | " + RuAccentPreprocessor.omographDebug() +
+                " | selfcheck=" + RuAccentPreprocessor.omographSelfCheck(),
         )
     }
 

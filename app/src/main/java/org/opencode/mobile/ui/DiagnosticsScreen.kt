@@ -458,6 +458,10 @@ fun DiagnosticsScreen(
                         ruAccentDl = RuAccentDownloadState.Running(done, total)
                     }
                     ruAccentDl = RuAccentDownloadState.Idle
+                    // Требование «без ручных шагов»: после скачивания ударения
+                    // включаются сами, без похода в тумблер.
+                    RuAccentPreprocessor.setApplyStress(context, true)
+                    while (RuAccentPreprocessor.isBuilding()) delay(1_000L)
                     refreshKey++
                 } catch (e: Exception) {
                     currentCoroutineContext().ensureActive()

@@ -27,8 +27,9 @@ import java.util.zip.GZIPInputStream
  * при этом живёт только буфер на одну строку; поиск идёт по файлу.
  *
  * Безопасность важнее пользы:
- *  - по умолчанию ударения ВЫКЛЮЧЕНЫ (`tts_ruaccent_stress=false`): разметку
- *    проверили на живом синтезе, но включать её без ведома человека нечестно;
+ *  - по умолчанию ударения ВЫКЛЮЧЕНЫ (`tts_ruaccent_stress=false`), но после
+ *    того как человек сам скачал компонент из диагностики, они включаются
+ *    автоматически (без ручных шагов); тумблер по-прежнему может выключить;
  *  - ё-фикацию (`е` -> `ё`) НЕ делаем: в `unicode_indexer.bin` модели кода `ё`
  *    (U+0451) нет, он превращается в -1, то есть в случайный эмбеддинг-ряд.
  *    Замена `е` на `ё` сделала бы хуже, а не лучше;
@@ -235,6 +236,20 @@ internal object RuAccentPreprocessor {
     @Volatile private var lastOmograph: String = "none"
 
     fun omographDebug(): String = "omograph=$lastOmograph"
+
+    /**
+     * Регресс-проверка омографов для self-test: одно слово в разных контекстах
+     * должно получить разные ударения. Ничего не меняет, только читает.
+     */
+    fun omographSelfCheck(): String {
+        if (!applyStress) return "skip:stress-off"
+        if (index == null) return "skip:no-index"
+        val castle = process("На холме стоял старый замок.")
+        val door = process("Я открыл замок.")
+        val castleOk = castle.contains("за\u0301мок")
+        val doorOk = door.contains("замо\u0301к")
+        return if (castleOk && doorOk) "ok" else "castle=[$castle] door=[$door]"
+    }
 
     private fun omographStressPos(
         resolver: RuAccentOmograph.Resolver?,
