@@ -2,11 +2,6 @@
 
 package org.opencode.mobile.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,11 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -206,21 +203,25 @@ internal fun MemoryCoreScreen(
 }
 
 /**
- * Ядро памяти как изометрический куб из 3×3×3 вокселей: стоит собранным,
- * потом воксели выдвигаются из центра вразнобой — у каждого своя задержка,
- * поэтому куб распадается не разом, — и так же вперемешку собирается обратно.
- * Рисуется кодом, а не гифкой: масштабируется без мыла и берёт цвет из палитры.
+ * Ядро памяти как изометрический куб из 3×3×3 вокселей. У каждого вокселя
+ * свой ритм и свой период: он выдвигается из центра и возвращается тогда,
+ * когда ему выпало, поэтому картинка не читается как один общий цикл.
+ * Рисуется кодом, а не гифкой — масштабируется без мыла и берёт цвет из палитры.
  */
 @Composable
 private fun CoreCube(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "memory-core-cube")
-    val phase by
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(durationMillis = 9000, easing = LinearEasing)),
-            label = "cube-phase",
-        )
+    // Живые часы кадра вместо бесконечного tween: у вокселей разные периоды,
+    // и привязанная к одному циклу анимация выглядела бы строем.
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var start = 0L
+        while (true) {
+            withFrameNanos { frame ->
+                if (start == 0L) start = frame
+                time = (frame - start) / 1_000_000_000f
+            }
+        }
+    }
     Canvas(modifier) {
         val grid = 3
         val middle = (grid - 1) / 2f
@@ -252,39 +253,31 @@ private fun CoreCube(modifier: Modifier = Modifier) {
                 dirX /= dirLength
                 dirY /= dirLength
             }
-            val wobble = (i * 0.618f) % 1f
-            // Своя задержка у каждого вокселя: куб распадается и собирается
-            // не строем, а вразнобой, в случайном порядке.
-            val delay = ((i * 0.7548776f) % 1f) * 0.16f
-            val burst = scatterAmount((phase - delay + 1f) % 1f)
-            val travel = burst * half * (0.7f + wobble * 0.6f)
+            // Четыре независимых «случайных» числа на воксель: период, сдвиг,
+            // дальность и длительность вылета. Периоды несоизмеримы, поэтому
+            // общего такта не слышно.
+            val seedA = (i * 0.6180339f) % 1f
+            val seedB = (i * 0.7548776f) % 1f
+            val seedC = (i * 0.4142135f) % 1f
+            val seedD = (i * 0.2718281f) % 1f
+            val period = 3.0f + seedA * 5.0f
+            val phase = (time / period + seedB) % 1f
+            val window = 0.14f + seedD * 0.12f
+            val pulse = if (phase < window) sin(phase / window * Math.PI.toFloat()) else 0f
+            val travel = pulse * half * (0.45f + seedC * 1.15f)
             val layer = (gx + gz) / (2f * (grid - 1))
             drawCubeCell(
                 centerX = baseX + dirX * travel,
                 centerY = baseY + dirY * travel,
                 half = half * 0.94f,
                 color = lerp(Color(0xFF39FF88), Color(0xFF00E5FF), layer * 0.45f),
-                alpha = (0.55f + 0.45f * layer) * (1f - burst * 0.25f),
+                alpha = (0.55f + 0.45f * layer) * (1f - pulse * 0.15f),
             )
         }
     }
 }
 
-/** Насколько куб разлетелся: 0 — собран, 1 — ячейки на максимуме разлёта. */
-private fun scatterAmount(phase: Float): Float =
-    when {
-        phase < 0.28f -> 0f
-        phase < 0.50f -> easeOut((phase - 0.28f) / 0.22f)
-        phase < 0.70f -> 1f
-        phase < 0.88f -> 1f - easeInOut((phase - 0.70f) / 0.18f)
-        else -> 0f
-    }
-
-private fun easeOut(t: Float): Float = 1f - (1f - t) * (1f - t)
-
-private fun easeInOut(t: Float): Float = t * t * (3f - 2f * t)
-
-/** Одна ячейка куба: три видимые грани, почти прозрачная заливка и светящиеся рёбра. */
+/** Один воксель куба: три видимые грани, почти прозрачная заливка и светящиеся рёбра. */
 private fun DrawScope.drawCubeCell(
     centerX: Float,
     centerY: Float,
