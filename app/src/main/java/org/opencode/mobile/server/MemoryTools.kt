@@ -44,7 +44,8 @@ internal object MemoryTools {
 
     // ---- Ядро памяти: те же вызовы, что делает агент, но по кнопке -------------
     // Счётчики НЕ хардкодим: список инструментов спрашиваем у живого сервера.
-    fun coreStats(): Result<String> = call("memory_index_stats", JSONObject())
+    fun coreIndex(): Result<MemoryWire.Index> =
+        call("memory_index_stats", JSONObject()).mapCatching(MemoryWire::index)
 
     fun corePack(
         query: String,
@@ -55,9 +56,9 @@ internal object MemoryTools {
     fun coreBench(mode: String = "adaptive"): Result<String> =
         call("memory_bench", JSONObject().put("mode", mode).put("suite", "diag"))
 
-    /** Полный снимок графа для 3D-визуализации в диагностике. */
-    fun coreGraph(limit: Int = GRAPH_LIMIT): Result<List<MemoryWire.Edge>> =
-        call("memory_graph", JSONObject().put("limit", limit)).mapCatching(MemoryWire::edges)
+    /** Снимок графа для 3D-визуализации: срез для карты и полные счётчики. */
+    fun coreGraph(limit: Int = GRAPH_LIMIT): Result<MemoryWire.Graph> =
+        call("memory_graph", JSONObject().put("limit", limit)).mapCatching(MemoryWire::graph)
 
     // ---- Резидентный LLM-сопроцессор -----------------------------------------
     /** Статус прогретой модели: что выбрал оператор и почему она доступна/нет. */

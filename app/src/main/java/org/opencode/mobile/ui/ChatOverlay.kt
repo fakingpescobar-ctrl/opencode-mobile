@@ -59,6 +59,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.opencode.mobile.ChatUiCommand
 import org.opencode.mobile.DiagnosticsCommand
+import org.opencode.mobile.MemoryCoreCommand
 import org.opencode.mobile.server.ApiPaths
 import org.opencode.mobile.server.ApiShape
 import org.opencode.mobile.server.AskCard
@@ -317,6 +318,9 @@ fun ChatOverlay(
     // мост приложения по `POST /v1/ui/diagnostics`, и два независимых `remember`
     // разошлись бы — агент «открыл», а оверлей об этом не знает.
     val showDiagnostics by DiagnosticsCommand.visible.collectAsState()
+    // Карточка ядра памяти — тот же принцип: открытие живёт в команде, а не
+    // в remember, чтобы экран можно было показать из шапки и из будущего моста.
+    val showMemoryCore by MemoryCoreCommand.visible.collectAsState()
 
     // Озвучка ответов (§12.3/§12.5). Выключатель — здесь же, в панели STT.
     // Настройки и правило «включённость = engine != Off» живут в TtsSettings.
@@ -1092,11 +1096,7 @@ fun ChatOverlay(
                         ),
                     )
                 if (plan.stop) TtsNarrator.stop()
-                // tts.on читаем внутри цикла, а не снаружи: LaunchedEffect(Unit)
-                // захватывает ttsOn на моменте запуска и больше не обновляется.
-                // Включил озвучку уже после старта — поллер продолжал видеть
-                // ttsOn=false и молчал (ни одного лога нарратора).
-                if (tts.on && plan.speak) {
+                if (ttsOn && plan.speak) {
                     if (plan.finishPrevious) TtsNarrator.onNewAssistantMessage()
                     plan.finalMessages.forEach {
                         TtsNarrator.onAssistantText(context, it, isFinal = true)
@@ -1161,6 +1161,7 @@ fun ChatOverlay(
                         modelColor = modelColor,
                         creatingSession = creatingSession,
                         diagnostics = showDiagnostics,
+                        memoryCore = showMemoryCore,
                         contextTokens = ui.snapshot?.contextTokens ?: 0L,
                         zenUsed = zenUsedState,
                         zenExact = zenExactState,
@@ -1170,6 +1171,7 @@ fun ChatOverlay(
                     ChatHeaderActions(
                         onTogglePanel = ::toggleHeaderPanel,
                         onDiagnostics = { DiagnosticsCommand.toggle() },
+                        onMemoryCore = { MemoryCoreCommand.toggle() },
                         onNewSession = { newSession() },
                         onClearAll = { confirmClearAll = true },
                     ),
@@ -1252,6 +1254,10 @@ fun ChatOverlay(
                         onStop = { stopVoice() },
                     ),
             )
+        }
+
+        if (showMemoryCore) {
+            MemoryCoreScreen(onClose = { MemoryCoreCommand.setOpen(false) })
         }
 
         // Экран диагностики — ПОСЛЕДНИМ в корневом Surface (поверх чата и панелей):

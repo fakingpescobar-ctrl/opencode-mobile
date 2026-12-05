@@ -38,10 +38,11 @@ import org.opencode.mobile.server.Workspace
 import java.io.File
 
 /**
- * Единый пульт ядра памяти: одна карточка в диагностике, внутри — всё, что
+ * Пульт ядра памяти: карточка с вложенными [DiagSection], внутри — всё, что
  * относится к памяти. Раньше загрузчик GGUF и список записей были двумя
- * соседними секциями; человек искал «память», а находил «модели LLM» и не
- * понимал, где собственно управлять ядром. Теперь одна точка входа.
+ * соседними секциями диагностики; человек искал «память», а находил «модели
+ * LLM» и не понимал, где собственно управлять ядром. Теперь одна точка входа,
+ * и открывается она иконкой 🧠 в шапке чата ([MemoryCoreScreen]).
  *
  * Содержимое раскрывается вложенными [DiagSection], каждая из которых сама
  * запоминает открытое состояние — можно оставить открытой только нужную.
@@ -234,30 +235,54 @@ private data class RulesFile(
 /** Живые счётчики индекса плюс интерактивная карта связей. */
 @Composable
 private fun CoreStatusSection(refreshKey: Int) {
-    var out by remember { mutableStateOf("запрос…") }
-    var edges by remember { mutableStateOf<List<org.opencode.mobile.server.MemoryWire.Edge>>(emptyList()) }
+    var index by remember { mutableStateOf<org.opencode.mobile.server.MemoryWire.Index?>(null) }
+    var indexError by remember { mutableStateOf<String?>(null) }
+    var graph by remember { mutableStateOf<org.opencode.mobile.server.MemoryWire.Graph?>(null) }
     var graphNote by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     fun reload() {
-        out = "запрос…"
+        index = null
+        indexError = null
+        graph = null
         graphNote = null
         scope.launch {
-            out =
-                withContext(Dispatchers.IO) {
-                    MemoryTools.coreStats().fold(
-                        onSuccess = { compactJson(it) },
-                        onFailure = { "недоступно: ${it.message}" },
-                    )
-                }
-            val r = withContext(Dispatchers.IO) { MemoryTools.coreGraph() }
-            edges = r.getOrElse { emptyList() }
-            graphNote = r.exceptionOrNull()?.message
+            val idx = withContext(Dispatchers.IO) { MemoryTools.coreIndex() }
+            index = idx.getOrNull()
+            indexError = idx.exceptionOrNull()?.message
+            val gr = withContext(Dispatchers.IO) { MemoryTools.coreGraph() }
+            graph = gr.getOrNull()
+            graphNote = gr.exceptionOrNull()?.message
         }
     }
     LaunchedEffect(refreshKey) { reload() }
-    InfoRow("Индекс", out)
+
+    val current = index
+    when {
+        current != null -> {
+            InfoRow(
+                "Индекс",
+                "${current.files} файлов · ${current.chunks} чанков · ${current.sources} источников",
+            )
+            InfoRow("Сущности", current.entities.toString())
+            InfoRow("Факты", "${current.activeFacts} активных из ${current.facts}")
+            InfoRow("Предложения", "${current.open} открытых из ${current.proposals}")
+            InfoRow("Версия", current.indexSha.ifBlank { "—" })
+            if (current.gateStatus.isNotBlank()) {
+                val recall = (current.recall5 * 100).toInt()
+                val p95 = kotlin.math.round(current.p95Ms * 10) / 10
+                InfoRow(
+                    "Гейт",
+                    "${current.gateStatus} · recall5 $recall% · p95 $p95 мс",
+                    if (current.gateStatus == "pass") Color(0xFF7BD88F) else Color(0xFFFFC107),
+                )
+            }
+        }
+
+        indexError != null -> InfoRow("Индекс", "недоступен: $indexError", Color(0xFFFF6F5A))
+        else -> InfoRow("Индекс", "запрос…")
+    }
+    graph?.let { MemoryGraphView(it) }
     graphNote?.let { InfoRow("Граф", "недоступен: $it", Color(0xFFFF6F5A)) }
-    MemoryGraphView(edges)
     downloadButton("Обновить состояние") { reload() }
 }
 

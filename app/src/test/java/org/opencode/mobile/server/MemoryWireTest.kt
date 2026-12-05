@@ -151,4 +151,49 @@ class MemoryWireTest {
         assertEquals(25, stats.autoApplyable)
         assertEquals(17, stats.needsHuman)
     }
+
+    @Test
+    fun `снимок графа отдаёт срез для карты и полные счётчики`() {
+        val graph =
+            MemoryWire.graph(
+                """
+                {"nodes":["a","b"],"edges":[{"from":"a","to":"b","relation":"part_of"}],
+                "total_nodes":352,"total_edges":1275}
+                """.trimIndent(),
+            )
+        assertEquals(1, graph.edges.size)
+        assertEquals("part_of", graph.edges.single().relation)
+        assertEquals(352, graph.totalNodes)
+        assertEquals(1275, graph.totalEdges)
+    }
+
+    @Test
+    fun `старый сервер без счётчиков - границы равны срезу`() {
+        val graph = MemoryWire.graph("""{"edges":[{"from":"a","to":"b"},{"from":"b","to":"c"}]}""")
+        assertEquals(3, graph.totalNodes)
+        assertEquals(2, graph.totalEdges)
+        assertEquals("related", graph.edges.first().relation)
+    }
+
+    @Test
+    fun `индекс разбирается в поля, а не остаётся строкой`() {
+        val text =
+            """
+            {"files":6,"chunks":174,"sources":6,"entities":601,"facts":3,"active_facts":1,
+            "proposals":29,"open":18,"index_sha":"1a21","gate":{"status":"pass",
+            "recall5":0.833,"p95_ms":7.893}}
+            """.trimIndent()
+        val index = MemoryWire.index(text)
+        assertEquals(6, index.files)
+        assertEquals(174, index.chunks)
+        assertEquals(6, index.sources)
+        assertEquals(601, index.entities)
+        assertEquals(3, index.facts)
+        assertEquals(1, index.activeFacts)
+        assertEquals(29, index.proposals)
+        assertEquals(18, index.open)
+        assertEquals("1a21", index.indexSha)
+        assertEquals("pass", index.gateStatus)
+        assertEquals(0.833, index.recall5, 0.0001)
+    }
 }

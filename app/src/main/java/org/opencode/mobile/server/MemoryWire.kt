@@ -43,6 +43,35 @@ internal object MemoryWire {
         val relation: String,
     )
 
+    /**
+     * Снимок графа: срез для карты и полные счётчики.
+     *
+     * [edges] — только первые `limit` рёбер, их рисует 3D-карта. [totalEdges] и
+     * [totalNodes] — сколько всего в памяти. Без них подпись «связей 200»
+     * читалась как «в памяти всего 200 связей», хотя это лимит отрисовки.
+     */
+    data class Graph(
+        val edges: List<Edge>,
+        val totalNodes: Int,
+        val totalEdges: Int,
+    )
+
+    /** Сводка индекса из `memory_index_stats`: файлы, чанки, факты и гейт. */
+    data class Index(
+        val files: Int,
+        val chunks: Int,
+        val sources: Int,
+        val entities: Int,
+        val facts: Int,
+        val activeFacts: Int,
+        val proposals: Int,
+        val open: Int,
+        val indexSha: String,
+        val gateStatus: String,
+        val recall5: Double,
+        val p95Ms: Double,
+    )
+
     private const val CONTENT = "content"
     private const val TEXT = "text"
     private const val NOT_JSON = "ответ памяти - не JSON"
@@ -96,9 +125,45 @@ internal object MemoryWire {
         )
     }
 
-    /** Рёбра графа: инструмент возвращает `{"nodes":[...],"edges":[...]}`. */
-    fun edges(text: String): List<Edge> {
-        val array = parse(text).optJSONArray("edges") ?: return emptyList()
+    /** Снимок графа: рёбра среза плюс полные счётчики узлов и связей. */
+    fun graph(text: String): Graph {
+        val root = parse(text)
+        val edges = edgeList(root)
+        val nodes = HashSet<String>()
+        for (e in edges) {
+            nodes.add(e.from)
+            nodes.add(e.to)
+        }
+        return Graph(
+            edges = edges,
+            // Старый сервер полей не присылает — тогда честная граница = срез.
+            totalNodes = root.optInt("total_nodes", nodes.size),
+            totalEdges = root.optInt("total_edges", edges.size),
+        )
+    }
+
+    /** Сводка индекса из ответа `memory_index_stats`. */
+    fun index(text: String): Index {
+        val root = parse(text)
+        val gate = root.optJSONObject("gate")
+        return Index(
+            files = root.optInt("files"),
+            chunks = root.optInt("chunks"),
+            sources = root.optInt("sources"),
+            entities = root.optInt("entities"),
+            facts = root.optInt("facts"),
+            activeFacts = root.optInt("active_facts"),
+            proposals = root.optInt("proposals"),
+            open = root.optInt("open"),
+            indexSha = root.optString("index_sha"),
+            gateStatus = gate?.optString("status").orEmpty(),
+            recall5 = gate?.optDouble("recall5", 0.0) ?: 0.0,
+            p95Ms = gate?.optDouble("p95_ms", 0.0) ?: 0.0,
+        )
+    }
+
+    private fun edgeList(root: JSONObject): List<Edge> {
+        val array = root.optJSONArray("edges") ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             array.optJSONObject(index)?.let { row ->
                 Edge(

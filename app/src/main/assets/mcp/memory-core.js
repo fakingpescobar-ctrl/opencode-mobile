@@ -1348,7 +1348,13 @@ export function graphSnapshot(DB, limit = 200) {
     nodes.add(r.target);
     return { from: r.source, to: r.target, relation: r.relation || "related" };
   });
-  return { nodes: [...nodes].sort(), edges };
+  // Сколько всего, а не только в срезе: карта рисует limit рёбер, и без этих
+  // чисел подпись «связей 200» читалась как «в памяти всего 200 связей».
+  const totalEdges = DB.prepare("SELECT COUNT(*) c FROM graph").get().c;
+  const totalNodes = DB.prepare(
+    "SELECT COUNT(*) c FROM (SELECT source AS n FROM graph UNION SELECT target AS n FROM graph)",
+  ).get().c;
+  return { nodes: [...nodes].sort(), edges, total_nodes: totalNodes, total_edges: totalEdges };
 }
 
 export function followThread(DB, node, depth = 2) {

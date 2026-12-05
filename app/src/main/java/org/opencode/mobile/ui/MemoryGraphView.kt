@@ -44,7 +44,8 @@ import kotlin.math.sin
 // Ветвления здесь — это состояния жеста, получения и выбора узла, а не бизнес-логика:
 // разносить их по функциям значит спрятать управление картой от того, кто её правит.
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-internal fun MemoryGraphView(edges: List<MemoryWire.Edge>) {
+internal fun MemoryGraphView(graph: MemoryWire.Graph) {
+    val edges = graph.edges
     var rotX by remember { mutableStateOf(0.28f) }
     var rotY by remember { mutableStateOf(0f) }
     var zoom by remember { mutableStateOf(1f) }
@@ -66,7 +67,10 @@ internal fun MemoryGraphView(edges: List<MemoryWire.Edge>) {
             ?.id
 
     Column(Modifier.fillMaxWidth()) {
-        InfoRow("Узлов", nodes.size.toString() + " · связей " + edges.size.toString())
+        // Два числа на строку: «всего» — это память, «на карте» — лимит отрисовки.
+        // Раньше подпись «Узлов 202 · связей 200» читалась как размер памяти.
+        InfoRow("Узлы", "${graph.totalNodes} всего · ${nodes.size} на карте")
+        InfoRow("Связи", "${graph.totalEdges} всего · ${edges.size} на карте")
         Canvas(
             Modifier
                 .fillMaxWidth()

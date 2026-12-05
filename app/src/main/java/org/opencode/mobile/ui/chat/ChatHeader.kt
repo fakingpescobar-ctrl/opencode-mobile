@@ -58,6 +58,7 @@ internal data class ChatHeaderState(
     val modelColor: Color,
     val creatingSession: Boolean,
     val diagnostics: Boolean,
+    val memoryCore: Boolean,
     val contextTokens: Long,
     val zenUsed: Int,
     val zenExact: Boolean,
@@ -68,6 +69,7 @@ internal data class ChatHeaderState(
 internal class ChatHeaderActions(
     val onTogglePanel: (String) -> Unit,
     val onDiagnostics: () -> Unit,
+    val onMemoryCore: () -> Unit,
     val onNewSession: () -> Unit,
     val onClearAll: () -> Unit,
 )
@@ -111,7 +113,14 @@ private fun Indicators(
         connected = state.mcpConnected,
         total = state.mcpTotal,
         onClick = { actions.onTogglePanel(PANEL_MCP) },
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier.padding(start = 2.dp),
+    )
+    // Мозг: полноэкранная карточка ядра памяти. Стоит ровно между MCP и
+    // молнией, как просил оператор, поэтому соседние чипы ужаты на 2 dp —
+    // иначе QuotaBadge в weight(1f) обрезал бы «Online» и пинг.
+    MemoryCoreChip(
+        active = state.memoryCore,
+        onClick = actions.onMemoryCore,
     )
     // Молния: открывает живые метрики (GPU/CPU/RAM + график ядер). Сам знак ⚡,
     // а не Material-иконка FlashOn — именно тот вид, что был в запросе. Стоит
@@ -122,7 +131,37 @@ private fun Indicators(
     )
 }
 
-// Чип производительности: тот же кружок 22.dp и та же подсветка, что у
+// Иконка ядра памяти: тот же кружок и та же подсветка открытого экрана, что у
+// ⚡, но внутри — 🧠. Tap закрывает клавиатуру: карточка полноэкранная.
+@Composable
+private fun MemoryCoreChip(
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    Box(
+        Modifier
+            .padding(start = 3.dp)
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(if (active) Color(0xFF3A3A3A) else Color.Transparent)
+            .clickable {
+                keyboard?.hide()
+                focusManager.clearFocus()
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "🧠",
+            fontSize = 12.sp,
+            color = if (active) Color.White else Color(0xFFBDBDBD),
+        )
+    }
+}
+
+// Чип производительности: тот же кружок 20.dp и та же подсветка, что у
 // остальных иконок, но внутри — символ ⚡, а не Material FlashOn.
 @Composable
 private fun PerformanceChip(
@@ -131,8 +170,8 @@ private fun PerformanceChip(
 ) {
     Box(
         Modifier
-            .padding(start = 4.dp)
-            .size(22.dp)
+            .padding(start = 3.dp)
+            .size(20.dp)
             .clip(CircleShape)
             .background(if (active) Color(0xFF3A3A3A) else Color.Transparent)
             .clickable(onClick = onClick),
@@ -140,7 +179,7 @@ private fun PerformanceChip(
     ) {
         Text(
             text = "⚡",
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = if (active) Color.White else Color(0xFFBDBDBD),
         )
     }
@@ -259,7 +298,7 @@ private fun HeaderIcon(
         imageVector = icon,
         contentDescription = description,
         tint = tint,
-        modifier = iconModifier(active).clickable(onClick = onClick).padding(3.dp),
+        modifier = iconModifier(active).clickable(onClick = onClick).padding(2.dp),
     )
 }
 
@@ -278,7 +317,7 @@ private fun NewSessionIcon(
         modifier =
             iconModifier(active = false)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(3.dp),
+                .padding(2.dp),
     )
 }
 
@@ -287,7 +326,7 @@ private fun NewSessionIcon(
 @Composable
 private fun iconModifier(active: Boolean): Modifier =
     Modifier
-        .padding(start = 4.dp)
-        .size(22.dp)
+        .padding(start = 3.dp)
+        .size(20.dp)
         .clip(CircleShape)
         .background(if (active) Color(0xFF3A3A3A) else Color.Transparent)
