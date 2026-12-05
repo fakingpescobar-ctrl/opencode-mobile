@@ -71,7 +71,8 @@ internal object RuAccentPreprocessor {
             if (ctx == null) "ctx-null" else {
                 val r = RuAccentOmograph.peek()
                 val err = RuAccentOmograph.lastError()
-                "omographLoaded=${r != null} omographErr=${err ?: "-"}"
+                val size = r?.dictSize() ?: -1
+                "omographLoaded=${r != null} omographDict=$size omographErr=${err ?: "-"}"
             }
         }.getOrElse { "omographStateErr:${it.javaClass.simpleName}" }
         return "loaded=$loaded stress=$applyStress idx=${index != null} ctx=${appContext != null} $omo last=$lastDebug"
@@ -247,7 +248,10 @@ internal object RuAccentPreprocessor {
             if (lower == "замок" || lower == "замка" || lower == "замки") lastOmograph = "no-resolver for $lower"
             return null
         }
-        if (!resolver.hasWord(lower)) return null
+        if (!resolver.hasWord(lower)) {
+            if (lower == "замок" || lower == "замка" || lower == "замки") lastOmograph = "no-dict for $lower"
+            return null
+        }
         val chosen = runCatching { resolver.resolveWord(text, word, start, end) }
             .onFailure { lastOmograph = "err:${it.javaClass.simpleName}:${it.message}" }
             .getOrNull()

@@ -34,6 +34,7 @@ internal object RuAccentOmograph {
     ) : AutoCloseable {
 
         fun hasWord(lower: String): Boolean = dict.containsKey(lower)
+        fun dictSize(): Int = dict.size
 
         /**
          * Возвращает выбранный вариант с '+' (например "за+мок") или null.
@@ -145,8 +146,9 @@ internal object RuAccentOmograph {
             while (true) {
                 val line = r.readLine() ?: break
                 val t = line.trim()
-                if (t.startsWith("\"") && t.endsWith("\":[")) {
-                    key = unescapeJsonString(t.substring(1, t.length - 3))
+                if (t.startsWith("\"") && t.endsWith("[") && t.contains("\":")) {
+                    val colon = t.indexOf("\":")
+                    key = unescapeJsonString(t.substring(1, colon))
                     values.clear()
                 } else if (t.startsWith("\"") && key != null) {
                     var v = t.removePrefix("\"")
