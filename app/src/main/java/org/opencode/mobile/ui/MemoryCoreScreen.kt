@@ -41,11 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -63,7 +64,9 @@ import org.opencode.mobile.engine.GgufStore
 import org.opencode.mobile.server.MemoryTools
 import org.opencode.mobile.server.MemoryWire
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Состояние закачки GGUF-модели для ядра памяти. Отдельное от STT/озвучки:
@@ -170,7 +173,6 @@ internal fun MemoryCoreScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                CoreOrb()
                 Box(
                     Modifier
                         .padding(start = 6.dp)
@@ -193,6 +195,7 @@ internal fun MemoryCoreScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
+                CoreCube(Modifier.fillMaxWidth().height(210.dp))
                 CoreDescription()
                 CoreHero(refreshKey)
                 MemoryCorePanel(context, refreshKey, ggufDl, startGgufDownload)
@@ -203,67 +206,110 @@ internal fun MemoryCoreScreen(
 }
 
 /**
- * Анимированное ядро: светящийся шар в двух орбитах и частицы. Маленькое
- * (64 dp), потому что стоит рядом с названием в шапке, а не отдельным экраном;
- * крутится, пока карточка открыта — на закрытом экране анимации нет.
+ * Ядро памяти как изометрический куб из 3×3×3 ячеек: стоит собранным, потом
+ * разлетается из центра и сходится обратно. Рисуется кодом, а не гифкой —
+ * масштабируется без мыла и берёт цвет из палитры экрана.
  */
 @Composable
-private fun CoreOrb(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "memory-core-orb")
+private fun CoreCube(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "memory-core-cube")
     val phase by
         transition.animateFloat(
             initialValue = 0f,
-            targetValue = (2 * Math.PI).toFloat(),
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(durationMillis = 9000, easing = LinearEasing)),
-            label = "orb-phase",
+            label = "cube-phase",
         )
-    Canvas(modifier.size(64.dp)) {
-        val c = center
-        val radius = size.minDimension / 2f
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(Color(0x5539FF88), Color(0x0039FF88)),
-                    center = c,
-                    radius = radius,
-                ),
-            radius = radius,
-            center = c,
-        )
-        repeat(2) { ring ->
-            val rx = radius * (0.62f + ring * 0.14f)
-            val breathe = 0.85f + 0.15f * sin(phase + ring)
-            val ry = rx * (0.30f + 0.08f * ring) * breathe
-            drawOval(
-                color = Color(0x5539FF88),
-                topLeft = Offset(c.x - rx, c.y - ry),
-                size = Size(rx * 2f, ry * 2f),
-                style = Stroke(width = 1.dp.toPx()),
-            )
-        }
-        val core = radius * 0.30f
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFE6FFF1), Color(0xFF39FF88), Color(0xFF0B5E36)),
-                    center = Offset(c.x - core * 0.25f, c.y - core * 0.25f),
-                    radius = core * 1.6f,
-                ),
-            radius = core,
-            center = c,
-        )
-        repeat(16) { i ->
-            val angle = phase * (1f + (i % 4) * 0.12f) + i * 0.72f
-            val rx = radius * (0.58f + (i % 3) * 0.12f)
-            val ry = rx * 0.38f
-            val depth = (sin(angle) + 1f) / 2f
-            drawCircle(
-                color = Color(0xFF39FF88).copy(alpha = 0.25f + 0.75f * depth),
-                radius = 1.2f + 1.8f * depth,
-                center = Offset(c.x + cos(angle) * rx, c.y + sin(angle) * ry),
+    Canvas(modifier) {
+        val grid = 3
+        val middle = (grid - 1) / 2f
+        val half = min(size.width / 8.0f, size.height / 8.8f)
+        val burst = scatterAmount(phase)
+        // От дальних ячеек к ближним: иначе заливка передних граней съедает
+        // рёбра тех, что стоят за ними.
+        val order =
+            (0 until grid * grid * grid).sortedBy { i ->
+                i / (grid * grid) + (i / grid) % grid + i % grid
+            }
+        order.forEach { i ->
+            val gx = i / (grid * grid)
+            val gy = (i / grid) % grid
+            val gz = i % grid
+            val dx = gx - middle
+            val dy = gy - middle
+            val dz = gz - middle
+            val baseX = center.x + (dx - dz) * 0.866f * half
+            val baseY = center.y + ((dx + dz) * 0.5f - dy) * half
+            var dirX = (dx - dz) * 0.866f
+            var dirY = (dx + dz) * 0.5f - dy
+            val dirLength = sqrt(dirX * dirX + dirY * dirY)
+            if (dirLength < 0.01f) {
+                // Центральной ячейке направление разлёта достаётся по индексу.
+                val angle = i * 2.399f
+                dirX = cos(angle)
+                dirY = sin(angle)
+            } else {
+                dirX /= dirLength
+                dirY /= dirLength
+            }
+            val wobble = (i * 0.618f) % 1f
+            val travel = burst * half * (0.7f + wobble * 0.6f)
+            val layer = (gx + gz) / (2f * (grid - 1))
+            drawCubeCell(
+                centerX = baseX + dirX * travel,
+                centerY = baseY + dirY * travel,
+                half = half * 0.94f,
+                color = lerp(Color(0xFF39FF88), Color(0xFF00E5FF), layer * 0.45f),
+                alpha = (0.55f + 0.45f * layer) * (1f - burst * 0.25f),
             )
         }
     }
+}
+
+/** Насколько куб разлетелся: 0 — собран, 1 — ячейки на максимуме разлёта. */
+private fun scatterAmount(phase: Float): Float =
+    when {
+        phase < 0.30f -> 0f
+        phase < 0.48f -> easeOut((phase - 0.30f) / 0.18f)
+        phase < 0.62f -> 1f
+        phase < 0.82f -> 1f - easeInOut((phase - 0.62f) / 0.20f)
+        else -> 0f
+    }
+
+private fun easeOut(t: Float): Float = 1f - (1f - t) * (1f - t)
+
+private fun easeInOut(t: Float): Float = t * t * (3f - 2f * t)
+
+/** Одна ячейка куба: три видимые грани, почти прозрачная заливка и светящиеся рёбра. */
+private fun DrawScope.drawCubeCell(
+    centerX: Float,
+    centerY: Float,
+    half: Float,
+    color: Color,
+    alpha: Float,
+) {
+    val w = 0.866f * half
+    val path =
+        Path().apply {
+            moveTo(centerX, centerY - half)
+            lineTo(centerX + w, centerY - half * 0.5f)
+            lineTo(centerX, centerY)
+            lineTo(centerX - w, centerY - half * 0.5f)
+            close()
+            moveTo(centerX - w, centerY - half * 0.5f)
+            lineTo(centerX, centerY)
+            lineTo(centerX, centerY + half)
+            lineTo(centerX - w, centerY + half * 0.5f)
+            close()
+            moveTo(centerX + w, centerY - half * 0.5f)
+            lineTo(centerX, centerY)
+            lineTo(centerX, centerY + half)
+            lineTo(centerX + w, centerY + half * 0.5f)
+            close()
+        }
+    drawPath(path, color.copy(alpha = alpha * 0.06f))
+    drawPath(path, color.copy(alpha = alpha * 0.14f), style = Stroke(width = half * 0.30f))
+    drawPath(path, color.copy(alpha = alpha * 0.85f), style = Stroke(width = half * 0.06f))
 }
 
 /**
