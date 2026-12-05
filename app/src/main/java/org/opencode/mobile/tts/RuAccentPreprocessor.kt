@@ -179,8 +179,7 @@ internal object RuAccentPreprocessor {
      * Точечные фиксы произношения, которые модель Supertonic сама читает криво.
      *
      * Не делаем широкий «-ого/-его → -ово/-ево»: это ломает живую речь
-     * (красного→красново и т.п.) и не лечит «дорого/строго». Только подтверждённые
-     * случаи. С «сегодня» акут из словаря сохраняем: сего́дня → сево́дня.
+     * (красного→красново и т.п.). Только подтверждённые случаи.
      */
     private fun pronounce(original: String, stressed: String): String {
         val lower = original.lowercase()
@@ -188,6 +187,10 @@ internal object RuAccentPreprocessor {
             when (lower) {
                 // В живой речи [в], а модель по орфографии читает твёрдое [г].
                 "сегодня" -> stressed.replace("г", "в").replace("Г", "В")
+                // Наречие/кратк. прил. «дорого» Supertonic с тегом <ru> читает как
+                // «дорово» (путает с окончанием -ого). Українська ґ (U+0491) в
+                // unicode_indexer есть и читается как твёрдый [г].
+                "дорого", "недорого" -> stressed.replace("г", "ґ").replace("Г", "Ґ")
                 else -> return stressed
             }
         return matchCase(original, replacement)
