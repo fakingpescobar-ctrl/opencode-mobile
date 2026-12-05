@@ -127,7 +127,7 @@ internal object RuAccentPreprocessor {
         // синтеза: иначе флаг стоит, а loaded=false и текст идёт без ударений.
         reloadIfNeeded(context)
         if (on) {
-            ensureIndexAsync(context.applicationContext)
+            ensureIndex(context.applicationContext)
         } else {
             index?.close()
             index = null
@@ -157,7 +157,28 @@ internal object RuAccentPreprocessor {
         applyStress = RuAccentModels.stressEnabled(context)
         loaded = true
         Log.i(TAG, "готов: dict=${dir.name} stress=$applyStress")
-        if (applyStress) ensureIndexAsync(context)
+        if (applyStress) ensureIndex(context)
+    }
+
+    /**
+     * Индекс открываем синхронно, если tsv+idx уже построены (быстро).
+     * Строим в фоне только когда файлов ещё нет — это реально долго.
+     */
+    private fun ensureIndex(context: Context) {
+        if (index != null) return
+        val dir = RuAccentModels.dir(context)
+        val tsv = File(dir, "dictionary/accents.v1.tsv")
+        val idxFile = File(dir, "dictionary/accents.v1.idx")
+        if (tsv.isFile && idxFile.isFile && idxFile.length() > 4) {
+            try {
+                index = AccentIndex.open(dir)
+                Log.i(TAG, "словарь ударений готов: ${index?.size ?: 0} словоформ")
+                return
+            } catch (t: Throwable) {
+                Log.e(TAG, "словарь не открылся: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        ensureIndexAsync(context)
     }
 
     /** Построение индекса — только в фоне: 3,19 млн строк нельзя делать на синтезе. */
