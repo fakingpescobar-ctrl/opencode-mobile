@@ -15,9 +15,9 @@ import java.util.zip.GZIPInputStream
  * Опциональный препроцессор RUAccent (ударения русского) перед синтезом.
  *
  * Что делает: по словарю `dictionary/accents.json.gz` из скачанного пакета
- * turbo3.1 ставит знак ударения перед ударной гласной (`з+амок`). Омографы
- * (замо́к/за́мок) без нейросети не различаются — это отдельная фаза, ей нужен
- * ONNX-инференс.
+ * turbo3.1 ставит комбинирующий акут U+0301 после ударной гласной (`за́мок`).
+ * Омографы (замо́к/за́мок) без нейросети не различаются — это отдельная фаза,
+ * ей нужен ONNX-инференс.
  *
  * Почему словарь, а не готовый RUAccent-пакет: на устройстве нет Python и нет
  * прямого доступа к onnxruntime (он вшит внутрь sherpa-onnx). Словарь — это
@@ -27,8 +27,8 @@ import java.util.zip.GZIPInputStream
  * при этом живёт только буфер на одну строку; поиск идёт по файлу.
  *
  * Безопасность важнее пользы:
- *  - по умолчанию ударения ВЫКЛЮЧЕНЫ (`tts_ruaccent_stress=false`), потому что
- *    маркер `+` в Supertonic не подтверждён слуховым тестом;
+ *  - по умолчанию ударения ВЫКЛЮЧЕНЫ (`tts_ruaccent_stress=false`): разметку
+ *    проверили на живом синтезе, но включать её без ведома человека нечестно;
  *  - ё-фикацию (`е` -> `ё`) НЕ делаем: в `unicode_indexer.bin` модели кода `ё`
  *    (U+0451) нет, он превращается в -1, то есть в случайный эмбеддинг-ряд.
  *    Замена `е` на `ё` сделала бы хуже, а не лучше;
@@ -37,8 +37,15 @@ import java.util.zip.GZIPInputStream
 internal object RuAccentPreprocessor {
     private const val TAG = "RuAccent"
 
-    /** Знак ударения. RUAccent ставит `+`; запасной вариант — U+0301 (см. STEP0). */
-    private const val STRESS_MARKER = "+"
+    /**
+     * Знак ударения — комбинирующий акут U+0301, ставится ПОСЛЕ ударной гласной.
+     *
+     * Почему не `+` из RUAccent: на живой проверке Supertonic `+` ломает слово
+     * («з+амок» читается как «сдамок»), а U+0301 после гласной даёт верное
+     * ударение (за́мок/замо́к звучат как надо). Одинокий U+0301 модель читает
+     * как «и», поэтому ставим его только сразу после гласной.
+     */
+    private const val STRESS_MARKER = "\u0301"
 
     @Volatile private var loaded = false
     @Volatile private var failed = false
@@ -92,6 +99,9 @@ internal object RuAccentPreprocessor {
     ) {
         RuAccentModels.setStressEnabled(context, on)
         applyStress = on
+        // Включение должно действовать сразу, а не после первого реального
+        // синтеза: иначе флаг стоит, а loaded=false и текст идёт без ударений.
+        reloadIfNeeded(context)
         if (on) {
             ensureIndexAsync(context.applicationContext)
         } else {
@@ -155,11 +165,20 @@ internal object RuAccentPreprocessor {
             if (word.length < 3) return@replace word
             val pos = idx.stressPosition(word.lowercase())
             if (pos < 0 || pos >= word.length) return@replace word
+            // Акут ставим только после гласной: после согласной модель читает
+            // его отдельным звуком «и» (проверено на живом синтезе).
+            if (!isVowel(word[pos])) return@replace word
             buildString(word.length + STRESS_MARKER.length) {
-                append(word, 0, pos)
+                append(word, 0, pos + 1)
                 append(STRESS_MARKER)
-                append(word, pos, word.length)
+                append(word, pos + 1, word.length)
             }
+        }
+
+    private fun isVowel(c: Char): Boolean =
+        when (c.lowercaseChar()) {
+            'а', 'е', 'ё', 'и', 'о', 'у', 'ы', 'э', 'ю', 'я' -> true
+            else -> false
         }
 }
 

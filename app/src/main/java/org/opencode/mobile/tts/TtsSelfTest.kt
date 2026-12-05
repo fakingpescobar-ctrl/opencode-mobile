@@ -80,7 +80,14 @@ object TtsSelfTest {
         if (synth == null) {
             return failure(cfg, resolved, resolved.reason ?: "движок не поднялся")
         }
-        val audio = synth.synthesize(text, cfg.sid, cfg.speechRate)
+        // Гоняем тот же путь, что и живая озвучка: иначе самопроверка проверяла
+        // бы не то, что слышит человек (RUAccent включается в TtsSpeaker).
+        val forSynth =
+            runCatching {
+                RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
+                RuAccentPreprocessor.process(text)
+            }.getOrDefault(text)
+        val audio = synth.synthesize(forSynth, cfg.sid, cfg.speechRate)
         if (audio == null) {
             return failure(cfg, resolved, "синтез вернул null")
         }
