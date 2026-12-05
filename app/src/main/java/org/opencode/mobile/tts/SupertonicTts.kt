@@ -51,15 +51,12 @@ class SupertonicTts private constructor(
         return "<$lang>$text</$lang>"
     }
 
-    private companion object {
-        val CYRILLIC_RE = Regex("[А-Яа-яЁё]")
-        val LANG_TAG_RE = Regex("^<[a-z]{2}>.*</[a-z]{2}>$", RegexOption.DOT_MATCHES_ALL)
-    }
-
     fun release() = tts.free()
 
     companion object {
         private const val TAG = "TTS"
+        private val CYRILLIC_RE = Regex("[А-Яа-яЁё]")
+        private val LANG_TAG_RE = Regex("^<[a-z]{2}>.*</[a-z]{2}>$", RegexOption.DOT_MATCHES_ALL)
 
         /**
          * Ошибка загрузки движка: нет нативной библиотеки (x86), нет модели,
