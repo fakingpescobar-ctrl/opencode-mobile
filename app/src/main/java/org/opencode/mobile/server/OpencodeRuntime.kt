@@ -1024,6 +1024,7 @@ object OpencodeRuntime {
             "mcp/memory-index.mjs" to "memory-index.mjs",
             "mcp/memory-llm.js" to "memory-llm.js",
             "mcp/memory-map.js" to "memory-map.js",
+            "mcp/memory-outline.js" to "memory-outline.js",
             "mcp/russian-stemmer.js" to "russian-stemmer.js",
             "mcp/memory-gold.jsonl" to "memory-gold.jsonl",
             "mcp/gold-temporal.jsonl" to "gold-temporal.jsonl",
