@@ -5,6 +5,7 @@
 // Вывод стабилен при том же индексе: только SQL + сортировка, без сети/LLM.
 
 import { buildMemoryMap } from "./memory-map.js";
+import { indexSha } from "./memory-core.js";
 
 function nowTs() { return Date.now(); }
 
@@ -86,6 +87,11 @@ export function memoryOutline(DB, opts = {}) {
   const keyLimit = Math.max(3, Math.min(20, Number(opts.keys) || 8));
   const budget = Math.max(200, Math.min(8000, Number(opts.budgetTokens) || 2000));
   const map = buildMemoryMap(DB, { keys: keyLimit, minCount: opts.minCount, top: opts.top });
+  // index_sha — подпись самого индекса (sha доков из doc_sources), та же, что
+  // отдаёт memory_index_stats. sha карты (memory_map) — другая величина: FNV по
+  // ключам источников. Раньше outline возвращал sha карты под именем index_sha,
+  // и на одном экране (и в ответе агенту) рядом стояли два разных «index_sha».
+  const sha = indexSha(DB);
   const matched = pickSources(map.sources, opts).slice(0, limit);
   const note = rawDepth === "L2" ? "L2 запрошен: используй memory_recall_doc/memory_pack для полного контента; здесь показан L1-обзор." : null;
 
@@ -109,7 +115,7 @@ export function memoryOutline(DB, opts = {}) {
 
   // deterministic text pack within budget
   const lines = [
-    `OUTLINE ${depth}: ${items.length}/${map.totalSources} sources, ${map.totalChunks} chunks, index_sha=${map.sha}`,
+    `OUTLINE ${depth}: ${items.length}/${map.totalSources} sources, ${map.totalChunks} chunks, index_sha=${sha}, map_sha=${map.sha}`,
   ];
   if (norm(opts.project)) lines.push(`project: ${norm(opts.project)}`);
   if (norm(opts.entity)) lines.push(`entity: ${norm(opts.entity)}`);
@@ -129,7 +135,8 @@ export function memoryOutline(DB, opts = {}) {
     totalSources: map.totalSources,
     totalChunks: map.totalChunks,
     matched: items.length,
-    index_sha: map.sha,
+    index_sha: sha,
+    map_sha: map.sha,
     items,
     text: lines.join("\n"),
     ts: nowTs(),

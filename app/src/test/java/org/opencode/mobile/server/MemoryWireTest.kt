@@ -199,7 +199,8 @@ class MemoryWireTest {
 
     @Test
     fun `outline разбирает источники заголовки и сущности`() {
-        val text = """
+        val text =
+            """
             {"ok":true,"depth":"L1","totalSources":6,"totalChunks":174,"matched":2,"index_sha":"abc123",
              "items":[
                {"path":"MOBILE_AGENT/ХАРНЕС.md","kind":"md","chunks":20,
@@ -211,7 +212,7 @@ class MemoryWireTest {
                {"path":"README.md","kind":"md","chunks":5,"keys":["build"],"l0":"[md] README.md (5 chunks) | build"}
              ],
              "text":"OUTLINE L1: 2/6 sources"}
-        """.trimIndent()
+            """.trimIndent()
         val outline = MemoryWire.outline(text)
         assertEquals("L1", outline.depth)
         assertEquals(6, outline.totalSources)
