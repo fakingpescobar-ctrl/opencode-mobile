@@ -10,6 +10,9 @@ import org.junit.Test
  * поэтому у каждого отказа должна быть причина, а не «нашлось что-то похожее».
  */
 class MediaUiClickRequestValidatorTest {
+    // Хелпер повторяет полную подпись валидатора: каждый тест задаёт только то,
+    // что проверяет, остальное — дефолты.
+    @Suppress("LongParameterList")
     private fun click(
         packageName: String = "org.opencode.mobile.debug",
         textContains: List<String> = emptyList(),
