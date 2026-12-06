@@ -2,38 +2,68 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>ComplexCondition:ModelDownloader.kt$ModelDownloader$target.exists() &amp;&amp; target.length() &gt; 0 &amp;&amp; (mf.bytes &lt;= 0L || target.length() == mf.bytes)</ID>
+    <ID>ComplexCondition:RuAccentOmograph.kt$RuAccentOmograph$!model.isFile || !vocab.isFile || !merges.isFile || !dictGz.isFile</ID>
     <ID>CyclomaticComplexMethod:DiagnosticsScreen.kt$@Composable fun DiagnosticsScreen( onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:DiagnosticsScreen.kt$@Composable private fun SttModelRows( snap: StorageSnapshot?, state: SttDownloadState, onDownload: (String) -&gt; Unit, onRepeat: (String) -&gt; Unit, onDeleteOthers: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:ModelDownloader.kt$ModelDownloader$private suspend fun downloadTo( context: Context, url: String, dest: File, minBytes: Long, label: String, requiredFree: Long, onProgress: (Long, Long) -&gt; Unit, ): File</ID>
+    <ID>CyclomaticComplexMethod:ModelDownloader.kt$ModelDownloader$private suspend fun downloadToSttFile( dir: File, mf: SttModelFile, doneBefore: Long, totalKnown: Long, onProgress: (Long, Long) -&gt; Unit, ): Long</ID>
+    <ID>CyclomaticComplexMethod:RuAccentOmograph.kt$RobertaBpeTokenizer$private fun bpe(token: MutableList&lt;String&gt;): List&lt;String&gt;</ID>
+    <ID>CyclomaticComplexMethod:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$private fun parseVocabJson(text: String, out: MutableMap&lt;String, Int&gt;)</ID>
+    <ID>CyclomaticComplexMethod:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$private fun readJsonString(s: String, start: Int): Pair&lt;String, Int&gt;</ID>
+    <ID>CyclomaticComplexMethod:RuAccentOmograph.kt$RuAccentOmograph$private fun loadOmographDict(gz: File): Map&lt;String, List&lt;String&gt;&gt;</ID>
+    <ID>CyclomaticComplexMethod:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$fun predict(text: String): List&lt;WordMark&gt;</ID>
+    <ID>CyclomaticComplexMethod:RuAccentPreprocessor.kt$AccentIndex.Companion$private fun build(dir: File)</ID>
+    <ID>CyclomaticComplexMethod:RuAccentYo.kt$RuAccentYo.Resolver$fun predict(text: String): List&lt;Mark&gt;</ID>
     <ID>CyclomaticComplexMethod:RuntimeManager.kt$RuntimeManager$suspend fun run()</ID>
+    <ID>CyclomaticComplexMethod:SttModelPicker.kt$@Composable private fun ModelRow( model: SttModel, ready: Boolean, selected: Boolean, onSelect: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$private fun buildSherpaTransducerRecognizer(model: SttModel, dir: File): OfflineRecognizer</ID>
     <ID>CyclomaticComplexMethod:sherpa_Tts.kt$fun getOfflineTtsConfig( modelDir: String, modelName: String, // for VITS acousticModelName: String, // for Matcha vocoder: String, // for Matcha voices: String, // for Kokoro or kitten lexicon: String, dataDir: String, dictDir: String, // unused ruleFsts: String, ruleFars: String, numThreads: Int? = null, isKitten: Boolean = false, isSupertonic: Boolean = false, durationPredictor: String = "", // for Supertonic textEncoder: String = "", // for Supertonic vectorEstimator: String = "", // for Supertonic supertonicVocoder: String = "", // for Supertonic ttsJson: String = "", // for Supertonic unicodeIndexer: String = "", // for Supertonic voiceStyle: String = "", // for Supertonic ): OfflineTtsConfig</ID>
     <ID>EmptyFunctionBlock:ChatOverlay.kt$&lt;no name provided&gt;${}</ID>
-    <ID>ForEachOnRange:RuntimeManager.kt$RuntimeManager$(1..MAX_LOG_FILES) .map { File(parent, "opencode.log.$it") } .filter { it.exists() }</ID>
     <ID>ImplicitDefaultLocale:ChatOverlay.kt$String.format("%.3f ", kotlin.math.sqrt(sum / (end - i)))</ID>
-    <ID>ImplicitDefaultLocale:GaugeSettings.kt$String.format("%.2f", ctxShape.cellGapDp)</ID>
-    <ID>ImplicitDefaultLocale:GaugeSettings.kt$String.format("%.2f", ctxShape.lean)</ID>
-    <ID>ImplicitDefaultLocale:GaugeSettings.kt$String.format("%.2f", zenShape.cellGapDp)</ID>
-    <ID>ImplicitDefaultLocale:GaugeSettings.kt$String.format("%.2f", zenShape.lean)</ID>
     <ID>InstanceOfCheckForException:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$e is IllegalStateException</ID>
+    <ID>InvalidPackageDeclaration:Vad.kt$package com.k2fsa.sherpa.onnx</ID>
     <ID>InvalidPackageDeclaration:sherpa_OfflineRecognizer.kt$package com.k2fsa.sherpa.onnx</ID>
+    <ID>InvalidPackageDeclaration:sherpa_OnlineRecognizer.kt$package com.k2fsa.sherpa.onnx</ID>
+    <ID>InvalidPackageDeclaration:sherpa_OnlineStream.kt$package com.k2fsa.sherpa.onnx</ID>
     <ID>InvalidPackageDeclaration:sherpa_Tts.kt$package com.k2fsa.sherpa.onnx</ID>
     <ID>InvalidPackageDeclaration:sherpa_WaveReader.kt$package com.k2fsa.sherpa.onnx</ID>
     <ID>LargeClass:MoltbookClientTest.kt$MoltbookClientTest</ID>
+    <ID>LongMethod:ChatInput.kt$@Composable private fun VoiceRecordingOverlay( listening: Boolean, levels: List&lt;Float&gt;, onCancel: () -&gt; Unit, )</ID>
     <ID>LongMethod:DiagnosticsScreen.kt$@Composable fun DiagnosticsScreen( onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:GaugeSettings.kt$@Composable fun GaugeSettings( ctxShape: GaugeShape, onCtxShapeChange: (GaugeShape) -&gt; Unit, onCtxShapePersist: () -&gt; Unit, zenShape: GaugeShape, onZenShapeChange: (GaugeShape) -&gt; Unit, onZenShapePersist: () -&gt; Unit, palette: GaugePalette, onColorChange: (GaugeColorKey, Int) -&gt; Unit, onPalettePersist: () -&gt; Unit, barGap: Int, onBarGapChange: (Int) -&gt; Unit, onBarGapPersist: () -&gt; Unit, onResetDefaults: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:MemoryCoreScreen.kt$@Composable internal fun MemoryCoreScreen( onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:MemoryCoreScreen.kt$@Composable private fun CoreCube(modifier: Modifier = Modifier)</ID>
     <ID>LongMethod:ModelDownloader.kt$ModelDownloader$private suspend fun downloadTo( context: Context, url: String, dest: File, minBytes: Long, label: String, requiredFree: Long, onProgress: (Long, Long) -&gt; Unit, ): File</ID>
+    <ID>LongMethod:ModelDownloader.kt$ModelDownloader$private suspend fun downloadToSttFile( dir: File, mf: SttModelFile, doneBefore: Long, totalKnown: Long, onProgress: (Long, Long) -&gt; Unit, ): Long</ID>
+    <ID>LongMethod:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$fun predict(text: String): List&lt;WordMark&gt;</ID>
     <ID>LongMethod:RuntimeManager.kt$RuntimeManager$suspend fun run()</ID>
+    <ID>LongMethod:SttModelPicker.kt$@Composable internal fun SttModelPicker( selected: String, onSelect: (String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:SttModelPicker.kt$@Composable private fun ModelRow( model: SttModel, ready: Boolean, selected: Boolean, onSelect: () -&gt; Unit, )</ID>
     <ID>LongMethod:sherpa_Tts.kt$fun getOfflineTtsConfig( modelDir: String, modelName: String, // for VITS acousticModelName: String, // for Matcha vocoder: String, // for Matcha voices: String, // for Kokoro or kitten lexicon: String, dataDir: String, dictDir: String, // unused ruleFsts: String, ruleFars: String, numThreads: Int? = null, isKitten: Boolean = false, isSupertonic: Boolean = false, durationPredictor: String = "", // for Supertonic textEncoder: String = "", // for Supertonic vectorEstimator: String = "", // for Supertonic supertonicVocoder: String = "", // for Supertonic ttsJson: String = "", // for Supertonic unicodeIndexer: String = "", // for Supertonic voiceStyle: String = "", // for Supertonic ): OfflineTtsConfig</ID>
+    <ID>LongParameterList:ChatInput.kt$( draft: String, listening: Boolean, levels: List&lt;Float&gt;, onDraftChange: (String) -&gt; Unit, onSend: () -&gt; Unit, voice: VoiceHoldActions, )</ID>
+    <ID>LongParameterList:ChatInput.kt$( draft: String, stopping: Boolean, onDraftChange: (String) -&gt; Unit, onSend: () -&gt; Unit, onStop: () -&gt; Unit, onVoiceMode: () -&gt; Unit, onAttach: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:DiagnosticsScreen.kt$( ready: Boolean, bytesOnDisk: Long, stressOn: Boolean, state: RuAccentDownloadState, onDownload: () -&gt; Unit, onDelete: () -&gt; Unit, onToggleStress: () -&gt; Unit, )</ID>
     <ID>LongParameterList:GaugeSettings.kt$( ctxShape: GaugeShape, onCtxShapeChange: (GaugeShape) -&gt; Unit, onCtxShapePersist: () -&gt; Unit, zenShape: GaugeShape, onZenShapeChange: (GaugeShape) -&gt; Unit, onZenShapePersist: () -&gt; Unit, palette: GaugePalette, onColorChange: (GaugeColorKey, Int) -&gt; Unit, onPalettePersist: () -&gt; Unit, barGap: Int, onBarGapChange: (Int) -&gt; Unit, onBarGapPersist: () -&gt; Unit, onResetDefaults: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
-    <ID>LongParameterList:GaugeSettings.kt$( label: String, value: Float, valueRange: ClosedFloatingPointRange&lt;Float&gt;, steps: Int, onValueChange: (Float) -&gt; Unit, onValueChangeFinished: () -&gt; Unit, display: String, )</ID>
+    <ID>LongParameterList:GaugeSettings.kt$( key: GaugeColorKey, h: Float, s: Float, v: Float, onH: (Float) -&gt; Unit, onS: (Float) -&gt; Unit, onV: (Float) -&gt; Unit, onDismiss: () -&gt; Unit, onConfirm: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:GaugeSettings.kt$( label: String, value: Float, range: ClosedFloatingPointRange&lt;Float&gt;, steps: Int, onChange: (Float) -&gt; Unit, onDone: () -&gt; Unit, display: String, accent: Color, )</ID>
     <ID>LongParameterList:ModelDownloader.kt$ModelDownloader$( context: Context, url: String, dest: File, minBytes: Long, label: String, requiredFree: Long, onProgress: (Long, Long) -&gt; Unit, )</ID>
     <ID>LongParameterList:MoltbookLedger.kt$MoltbookLedger$( commentId: String, postId: String, author: String, body: String, createdAt: Long, now: Long, )</ID>
     <ID>LongParameterList:MoltbookLedger.kt$MoltbookLedger$( postId: String, title: String, author: String, ours: Boolean, repostOf: String?, commentsTotal: Int, upvotes: Int, now: Long, )</ID>
     <ID>LongParameterList:MoltbookLedgerDeltaTest.kt$MoltbookLedgerDeltaTest$( commentId: String, postId: String = "p-1", status: String = "NEW", ours: Boolean = false, at: Long = now - 2 * day, hits: Int = MoltbookLedger.SURVIVED_SCANS, )</ID>
     <ID>LongParameterList:MoltbookRawArchive.kt$MoltbookRawArchive$( dir: File, method: String, path: String, status: Int, body: String, at: Long, )</ID>
+    <ID>LongParameterList:RuAccentOmograph.kt$RobertaBpeTokenizer$( private val vocab: Map&lt;String, Int&gt;, private val bpeRanks: Map&lt;Pair&lt;String, String&gt;, Int&gt;, private val bosId: Int, private val eosId: Int, private val padId: Int, private val unkId: Int, private val byteEncoder: Map&lt;Int, Char&gt;, )</ID>
+    <ID>LongParameterList:RuAccentPreprocessor.kt$RuAccentPreprocessor$( resolver: RuAccentOmograph.Resolver?, text: String, word: String, lower: String, start: Int, end: Int, )</ID>
     <ID>LongParameterList:sherpa_Tts.kt$( modelDir: String, modelName: String, // for VITS acousticModelName: String, // for Matcha vocoder: String, // for Matcha voices: String, // for Kokoro or kitten lexicon: String, dataDir: String, dictDir: String, // unused ruleFsts: String, ruleFars: String, numThreads: Int? = null, isKitten: Boolean = false, isSupertonic: Boolean = false, durationPredictor: String = "", // for Supertonic textEncoder: String = "", // for Supertonic vectorEstimator: String = "", // for Supertonic supertonicVocoder: String = "", // for Supertonic ttsJson: String = "", // for Supertonic unicodeIndexer: String = "", // for Supertonic voiceStyle: String = "", // for Supertonic )</ID>
     <ID>LoopWithTooManyJumpStatements:AudioTrackPlayer.kt$AudioTrackPlayer$while</ID>
     <ID>LoopWithTooManyJumpStatements:Ipv4Proxy.kt$Ipv4Proxy$while</ID>
     <ID>LoopWithTooManyJumpStatements:OpencodeRuntime.kt$OpencodeRuntime$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PerformancePanel.kt$PerformanceMonitor$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RuAccentOmograph.kt$RobertaBpeTokenizer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RuAccentPreprocessor.kt$AccentIndex.Companion$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RuAccentPreprocessor.kt$RuAccentPreprocessor$for</ID>
     <ID>LoopWithTooManyJumpStatements:RuntimeManager.kt$RuntimeManager$while</ID>
     <ID>LoopWithTooManyJumpStatements:TtsSpeaker.kt$TtsSpeaker$while</ID>
     <ID>MagicNumber:AudioTrackPlayer.kt$AudioTrackPlayer$0xFFFFFFFFL</ID>
@@ -43,110 +73,34 @@
     <ID>MagicNumber:AudioTrackPlayer.kt$AudioTrackPlayer$4</ID>
     <ID>MagicNumber:AudioTrackPlayer.kt$AudioTrackPlayer$8L</ID>
     <ID>MagicNumber:AudioTrackPlayer.kt$AudioTrackPlayer.Companion$16</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0.01f</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0.6f</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0.85f</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF0000FF</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF00FF00</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF00FFFF</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF101010</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF1C1C1C</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF252525</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF2A2A2A</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF3A3A3A</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF5A8DEE</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF777777</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF7BA6F8</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF7BD88F</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF8A8A8A</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF90A4AE</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF9E1C1C</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFF9E9E9E</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFB71C1C</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFBDBDBD</ID>
+    <ID>MagicNumber:ChatInput.kt$0xFF242424</ID>
+    <ID>MagicNumber:ChatInput.kt$0xFF345C84</ID>
+    <ID>MagicNumber:ChatInput.kt$0xFF3C444C</ID>
+    <ID>MagicNumber:ChatInput.kt$0xFF6799FE</ID>
+    <ID>MagicNumber:ChatInput.kt$0xFFF8F8F8</ID>
     <ID>MagicNumber:ChatOverlay.kt$0xFFD97706</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFE0E0E0</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFE6E6E6</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFF0F0F0</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFF0000</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFF00FF</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFF6D00</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFF6F5A</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFFFF</ID>
-    <ID>MagicNumber:ChatOverlay.kt$0xFFFFFF00</ID>
     <ID>MagicNumber:ChatOverlay.kt$16</ID>
-    <ID>MagicNumber:ChatOverlay.kt$1600</ID>
-    <ID>MagicNumber:ChatOverlay.kt$2_000L</ID>
-    <ID>MagicNumber:ChatOverlay.kt$3</ID>
-    <ID>MagicNumber:ChatOverlay.kt$32767f</ID>
-    <ID>MagicNumber:ChatOverlay.kt$360f</ID>
     <ID>MagicNumber:ChatOverlay.kt$4</ID>
-    <ID>MagicNumber:ChatOverlay.kt$80</ID>
-    <ID>MagicNumber:ChatOverlay.kt$8000</ID>
-    <ID>MagicNumber:ChatOverlay.kt$90</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFF5B9BD5</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFF7BD88F</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFF8A8A8A</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFF9AA5B1</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFFB48AD9</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFFD97706</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFFE25822</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFFEDEDED</ID>
-    <ID>MagicNumber:ChatRows.kt$0xFFFF6F5A</ID>
-    <ID>MagicNumber:ChatRows.kt$380</ID>
-    <ID>MagicNumber:ChatRows.kt$460</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFF0D0D0D</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFF1E1E1E</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFF222222</ID>
+    <ID>MagicNumber:ChunkedTranscriber.kt$ChunkedTranscriber$1000L</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFF7BD88F</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFF8A8A8A</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFFBDBDBD</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFFC8C8C8</ID>
-    <ID>MagicNumber:DiagnosticsScreen.kt$0xFFE6E6E6</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFFFF6F5A</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFFFFC107</ID>
+    <ID>MagicNumber:DiagnosticsScreen.kt$100</ID>
+    <ID>MagicNumber:DiagnosticsScreen.kt$1000L</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$1024</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$1024.0</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$1024L</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0.40f</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0x66FFFFFF</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0xFF1C1C1C</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0xFF9E9E9E</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0xFFBDBDBD</ID>
-    <ID>MagicNumber:GaugeSettings.kt$0xFFE6E6E6</ID>
-    <ID>MagicNumber:GaugeSettings.kt$11</ID>
-    <ID>MagicNumber:GaugeSettings.kt$120f</ID>
-    <ID>MagicNumber:GaugeSettings.kt$13</ID>
-    <ID>MagicNumber:GaugeSettings.kt$2.5f</ID>
-    <ID>MagicNumber:GaugeSettings.kt$20f</ID>
-    <ID>MagicNumber:GaugeSettings.kt$24</ID>
+    <ID>MagicNumber:DiagnosticsScreen.kt$60L</ID>
+    <ID>MagicNumber:DiagnosticsScreen.kt$60_000L</ID>
     <ID>MagicNumber:GaugeSettings.kt$3</ID>
     <ID>MagicNumber:GaugeSettings.kt$360f</ID>
     <ID>MagicNumber:GaugeSettings.kt$4</ID>
-    <ID>MagicNumber:GaugeSettings.kt$40f</ID>
     <ID>MagicNumber:GaugeSettings.kt$4f</ID>
+    <ID>MagicNumber:GaugeSettings.kt$5</ID>
     <ID>MagicNumber:GaugeSettings.kt$60f</ID>
     <ID>MagicNumber:GaugeSettings.kt$6f</ID>
-    <ID>MagicNumber:GaugeSettings.kt$79</ID>
     <ID>MagicNumber:GaugeStyle.kt$GaugeBarGap$4</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0.35f</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0.45f</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0.5f</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0.65f</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0.785</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF00E5FF</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF101010</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF161616</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF2A2A2A</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF39FF88</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF7BD88F</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF8A8A8A</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFF9E9E9E</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFFE53935</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFFE6E6E6</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$0xFFFF3B3B</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$120</ID>
-    <ID>MagicNumber:HeaderIndicators.kt$2_000L</ID>
     <ID>MagicNumber:Ipv4Proxy.kt$Ipv4Proxy$15_000</ID>
     <ID>MagicNumber:Ipv4Proxy.kt$Ipv4Proxy$1_000_000</ID>
     <ID>MagicNumber:Ipv4Proxy.kt$Ipv4Proxy$30_000</ID>
@@ -155,21 +109,21 @@
     <ID>MagicNumber:Ipv4Proxy.kt$Ipv4Proxy$8192</ID>
     <ID>MagicNumber:MainActivity.kt$MainActivity$30</ID>
     <ID>MagicNumber:MainActivity.kt$MainActivity$33</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFF8AB4F8</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFF9C27B0</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFFB0B0B0</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFFD97706</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFFE6E6E6</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFFEDEDED</ID>
-    <ID>MagicNumber:MessageBubbles.kt$0xFFFF6D00</ID>
     <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$0.97</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$0x46554747</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$0x67676D6C</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$0xFF</ID>
     <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$1024</ID>
-    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$16L</ID>
-    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$256</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$1024L</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$16</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$24</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$3</ID>
     <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$30_000</ID>
     <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$4</ID>
-    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$512</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$4L</ID>
     <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$60_000</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$64L</ID>
+    <ID>MagicNumber:ModelDownloader.kt$ModelDownloader$8</ID>
     <ID>MagicNumber:MoltbookAlarmReceiver.kt$MoltbookAlarmReceiver$60_000L</ID>
     <ID>MagicNumber:MoltbookClient.kt$MoltbookClient$1000</ID>
     <ID>MagicNumber:MoltbookClient.kt$MoltbookClient.Companion$3</ID>
@@ -178,14 +132,10 @@
     <ID>MagicNumber:MoltbookLedger.kt$MoltbookLedger$5</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFF14110C</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFF1E1B15</ID>
-    <ID>MagicNumber:MoltbookPanel.kt$0xFF39FF88</ID>
-    <ID>MagicNumber:MoltbookPanel.kt$0xFF3A3A3A</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFF8A8A8A</ID>
-    <ID>MagicNumber:MoltbookPanel.kt$0xFFBDBDBD</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFFE8E8E8</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFFFF6B6B</ID>
     <ID>MagicNumber:MoltbookPanel.kt$0xFFFFB020</ID>
-    <ID>MagicNumber:MoltbookPanel.kt$40</ID>
     <ID>MagicNumber:MoltbookRawArchive.kt$MoltbookRawArchive$8</ID>
     <ID>MagicNumber:MoltbookScheduler.kt$MoltbookScheduler$120</ID>
     <ID>MagicNumber:MoltbookScheduler.kt$MoltbookScheduler$30</ID>
@@ -205,15 +155,97 @@
     <ID>MagicNumber:OpencodeServerService.kt$ContextCompatSafe$26</ID>
     <ID>MagicNumber:OpencodeServerService.kt$OpencodeServerService$26</ID>
     <ID>MagicNumber:OpencodeServerService.kt$OpencodeServerService.Companion$26</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$1000</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$1000L</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$1024</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$15_000L</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$200</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$4</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$499</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$500</ID>
-    <ID>MagicNumber:RuntimeManager.kt$RuntimeManager$60</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$116_473_561L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$125L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$126_952L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$140L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$14_332_169L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$1_080_667L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$1_213_606L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$1_555_282L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$20_954_156L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$219_047L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$257L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$279_418L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$280L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$2_413_536L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$359_306_923L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$368L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$401L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$48_576L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$492L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$548_914L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$5_532_343L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$5_747L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$625L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$723L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$727L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$803_402L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$822L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$841L</ID>
+    <ID>MagicNumber:RuAccentModels.kt$RuAccentModels$99L</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer$0xFF</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer$3</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer$4</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer$6</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$120000</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$16</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$255</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$256</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$3</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$4</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$70000</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RuAccentOmograph$16</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RuAccentOmograph$4</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RuAccentOmograph$8192</ID>
+    <ID>MagicNumber:RuAccentOmograph.kt$RuAccentOmograph.Resolver$16</ID>
+    <ID>MagicNumber:RuAccentOnnx.kt$RuAccentOnnx$3</ID>
+    <ID>MagicNumber:RuAccentOnnx.kt$RuAccentOnnx$90000</ID>
+    <ID>MagicNumber:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$200</ID>
+    <ID>MagicNumber:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$510</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex$10</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex$4L</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex$9</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$0x7FFFFFFF</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$0xFFFFFFFFL</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$10</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$100</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$3</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$32</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$4</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$AccentIndex.Companion$8</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$RuAccentPreprocessor$4</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$RuAccentPreprocessor$40</ID>
+    <ID>MagicNumber:RuAccentPreprocessor.kt$RuAccentPreprocessor$70</ID>
+    <ID>MagicNumber:RuAccentYo.kt$RuAccentYo$3</ID>
+    <ID>MagicNumber:RuAccentYo.kt$RuAccentYo$6000</ID>
+    <ID>MagicNumber:RuAccentYo.kt$RuAccentYo.Resolver$220</ID>
+    <ID>MagicNumber:RuAccentYo.kt$RuAccentYo.Resolver$510</ID>
+    <ID>MagicNumber:SileroVad.kt$SileroVadSegmenter$1000.0</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF161616</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF1E1E1E</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF25211D</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF303030</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF7BD88F</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFF8F9AA3</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFFE8E8E8</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFFFF6F5A</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFFFF8A3D</ID>
+    <ID>MagicNumber:SttModelPicker.kt$0xFFFFC107</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$128_111_523L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$12_487L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$182_491_662L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$1_671_853L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$202L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$259_417L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$2_093_080L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$2_776_833L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$44_148_281L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$6_388L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$70_876_638L</ID>
+    <ID>MagicNumber:SttModels.kt$SttModels$755_914_231L</ID>
+    <ID>MagicNumber:SttRuntimeStatus.kt$SttRuntimeStatus.Snapshot$1000f</ID>
+    <ID>MagicNumber:SttRuntimeStatus.kt$SttRuntimeStatus.Snapshot$80</ID>
     <ID>MagicNumber:Theme.kt$0xFF04100A</ID>
     <ID>MagicNumber:Theme.kt$0xFF0B0E11</ID>
     <ID>MagicNumber:Theme.kt$0xFF11151A</ID>
@@ -245,35 +277,124 @@
     <ID>MagicNumber:VoiceInput.kt$90</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$0.46</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$0.54</ID>
+    <ID>MagicNumber:VoiceInput.kt$AudioRecorder$1000</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$1500</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$2.0</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$32768f</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$4</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$48000</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$48000.0</ID>
+    <ID>MagicNumber:VoiceInput.kt$AudioRecorder$6.0</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$63</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$7400.0</ID>
     <ID>MagicNumber:VoiceInput.kt$AudioRecorder$8192</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$0.82f</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$16000</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$3200</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$32768f</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$500</ID>
+    <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$6.0</ID>
+    <ID>MagicNumber:VoicePanels.kt$0x33FF8A3D</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFF141821</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFF1A1F2B</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFF202838</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFF26324A</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFF93A0B8</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFFEAF0FF</ID>
+    <ID>MagicNumber:VoicePanels.kt$0xFFFF8A3D</ID>
     <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$1000</ID>
     <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$1024</ID>
+    <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$1600</ID>
+    <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$4800</ID>
+    <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$64</ID>
     <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$80</ID>
     <ID>MagicNumber:Workspace.kt$Workspace$30</ID>
+    <ID>MagicNumber:sherpa_OnlineRecognizer.kt$EndpointConfig$1.4f</ID>
+    <ID>MagicNumber:sherpa_OnlineRecognizer.kt$EndpointConfig$2.4f</ID>
+    <ID>MagicNumber:sherpa_OnlineRecognizer.kt$EndpointConfig$20.0f</ID>
     <ID>MagicNumber:sherpa_Tts.kt$4</ID>
-    <ID>MaxLineLength:ModelDownloader.kt$ModelDownloader$"206 без etag/Content-Range гарантии (start=$crStart, ждали $startAt, etag=${etagFile.exists()}) — перекачка с нуля"</ID>
+    <ID>MatchingDeclarationName:MemoryCoreScreen.kt$GgufDownloadState</ID>
+    <ID>MatchingDeclarationName:SileroVad.kt$SileroVadSegmenter</ID>
+    <ID>MatchingDeclarationName:sherpa_OnlineStream.kt$OnlineStream</ID>
+    <ID>MaxLineLength:ChatOverlay.kt$&lt;no name provided&gt;$SpeechRecognizer.ERROR_CLIENT -&gt; "ошибка распознавания (5): клиент распознавания. Проверь, что голосовой ввод Google активен и не занят другим приложением."</ID>
+    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow(" runtime", "не подключён в этом APK — модель видна в каталоге, но выбрать/запустить нельзя до интеграции", Color(0xFFFFC107))</ID>
+    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("Silero VAD v6", if (sileroReady) "скачан · используется в STT-сегментации (sherpa-onnx)" else "не скачан · можно скачать как VAD-компонент; без него STT fallback на RMS", Color(if (sileroReady) 0xFF80CBC4 else 0xFFFFC107))</ID>
+    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("T-one (T-Tech) streaming", "sherpa-onnx OnlineRecognizer CTC · экспериментально подключён (скачать модель в STT)", Color(0xFF80CBC4))</ID>
+    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("onnx-asr (istupakov)", "Python reference/wrapper; в Android APK нужен нативный порт/ONNX runtime", Color(0xFFFFC107))</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp)).background(hsvToColor(h, s, v)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(6.dp)))</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Высота", shape.heightDp.toFloat(), 6f..20f, 13, { onChange(shape.copy(heightDp = it.toInt())) }, onPersist, "${shape.heightDp}", accent)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Зазор полос", barGap.toFloat(), 0f..6f, 5, { onBarGapChange(it.toInt()) }, onBarGapPersist, "$barGap dp", MoltIdle)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Зазор", shape.cellGapDp, 0f..2.5f, 24, { onChange(shape.copy(cellGapDp = it)) }, onPersist, String.format(Locale.US, "%.2f", shape.cellGapDp), accent)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Наклон", shape.lean, -0.40f..0.40f, 79, { onChange(shape.copy(lean = it)) }, onPersist, String.format(Locale.US, "%.2f", shape.lean), accent)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Сегменты", shape.cells.toFloat(), 40f..120f, 79, { onChange(shape.copy(cells = it.toInt())) }, onPersist, "${shape.cells}", accent)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$Text(label, color = MoltValue, fontSize = TINY, lineHeight = TINY_LINE, modifier = Modifier.width(62.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$Text(title.uppercase(), color = accent, fontSize = TINY, lineHeight = TINY_LINE, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color(0xFF2A3344), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)</ID>
+    <ID>MaxLineLength:GaugeSettings.kt$modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onResetDefaults() }.padding(horizontal = 6.dp, vertical = 2.dp)</ID>
+    <ID>MaxLineLength:ModelDownloader.kt$ModelDownloader$)</ID>
+    <ID>MaxLineLength:ModelDownloader.kt$ModelDownloader$val overallTotal = if (totalKnown &gt; 0L) totalKnown else if (fileTotal &gt; 0L) doneBefore + fileTotal else doneBefore + fileDone</ID>
+    <ID>MaxLineLength:Qwen3G4Models.kt$Qwen3G4Models$Qwen3G4File("libggml-base.so.1", 7_834_592L, "d80869acab7f232e96403d6c60efe6ac7519ccf082369d218142ee58de0650a8", urlName = "libggml-base.so.1.0.0")</ID>
+    <ID>MaxLineLength:Qwen3G4Models.kt$Qwen3G4Models$Qwen3G4File("libggml-cpu.so.1", 5_761_296L, "b0bc63b93b2d789aaefdf0893b534044563561e40e8c8db856c91a60434a711f", urlName = "libggml-cpu.so.1.0.0")</ID>
+    <ID>MaxLineLength:Qwen3G4Models.kt$Qwen3G4Models$Qwen3G4File("libggml.so.1", 4_696_520L, "0e5ea20a9611d2acd1ab3e953912f529c94d7de27f14373b70a418f07cf58b36", urlName = "libggml.so.1.0.0")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_omograph/turbo3.1/added_tokens.json", 279_418L, "071c01df9ba59b64b9d0d9af0eaac5412a5fc558d540a214ada4ee7531d38096")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_omograph/turbo3.1/model.onnx", 359_306_923L, "2cb6a174c4cdb45bd3132b4f7c8a3779fc4b6869863180ed7d0e421bcd453dbd")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_omograph/turbo3.1/special_tokens_map.json", 280L, "06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_omograph/turbo3.1/tokenizer.json", 5_532_343L, "eb84a77af38a91f6f327486c7827d8541f8d446250f8d408909999b6be817afa")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_omograph/turbo3.1/tokenizer_config.json", 492L, "f159df92d0b0be03e1ceb0768222aa4c21dcfd37c5763b6b395b6864e023c7fb")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_stress_usage_predictor/model.onnx", 116_473_561L, "3d547500637b4ddfec8880ed6d1405fd50ee9d3f0131ef8a2a69dcf961dbefeb")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_stress_usage_predictor/special_tokens_map.json", 125L, "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_stress_usage_predictor/tokenizer.json", 2_413_536L, "ce51cde5df60ecb167abec4c90db11360482150628f7a91f3e316df6d6ff6f6f")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_stress_usage_predictor/tokenizer_config.json", 368L, "4466c2e475c434d35bce0f4a46f918730155386b50582fa3742b7b7d67897e96")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_stress_usage_predictor/vocab.txt", 1_080_667L, "f056a69b097422652053bf87565c35543e5d81540ca4b7dddd28de4157a969e0")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_yo_homograph_resolver/model.onnx", 14_332_169L, "42cc85bf0c4b319dfe3d89fa17b162a92fd5e1c651a657cb3d5f44978d4e70ac")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_yo_homograph_resolver/special_tokens_map.json", 125L, "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_yo_homograph_resolver/tokenizer.json", 126_952L, "f2bf174f2fe62ff11c28d56555f9c0cf16b24e162ef53bcf42ff85ebcf6ebfa8")</ID>
+    <ID>MaxLineLength:RuAccentModels.kt$RuAccentModels$TtsModelFile("nn/nn_yo_homograph_resolver/tokenizer_config.json", 401L, "804b8a4b4a02c9d38af8c88706206718759061ff9a102ad8483e9ac00011188c")</ID>
+    <ID>MaxLineLength:RuAccentYo.kt$RuAccentYo$vocabFile.bufferedReader(Charsets.UTF_8).useLines { lines -&gt; var idx = 0; for (line in lines) { vocab[line.trimEnd('\r', '\n')] = idx; idx++ } }</ID>
+    <ID>MaxLineLength:RuAccentYo.kt$RuAccentYo.Resolver$else</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("conv_frontend.onnx", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/conv_frontend.onnx", 44_148_281L, "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("decoder.int8.onnx", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/decoder.int8.onnx", 755_914_231L, "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("decoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/decoder.int8.onnx")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("decoder.onnx", "$HF/csukuangfj/sherpa-onnx-zipformer-ru-int8-2025-04-20/resolve/main/decoder.onnx", 2_093_080L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("encoder.int8.onnx", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/encoder.int8.onnx", 182_491_662L, "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("encoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/encoder.int8.onnx")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("encoder.int8.onnx", "$HF/csukuangfj/sherpa-onnx-zipformer-ru-int8-2025-04-20/resolve/main/encoder.int8.onnx", 70_876_638L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("joiner.int8.onnx", "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/joiner.int8.onnx")</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("joiner.int8.onnx", "$HF/csukuangfj/sherpa-onnx-zipformer-ru-int8-2025-04-20/resolve/main/joiner.int8.onnx", 259_417L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("tokenizer/merges.txt", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/tokenizer/merges.txt", 1_671_853L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("tokenizer/tokenizer_config.json", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/tokenizer/tokenizer_config.json", 12_487L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("tokenizer/vocab.json", "$HF/aoiandroid/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/main/tokenizer/vocab.json", 2_776_833L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$SttModelFile("tokens.txt", "$HF/csukuangfj/sherpa-onnx-zipformer-ru-int8-2025-04-20/resolve/main/tokens.txt", 6_388L)</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$fetch = { _, _ -&gt; error("Qwen3-ASR 1.7B: артефакт/рантайм не подключены автоматически; нужна проверка формата и лицензии") }</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$fetch = { _, _ -&gt; error("Vosk 0.52: нужен libvosk runtime; добавь модель вручную в files/stt/vosk-model-small-ru-0.52 после интеграции") }</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$fetch = { _, _ -&gt; error("Vosk 0.54: нужен libvosk runtime; добавь модель вручную в files/stt/vosk-model-ru-0.54 после интеграции") }</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$note = "Qwen3-ASR 0.6B int8 · sherpa-onnx offline · экспериментально, скрыт из обычного выбора: 9-WAV apk-132 avg WER 24.5%/CER 16.2%/pass 2567ms, 3/9 &gt;3s; GigaAM лучше для RU"</ID>
+    <ID>MaxLineLength:SttModels.kt$SttModels$note = "Zipformer RU int8 2025-04-20 · sherpa-onnx transducer (alphacep/vosk-model-ru) · публичный HF, runtime подключён экспериментально"</ID>
+    <ID>MaxLineLength:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$Log.i(TAG, "sherpa(${task.model}): загрузка ${loaded - loadStart} мс, проход ${done - loaded} мс, звук ${audioMs} мс, rtf ${"%.2f".format(rtf)}")</ID>
+    <ID>MaxLineLength:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$Log.i(TAG, "sherpa-online(${task.model}): загрузка ${loaded - loadStart} мс, проход ${done - loaded} мс, звук ${audioMs} мс, rtf ${"%.2f".format(rtf)}")</ID>
+    <ID>MaxLineLength:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$error("sherpa-online: нет файлов ${missing.joinToString()} в ${dir.absolutePath} — скачай модель в Настройки -&gt; Диагностика")</ID>
     <ID>MayBeConst:GaugeStyle.kt$GaugeBarGap$val DEFAULT = 4</ID>
     <ID>NestedBlockDepth:DiagnosticsScreen.kt$private fun readLogTail( file: File, maxBytes: Int = 4000, ): String</ID>
-    <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$fun sha256Of(file: File): String?</ID>
-    <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$private fun hasGgmlMagic(file: File): Boolean</ID>
+    <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$private suspend fun downloadRawFile(url: String, dest: File, expected: Long, onProgress: (Long, Long) -&gt; Unit)</ID>
+    <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$private suspend fun downloadToSttFile( dir: File, mf: SttModelFile, doneBefore: Long, totalKnown: Long, onProgress: (Long, Long) -&gt; Unit, ): Long</ID>
+    <ID>NestedBlockDepth:RuAccentOmograph.kt$RobertaBpeTokenizer$private fun encodeText(text: String): List&lt;Int&gt;</ID>
+    <ID>NestedBlockDepth:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$private fun readJsonString(s: String, start: Int): Pair&lt;String, Int&gt;</ID>
+    <ID>NestedBlockDepth:RuAccentOmograph.kt$RuAccentOmograph$private fun loadOmographDict(gz: File): Map&lt;String, List&lt;String&gt;&gt;</ID>
+    <ID>NestedBlockDepth:RuAccentOmograph.kt$RuAccentOmograph$private fun unescapeJsonString(s: String): String</ID>
+    <ID>NestedBlockDepth:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$fun predict(text: String): List&lt;WordMark&gt;</ID>
+    <ID>NestedBlockDepth:RuAccentPreprocessor.kt$AccentIndex.Companion$private fun build(dir: File)</ID>
+    <ID>NestedBlockDepth:RuAccentYo.kt$RuAccentYo.Resolver$fun predict(text: String): List&lt;Mark&gt;</ID>
     <ID>NestedBlockDepth:RuntimeManager.kt$RuntimeManager$suspend fun run()</ID>
     <ID>NestedBlockDepth:VoiceInput.kt$internal fun playNotificationSound(context: Context)</ID>
     <ID>ReturnCount:AudioTrackPlayer.kt$AudioTrackPlayer$fun play(audio: TtsAudio): Boolean</ID>
+    <ID>ReturnCount:ChatOverlay.kt$fun startVoice()</ID>
     <ID>ReturnCount:ChatOverlay.kt$private suspend fun scrollToBottomFull( state: LazyListState, target: Int, )</ID>
-    <ID>ReturnCount:DiagnosticsScreen.kt$private fun fmtBytes(b: Long): String</ID>
+    <ID>ReturnCount:DiagnosticsScreen.kt$private fun batterySummary(context: Context): String</ID>
     <ID>ReturnCount:Ipv4Proxy.kt$Ipv4Proxy$fun ensureStarted(port: Int = PORT): Int?</ID>
     <ID>ReturnCount:Ipv4Proxy.kt$Ipv4Proxy$private fun handleConn(client: Socket)</ID>
     <ID>ReturnCount:MediaControlController.kt$private fun PlaybackState?.toIsPlaying(): Boolean</ID>
     <ID>ReturnCount:ModelDownloader.kt$ModelDownloader$fun checkIntegrity(file: File): ModelIntegrity</ID>
-    <ID>ReturnCount:ModelDownloader.kt$ModelDownloader$private fun parseContentRangeStart(header: String?): Long?</ID>
+    <ID>ReturnCount:ModelDownloader.kt$ModelDownloader$fun sttModelReady(context: Context, model: SttModel): Boolean</ID>
     <ID>ReturnCount:MoltbookClient.kt$MoltbookClient$fun postComment( postId: String, content: String, parentId: String?, ): CommentOutcome</ID>
     <ID>ReturnCount:MoltbookClient.kt$MoltbookClient$private fun JSONObject.firstInt(vararg keys: String): Int</ID>
     <ID>ReturnCount:MoltbookClient.kt$MoltbookClient.Companion$internal fun feedArray(root: JSONObject): JSONArray?</ID>
@@ -289,18 +410,41 @@
     <ID>ReturnCount:MoltbookWitness.kt$MoltbookWitness$fun verifyMirror( logFile: File, mirrorFile: File?, ): String</ID>
     <ID>ReturnCount:MoltbookWitness.kt$MoltbookWitness$private fun defectIn( entry: Entry, previous: Entry?, ): String?</ID>
     <ID>ReturnCount:OpencodeServerService.kt$OpencodeServerService$override fun onStartCommand( intent: Intent?, flags: Int, startId: Int, ): Int</ID>
-    <ID>ReturnCount:RuntimeManager.kt$RuntimeManager$private fun rotateLogFile(logFile: File)</ID>
-    <ID>ReturnCount:RuntimeManager.kt$RuntimeManager$private suspend fun waitForHttp(port: Int): Boolean</ID>
+    <ID>ReturnCount:Qwen3G4Tts.kt$Qwen3G4Tts$private fun waitHealthy(p: Process): Boolean</ID>
+    <ID>ReturnCount:RuAccentModelDownloader.kt$RuAccentModelDownloader$fun problemOf(context: Context): String?</ID>
+    <ID>ReturnCount:RuAccentOmograph.kt$RobertaBpeTokenizer$private fun encodeHypothesis(text: String): List&lt;Int&gt;</ID>
+    <ID>ReturnCount:RuAccentOmograph.kt$RuAccentOmograph$fun get(context: Context): Resolver?</ID>
+    <ID>ReturnCount:RuAccentOmograph.kt$RuAccentOmograph.Resolver$fun resolveWord(text: String, word: String, wordStart: Int, wordEnd: Int): String?</ID>
+    <ID>ReturnCount:RuAccentOnnx.kt$RuAccentOnnx$fun stressUsage(context: Context): StressUsage?</ID>
+    <ID>ReturnCount:RuAccentOnnx.kt$RuAccentOnnx.StressUsage$fun predict(text: String): List&lt;WordMark&gt;</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$AccentIndex$@Synchronized fun stressPosition(word: String): Int</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$AccentIndex$private fun matchAt( i: Int, word: String, ): Int</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$AccentIndex.Companion$private fun keyOf(line: String): String?</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$AccentIndex.Companion$private fun stressOf(line: String): Int</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$AccentIndex.Companion$private fun tryOpen( tsv: File, idx: File, ): AccentIndex?</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$RuAccentPreprocessor$fun omographSelfCheck(): String</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$RuAccentPreprocessor$fun process(text: String): String</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$RuAccentPreprocessor$fun reloadIfNeeded(context: Context)</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$RuAccentPreprocessor$private fun omographStressPos( resolver: RuAccentOmograph.Resolver?, text: String, word: String, lower: String, start: Int, end: Int, ): Int?</ID>
+    <ID>ReturnCount:RuAccentPreprocessor.kt$RuAccentPreprocessor$private fun stressWordRanges(text: String): List&lt;IntRange&gt;?</ID>
+    <ID>ReturnCount:RuAccentYo.kt$RuAccentYo$fun get(context: Context): Resolver?</ID>
+    <ID>ReturnCount:RuAccentYo.kt$RuAccentYo.Resolver$fun predict(text: String): List&lt;Mark&gt;</ID>
     <ID>ReturnCount:RuntimeManager.kt$RuntimeManager$suspend fun run()</ID>
     <ID>ReturnCount:SentenceChunker.kt$SentenceChunker$private fun takeChunk(force: Boolean): String?</ID>
+    <ID>ReturnCount:SileroVad.kt$SileroVadSegmenter$fun split(context: Context, samples: FloatArray): List&lt;SpeechSegmenter.Segment&gt;?</ID>
+    <ID>ReturnCount:SileroVad.kt$SileroVadSegmenter$private fun obtain(file: File): Vad</ID>
+    <ID>ReturnCount:SpeechFactory.kt$SpeechFactory$private fun qwen( context: Context, cfg: TtsConfig, ): Resolved</ID>
+    <ID>ReturnCount:SttModels.kt$SttModels$private fun modelSizeOnDisk(context: Context, model: SttModel): Long</ID>
+    <ID>ReturnCount:SupertonicTts.kt$SupertonicTts$private fun wrapLang(text: String): String</ID>
     <ID>ReturnCount:TtsSpeaker.kt$TtsSpeaker$private fun synthLoop(myGen: Long)</ID>
+    <ID>ReturnCount:VoiceInput.kt$AudioRecorder$fun level(windowMs: Int = 60): Float</ID>
     <ID>ReturnCount:VoiceInput.kt$AudioRecorder$fun stop(): FloatArray</ID>
+    <ID>ReturnCount:VoiceInput.kt$MicLevelMeter$fun start()</ID>
+    <ID>ReturnCount:VoiceSettings.kt$VoiceSettings.Companion$private fun resolveInitialModel(store: VoiceStore): String</ID>
     <ID>SwallowedException:DiagnosticsScreen.kt$e: Exception</ID>
     <ID>SwallowedException:Ipv4Proxy.kt$Ipv4Proxy$e: IOException</ID>
-    <ID>SwallowedException:ModelDownloader.kt$ModelDownloader$e: java.io.FileNotFoundException</ID>
     <ID>SwallowedException:MoltbookClient.kt$MoltbookClient$e: TimeoutException</ID>
     <ID>SwallowedException:ProcessSupervisor.kt$ProcessSupervisor$e: Exception</ID>
-    <ID>SwallowedException:RuntimeManager.kt$RuntimeManager$e: Exception</ID>
     <ID>ThrowsCount:MoltbookClient.kt$MoltbookClient$private fun requestBodyBlocking( path: String, method: String, body: String?, ): String</ID>
     <ID>ThrowsCount:MoltbookClient.kt$MoltbookClient.Companion$internal fun collectPagedComments(fetch: (String?) -&gt; JSONObject): List&lt;Comment&gt;</ID>
     <ID>ThrowsCount:OpencodeRuntime.kt$OpencodeRuntime$@Throws(Exception::class) fun ensureMuslLibs(context: Context): File</ID>
@@ -311,7 +455,7 @@
     <ID>TooGenericExceptionCaught:ChatOverlay.kt$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:DiagnosticsScreen.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Ipv4Proxy.kt$Ipv4Proxy$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ModelDownloader.kt$ModelDownloader$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MemoryCoreScreen.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MoltbookAlarmReceiver.kt$MoltbookAlarmReceiver$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:MoltbookClient.kt$MoltbookClient$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MoltbookLedger.kt$MoltbookLedger$e: Exception</ID>
@@ -320,6 +464,12 @@
     <ID>TooGenericExceptionCaught:OpencodeRuntime.kt$OpencodeRuntime$e: Exception</ID>
     <ID>TooGenericExceptionCaught:OpencodeServerService.kt$OpencodeServerService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ProcessSupervisor.kt$ProcessSupervisor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Qwen3G4Tts.kt$Qwen3G4Tts$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RuAccentOmograph.kt$RuAccentOmograph$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RuAccentOmograph.kt$RuAccentOmograph.Resolver$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RuAccentOnnx.kt$RuAccentOnnx$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RuAccentPreprocessor.kt$RuAccentPreprocessor$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RuAccentYo.kt$RuAccentYo$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:RuntimeManager.kt$RuntimeManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SupertonicTts.kt$SupertonicTts.Companion$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:TtsSpeaker.kt$TtsSpeaker$t: Throwable</ID>
@@ -329,6 +479,7 @@
     <ID>TooGenericExceptionThrown:VoiceInput.kt$throw RuntimeException("WAV: нет data/не PCM16 (bits=$bits)")</ID>
     <ID>TooGenericExceptionThrown:VoiceInput.kt$throw RuntimeException("не WAV-файл")</ID>
     <ID>TooManyFunctions:AudioTrackPlayer.kt$AudioTrackPlayer</ID>
+    <ID>TooManyFunctions:ChatInput.kt$org.opencode.mobile.ui.chat.ChatInput.kt</ID>
     <ID>TooManyFunctions:DiagnosticsScreen.kt$org.opencode.mobile.ui.DiagnosticsScreen.kt</ID>
     <ID>TooManyFunctions:ModelDownloader.kt$ModelDownloader</ID>
     <ID>TooManyFunctions:MoltbookClient.kt$MoltbookClient</ID>
@@ -338,28 +489,22 @@
     <ID>TooManyFunctions:MoltbookWatchdog.kt$MoltbookWatchdog</ID>
     <ID>TooManyFunctions:MoltbookWitness.kt$MoltbookWitness</ID>
     <ID>TooManyFunctions:OpencodeServerService.kt$OpencodeServerService : Service</ID>
+    <ID>TooManyFunctions:Qwen3G4Tts.kt$Qwen3G4Tts</ID>
+    <ID>TooManyFunctions:RuAccentPreprocessor.kt$RuAccentPreprocessor</ID>
     <ID>TooManyFunctions:RuntimeManager.kt$RuntimeManager</ID>
+    <ID>TooManyFunctions:Vad.kt$Vad</ID>
+    <ID>TooManyFunctions:VoicePanels.kt$org.opencode.mobile.ui.chat.VoicePanels.kt</ID>
     <ID>TooManyFunctions:WhisperTranscribeService.kt$WhisperTranscribeService$Companion</ID>
     <ID>TooManyFunctions:sherpa_OfflineRecognizer.kt$OfflineRecognizer</ID>
+    <ID>TooManyFunctions:sherpa_OnlineRecognizer.kt$OnlineRecognizer</ID>
+    <ID>TooManyFunctions:sherpa_OnlineStream.kt$OnlineStream</ID>
     <ID>TooManyFunctions:sherpa_Tts.kt$OfflineTts</ID>
     <ID>UnusedParameter:AudioTrackPlayer.kt$AudioTrackPlayer$t: AudioTrack</ID>
     <ID>UnusedParameter:Workspace.kt$Workspace$context: Context</ID>
     <ID>UnusedParameter:sherpa_Tts.kt$dictDir: String</ID>
     <ID>UnusedPrivateMember:MainActivity.kt$@Composable private fun ControlBar(status: OpencodeServerService.ServerStatus)</ID>
-    <ID>UnusedPrivateProperty:GaugeSettings.kt$val currentArgb = palette.getColor(key)</ID>
     <ID>UseCheckOrError:AudioTrackPlayer.kt$AudioTrackPlayer$throw IllegalStateException("AudioTrack не инициализирован")</ID>
     <ID>UseCheckOrError:AudioTrackPlayer.kt$AudioTrackPlayer$throw IllegalStateException("AudioTrack: getMinBufferSize вернул $minBuf")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("${dest.name}: SHA-256 не сошёлся после fallback-переноса — файл не тот")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("${dest.name}: файл не на месте после переноса (${dest.length()} != $done)")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("HTTP $code при скачивании ${dest.name}")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("SHA-256 не посчитался для ${tmp.name} — файл не читается")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("не удалось перенести ${dest.name} в финальное имя")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("размер не сошёлся: $done != $expected")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("сервер вернул HTML вместо модели $label (error page?) — проверь сеть/URL")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("сервер вернул HTML/текст вместо модели $label (content-type=$ct) — проверь сеть/URL")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("сервер не отдал Content-Length для ${dest.name} — не могу гарантировать целостность")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("сервер отдал не модель (нет GGML-magic) для $label — файл очищен, попробуй ещё раз")</ID>
-    <ID>UseCheckOrError:ModelDownloader.kt$ModelDownloader$throw IllegalStateException("файл оборван: $done байт (min=$minBytes)")</ID>
     <ID>UseCheckOrError:OpencodeRuntime.kt$OpencodeRuntime$throw IllegalStateException("musl lib $neededName not materialized")</ID>
     <ID>UseCheckOrError:OpencodeRuntime.kt$OpencodeRuntime$throw IllegalStateException("musl lib $neededName: tmp rename failed")</ID>
     <ID>UseCheckOrError:OpencodeRuntime.kt$OpencodeRuntime$throw IllegalStateException("musl lib $srcName missing in nativeLibraryDir")</ID>
