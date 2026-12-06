@@ -287,6 +287,35 @@ function setsDiffer(a, b) {
   return false;
 }
 
+// Противоречие — это спор о ТОМ ЖЕ, а не любые две записи об одном понятии.
+// Общее специфичное понятие (модель) + другие числа ловит и серию замеров
+// «Qwen3-TTS в трёх конфигурациях»: числа разные, тема одна. Поэтому без
+// явного слота требуем ещё и лексического пересечения текстов: у настоящего
+// конфликта («лимит 60» vs «лимит 85») слова почти те же, у соседних фактов —
+// нет. На живой базе 18 ложных пар дали Jaccard ≤0.16, настоящие — ~0.5+.
+const CONTRADICTION_MIN_SIM = 0.35;
+function wordSet(text) {
+  return new Set(String(text || "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter((t) => t.length >= 3 && !/^\d+$/u.test(t)));
+}
+function wordJaccard(a, b) {
+  const A = wordSet(a);
+  const B = wordSet(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const t of A) if (B.has(t)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+function rowLayer(row) {
+  const explicit = normalizeLayer(row && row.layer);
+  if (explicit) return explicit;
+  if (!row || (!row.type && !row.tags)) return "";
+  return memoryLayer(row);
+}
+
 // Возвращает id предложений, а не меняет записи. topic_key — явный слот;
 // без него работает консервативный сигнал: общее специфичное понятие
 // (модель/железо/идентификатор) + изменившееся число, модель или отрицание.
@@ -299,7 +328,7 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
   const max = Math.max(1, Math.min(Number(opts.max) || 3, 8));
   let rows;
   try {
-    rows = DB.prepare(`SELECT id, content, topic_key, slot_value, created
+    rows = DB.prepare(`SELECT id, content, topic_key, slot_value, created, type, tags
       FROM memories WHERE id<>? AND (superseded_by IS NULL OR superseded_by='')
       ORDER BY created DESC LIMIT 400`).all(id);
   } catch { return []; } // старая БД без колонок слота — детектор молчит
@@ -311,9 +340,18 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
   const qNums = numberTokens(content);
   const qModels = new Set(qEnts.filter((e) => e.kind === "model").map((e) => e.id));
   const qNeg = NEG_RE.test(content);
+  // Событие — снимок «что произошло тогда», а не версия истины: два отчёта о
+  // разных сборках не спорят. Слой судим только когда он известен: у
+  // минимальной записи (id+content) type/tags пусты, и memoryLayer вернул бы
+  // episodic по умолчанию — молчать из-за этого нельзя.
+  const qLayer = rowLayer(row);
+  const qCreated = Number(row && row.created) || at;
   const found = [];
   for (const r of rows) {
     if (found.length >= max) break;
+    // Старую версию не предлагаем против новой: иначе каждый проход плодит
+    // зеркальную пару A→B и B→A.
+    if (Number(r.created) > qCreated) continue;
     const oldText = String(r.content || "");
     const oldSlot = String(r.slot_value || "").trim();
     let reason = "";
@@ -328,6 +366,11 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
       const oldEnts = extractEntities(oldText, { limit: 24 });
       const shared = oldEnts.filter((e) => SPECIFIC_KINDS.has(e.kind) && qEntIds.has(e.id));
       if (!shared.length) continue;
+      // Та же тема? Без явного слота одно общее понятие ещё не спор:
+      // два замера одной модели с разными числами — соседние факты, не версии.
+      if (wordJaccard(oldText, content) < CONTRADICTION_MIN_SIM) continue;
+      // Эпизодические отчёты описывают ход событий, а не конкурирующие истины.
+      if (qLayer === "episodic" || rowLayer(r) === "episodic") continue;
       const oldNums = numberTokens(oldText);
       const oldModels = new Set(oldEnts.filter((e) => e.kind === "model").map((e) => e.id));
       const numsChanged = setsDiffer(oldNums, qNums);
@@ -575,6 +618,35 @@ export function memoryLayer(row) {
   return "episodic";
 }
 
+// Единая адресация (соглашение mem://): один язык для scope/UI/графа.
+// Не меняет id в БД — только выводит стабильный URI поверх существующих полей.
+export function memoryUri(kind, rowOrValue = {}) {
+  const v = (rowOrValue && typeof rowOrValue === "object") ? rowOrValue : { id: rowOrValue };
+  const enc = (s) => encodeURIComponent(String(s || "").trim());
+  if (kind === "resource") {
+    const p = String((typeof rowOrValue === "string" ? rowOrValue : (v.path || v.source || v.id)) || "").trim().replace(/^\/+/, "");
+    return p ? `mem://resource/${p.split("/").map((x) => encodeURIComponent(x)).join("/")}` : "mem://resource/";
+  }
+  if (kind === "memory") {
+    const layer = normalizeLayer(v.layer) || memoryLayer(v);
+    const project = String(v.project || "_").trim() || "_";
+    const id = String(v.id || "").trim();
+    return `mem://memory/${layer}/${enc(project)}/${enc(id)}`;
+  }
+  if (kind === "entity") {
+    const raw = String(v.id || "");
+    const m = raw.match(/^ent:([^:]+):(.+)$/);
+    const ek = String(v.kind || v.entity_kind || (m ? m[1] : "entity")).trim() || "entity";
+    const name = String(v.name || v.entity_name || (m ? m[2] : raw)).trim();
+    return `mem://entity/${enc(ek)}/${enc(name)}`;
+  }
+  if (kind === "skill") {
+    const name = String(v.name || v.id || (typeof rowOrValue === "string" ? rowOrValue : "")).trim();
+    return `mem://skill/${enc(name)}`;
+  }
+  return "";
+}
+
 export function memoryImportance(DB, row, opts = {}) {
   const now = Number.isFinite(opts.now) ? Number(opts.now) : Date.now();
   const tier = normalizeTier(row && row.tier);
@@ -791,7 +863,9 @@ export function memoryState(DB, opts = {}) {
     const layer = memoryLayer(r);
     layerCounts[layer]++;
     sections[key].push({
-      id: r.id, content: r.content, type: r.type, tier: normalizeTier(r.tier), layer,
+      id: r.id,
+      uri: memoryUri("memory", { ...r, layer }),
+      content: r.content, type: r.type, tier: normalizeTier(r.tier), layer,
       topic_key: r.topic_key || "", provenance: r.provenance, created: r.created,
     });
   }
@@ -806,6 +880,25 @@ export function memoryState(DB, opts = {}) {
   const scan = [...memRows.map((r) => r.content), ...facts.map((f) => f.content)].join("\n");
   for (const m of String(scan).matchAll(/[\wА-Яа-яЁё./-]+\.md/g)) files.add(m[0]);
 
+  // Явное разделение (OpenViking-паттерн): Resources / Memories / Skills.
+  const resources = [...files].map((p) => ({ path: p, uri: memoryUri("resource", p) }));
+  const memoriesGroup = { semantic: [], episodic: [] };
+  const skillsGroup = [];
+  for (const k of Object.keys(sections)) {
+    for (const r of sections[k]) {
+      const item = { ...r, section: k };
+      if (r.layer === "procedural") skillsGroup.push(item);
+      else if (r.layer === "semantic") memoriesGroup.semantic.push(item);
+      else memoriesGroup.episodic.push(item);
+    }
+  }
+  // Факты — семантическая память (временные), показываем отдельно, но тоже в memories.
+  const factItems = facts.map((f) => ({
+    ...f,
+    uri: String(f.id || "").startsWith("fact:") ? `mem://memory/semantic/${encodeURIComponent(project || "_")}/${encodeURIComponent(f.id)}` : memoryUri("memory", { ...f, layer: "semantic", project }),
+    layer: "semantic",
+  }));
+
   // 5. Компактный текст: агент читает его первым, JSON остаётся для отладки.
   const lines = [];
   lines.push(`СОСТОЯНИЕ: ${entityText || project || "последние записи"}`);
@@ -819,15 +912,12 @@ export function memoryState(DB, opts = {}) {
     lines.push("", label + ":");
     for (const r of rows) lines.push("- " + fmt(r));
   };
-  push(STATE_LABELS.facts, facts, (f) => `${f.content} [${f.topic_key || "без слота"}]`);
-  push(STATE_LABELS.decisions, sections.decisions, (r) => `${r.content} [${r.tier}]`);
-  push(STATE_LABELS.tasks, sections.tasks, (r) => r.content);
-  push(STATE_LABELS.constraints, sections.constraints, (r) => r.content);
-  push(STATE_LABELS.knowledge, sections.knowledge, (r) => r.content);
-  push(STATE_LABELS.events, sections.events, (r) => r.content);
+  push("Resources", resources, (r) => `${r.uri}`);
+  push("Memories · semantic", [...factItems, ...memoriesGroup.semantic], (r) => `${r.content || r.id} [${r.topic_key || r.tier || "без слота"}]`);
+  push("Memories · episodic", memoriesGroup.episodic, (r) => `${r.content} [${r.tier || "working"}]`);
+  push("Skills/Procedures", skillsGroup, (r) => `${r.content} [${r.tier || "working"}]`);
   push(STATE_LABELS.relations, relations, (r) => `${r.source_name} —${r.relation}→ ${r.target_name}`);
   push(STATE_LABELS.contradictions, contradictions, (p) => `${p.evidence || p.id} [${p.topic_key || "общий"}]`);
-  if (files.size) push(STATE_LABELS.files, [...files], (f) => f);
   const text = lines.join("\n").slice(0, budget * 4);
 
   return {
@@ -839,13 +929,18 @@ export function memoryState(DB, opts = {}) {
       tasks: sections.tasks.length, constraints: sections.constraints.length,
       knowledge: sections.knowledge.length, events: sections.events.length,
       relations: relations.length, contradictions: contradictions.length, files: files.size,
+      resources: resources.length, skills: skillsGroup.length,
+      memories: memoriesGroup.semantic.length + memoriesGroup.episodic.length + factItems.length,
       layers: layerCounts,
     },
-    facts,
+    facts: factItems,
     ...sections,
     relations,
     contradictions,
     files: [...files],
+    resources,
+    memories: memoriesGroup,
+    skills: skillsGroup,
     policy: policyLine,
     text,
   };
@@ -1348,7 +1443,13 @@ export function graphSnapshot(DB, limit = 200) {
     nodes.add(r.target);
     return { from: r.source, to: r.target, relation: r.relation || "related" };
   });
-  return { nodes: [...nodes].sort(), edges };
+  // Сколько всего, а не только в срезе: карта рисует limit рёбер, и без этих
+  // чисел подпись «связей 200» читалась как «в памяти всего 200 связей».
+  const totalEdges = DB.prepare("SELECT COUNT(*) c FROM graph").get().c;
+  const totalNodes = DB.prepare(
+    "SELECT COUNT(*) c FROM (SELECT source AS n FROM graph UNION SELECT target AS n FROM graph)",
+  ).get().c;
+  return { nodes: [...nodes].sort(), edges, total_nodes: totalNodes, total_edges: totalEdges };
 }
 
 export function followThread(DB, node, depth = 2) {
@@ -1424,7 +1525,7 @@ export function approve(DB, id, approvedBy = "operator", reason = "", opts = {})
   if (gateOn && !gateGold.length) throw new Error("approve gate: gold required");
   const gateBaseline = gateOn
     ? (Number.isFinite(opts.baseline) ? Number(opts.baseline)
-      : runBench(DB, gateSuite + "-pre", heldoutSubset(gateGold), { scope: opts.scope }).recall5)
+      : runBench(DB, gateSuite + "-pre", heldoutSubset(gateGold), { scope: opts.scope, index_sha: opts.index_sha }).recall5)
     : null;
 
   const auditId = `audit-${sha256(id + Date.now()).slice(0, 16)}`;
@@ -1494,6 +1595,7 @@ function withApproveGate(DB, applied, gateOn, suite, gold, baseline, opts) {
     maxDrop,
     autoRollback: opts.autoRollback === true,
     audit_id: applied.audit_id,
+    index_sha: opts.index_sha,
   });
   return { ...applied, gate };
 }
@@ -1785,7 +1887,7 @@ export function runProposalPass(DB, opts = {}) {
     `).all();
     for (const t of topics) {
       const newest = DB.prepare(`
-        SELECT id, content, topic_key, slot_value FROM memories
+        SELECT id, content, topic_key, slot_value, type, tags FROM memories
         WHERE topic_key = ? AND (superseded_by IS NULL OR superseded_by = '')
         ORDER BY created DESC LIMIT 1
       `).get(t.topic_key);
@@ -2254,7 +2356,10 @@ export function runBench(DB, suite, gold, opts = {}) {
     }
   }
   const n = Math.max(1, gold.length);
-  const sha = indexSha(DB);
+  // Ключ замера — подпись контейнера (доки + версия чанкера), если вызывающий
+  // её передал: иначе замер писался под sha содержимого, а кэш гейта искал по
+  // контейнеру, и после смены чанкера gate после рестарта оставался null.
+  const sha = String((opts && opts.index_sha) || "") || indexSha(DB);
   const maxDrop = gateTolerance(n, opts.maxDrop);
   // Gate сравнивает только тот же suite на том же индексе. Раньше брался
   // MAX(recall5) по всей таблице: holdout (4 вопроса) и temporal-замеры

@@ -287,6 +287,35 @@ function setsDiffer(a, b) {
   return false;
 }
 
+// Противоречие — это спор о ТОМ ЖЕ, а не любые две записи об одном понятии.
+// Общее специфичное понятие (модель) + другие числа ловит и серию замеров
+// «Qwen3-TTS в трёх конфигурациях»: числа разные, тема одна. Поэтому без
+// явного слота требуем ещё и лексического пересечения текстов: у настоящего
+// конфликта («лимит 60» vs «лимит 85») слова почти те же, у соседних фактов —
+// нет. На живой базе 18 ложных пар дали Jaccard ≤0.16, настоящие — ~0.5+.
+const CONTRADICTION_MIN_SIM = 0.35;
+function wordSet(text) {
+  return new Set(String(text || "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter((t) => t.length >= 3 && !/^\d+$/u.test(t)));
+}
+function wordJaccard(a, b) {
+  const A = wordSet(a);
+  const B = wordSet(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const t of A) if (B.has(t)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+function rowLayer(row) {
+  const explicit = normalizeLayer(row && row.layer);
+  if (explicit) return explicit;
+  if (!row || (!row.type && !row.tags)) return "";
+  return memoryLayer(row);
+}
+
 // Возвращает id предложений, а не меняет записи. topic_key — явный слот;
 // без него работает консервативный сигнал: общее специфичное понятие
 // (модель/железо/идентификатор) + изменившееся число, модель или отрицание.
@@ -299,7 +328,7 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
   const max = Math.max(1, Math.min(Number(opts.max) || 3, 8));
   let rows;
   try {
-    rows = DB.prepare(`SELECT id, content, topic_key, slot_value, created
+    rows = DB.prepare(`SELECT id, content, topic_key, slot_value, created, type, tags
       FROM memories WHERE id<>? AND (superseded_by IS NULL OR superseded_by='')
       ORDER BY created DESC LIMIT 400`).all(id);
   } catch { return []; } // старая БД без колонок слота — детектор молчит
@@ -311,9 +340,18 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
   const qNums = numberTokens(content);
   const qModels = new Set(qEnts.filter((e) => e.kind === "model").map((e) => e.id));
   const qNeg = NEG_RE.test(content);
+  // Событие — снимок «что произошло тогда», а не версия истины: два отчёта о
+  // разных сборках не спорят. Слой судим только когда он известен: у
+  // минимальной записи (id+content) type/tags пусты, и memoryLayer вернул бы
+  // episodic по умолчанию — молчать из-за этого нельзя.
+  const qLayer = rowLayer(row);
+  const qCreated = Number(row && row.created) || at;
   const found = [];
   for (const r of rows) {
     if (found.length >= max) break;
+    // Старую версию не предлагаем против новой: иначе каждый проход плодит
+    // зеркальную пару A→B и B→A.
+    if (Number(r.created) > qCreated) continue;
     const oldText = String(r.content || "");
     const oldSlot = String(r.slot_value || "").trim();
     let reason = "";
@@ -328,6 +366,11 @@ export function detectMemoryContradictions(DB, row, opts = {}) {
       const oldEnts = extractEntities(oldText, { limit: 24 });
       const shared = oldEnts.filter((e) => SPECIFIC_KINDS.has(e.kind) && qEntIds.has(e.id));
       if (!shared.length) continue;
+      // Та же тема? Без явного слота одно общее понятие ещё не спор:
+      // два замера одной модели с разными числами — соседние факты, не версии.
+      if (wordJaccard(oldText, content) < CONTRADICTION_MIN_SIM) continue;
+      // Эпизодические отчёты описывают ход событий, а не конкурирующие истины.
+      if (qLayer === "episodic" || rowLayer(r) === "episodic") continue;
       const oldNums = numberTokens(oldText);
       const oldModels = new Set(oldEnts.filter((e) => e.kind === "model").map((e) => e.id));
       const numsChanged = setsDiffer(oldNums, qNums);
@@ -1482,7 +1525,7 @@ export function approve(DB, id, approvedBy = "operator", reason = "", opts = {})
   if (gateOn && !gateGold.length) throw new Error("approve gate: gold required");
   const gateBaseline = gateOn
     ? (Number.isFinite(opts.baseline) ? Number(opts.baseline)
-      : runBench(DB, gateSuite + "-pre", heldoutSubset(gateGold), { scope: opts.scope }).recall5)
+      : runBench(DB, gateSuite + "-pre", heldoutSubset(gateGold), { scope: opts.scope, index_sha: opts.index_sha }).recall5)
     : null;
 
   const auditId = `audit-${sha256(id + Date.now()).slice(0, 16)}`;
@@ -1552,6 +1595,7 @@ function withApproveGate(DB, applied, gateOn, suite, gold, baseline, opts) {
     maxDrop,
     autoRollback: opts.autoRollback === true,
     audit_id: applied.audit_id,
+    index_sha: opts.index_sha,
   });
   return { ...applied, gate };
 }
@@ -1843,7 +1887,7 @@ export function runProposalPass(DB, opts = {}) {
     `).all();
     for (const t of topics) {
       const newest = DB.prepare(`
-        SELECT id, content, topic_key, slot_value FROM memories
+        SELECT id, content, topic_key, slot_value, type, tags FROM memories
         WHERE topic_key = ? AND (superseded_by IS NULL OR superseded_by = '')
         ORDER BY created DESC LIMIT 1
       `).get(t.topic_key);
@@ -2312,7 +2356,10 @@ export function runBench(DB, suite, gold, opts = {}) {
     }
   }
   const n = Math.max(1, gold.length);
-  const sha = indexSha(DB);
+  // Ключ замера — подпись контейнера (доки + версия чанкера), если вызывающий
+  // её передал: иначе замер писался под sha содержимого, а кэш гейта искал по
+  // контейнеру, и после смены чанкера gate после рестарта оставался null.
+  const sha = String((opts && opts.index_sha) || "") || indexSha(DB);
   const maxDrop = gateTolerance(n, opts.maxDrop);
   // Gate сравнивает только тот же suite на том же индексе. Раньше брался
   // MAX(recall5) по всей таблице: holdout (4 вопроса) и temporal-замеры

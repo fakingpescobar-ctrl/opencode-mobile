@@ -386,6 +386,17 @@ let coreIndex = null;
 let autoGateResult = null;
 let autoGateSha = "";
 
+// Индекс живёт в двух подписях: контейнер (доки + версия чанкера) и содержимое
+// (только sha доков). Бенч по умолчанию писал замеры под содержимым, а кэш
+// гейта искал по контейнеру — после 148-й они разошлись, и gate после рестарта
+// молча оставался null. Теперь ключ один: подпись контейнера.
+function benchIndexSha() {
+  try {
+    const idx = ensureCoreIndex();
+    return String((idx && idx.index_sha) || "") || indexSha(DB);
+  } catch { return indexSha(DB); }
+}
+
 function maybeAutoGate(stat) {
   const sha = String((coreIndex && coreIndex.index_sha) || "");
   if (!sha || autoGateSha === sha) return;
@@ -394,9 +405,8 @@ function maybeAutoGate(stat) {
     || (Array.isArray(stat.bootstrapped) && stat.bootstrapped.length > 0);
   if (!changed) {
     // Процесс перезапустился, а индекс не менялся: autoGateResult живёт в памяти
-    // и пропал, поэтому gate в статистике становился null. Восстанавливаем из
-    // bench_result последний замер ЭТОГО index_sha и честно помечаем его cached:
-    // recall5 известен, сравнение с baseline — нет (baseline не хранится).
+    // и пропал. Восстанавливаем из bench_result замер ЭТОГО index_sha и честно
+    // помечаем его cached: recall5 известен, сравнение с baseline — нет.
     autoGateSha = sha;
     try {
       const row = DB.prepare(`SELECT recall5, mrr, ndcg, at FROM bench_result
@@ -408,11 +418,14 @@ function maybeAutoGate(stat) {
           baseline: null, delta: 0,
           note: "замер этого index_sha из bench_result; baseline не сохранялся",
         };
+        return;
       }
-    } catch { /* bench_result недоступен — gate останется null, как раньше */ }
-    return;
+    } catch { /* bench_result недоступен — меряем ниже */ }
+    // Кэша для этого sha нет (например, замеры старого кода ключевались только
+    // содержимым): один раз меряем сейчас, а не оставляем gate = null.
+  } else {
+    autoGateSha = sha;
   }
-  autoGateSha = sha;
   let gold = [];
   try { gold = coreGold({}); } catch { return; /* нет gold — не изображаем гейт */ }
   if (!gold.length) return;
@@ -421,7 +434,7 @@ function maybeAutoGate(stat) {
     const prev = DB.prepare(`SELECT recall5 FROM bench_result
       WHERE suite='gold-holdout' AND index_sha<>? ORDER BY at DESC LIMIT 1`).get(sha);
     if (prev) baseline = Number(prev.recall5);
-    const gate = runHeldoutGate(DB, "gold", gold, { baseline });
+    const gate = runHeldoutGate(DB, "gold", gold, { baseline, index_sha: sha });
     autoGateResult = { ...gate, index_sha: sha };
     noteBoot(`index gate ${gate.status}: recall5=${gate.recall5} p95=${gate.p95_ms}ms baseline=${gate.baseline}`);
   } catch (e) {
@@ -571,7 +584,7 @@ function coreBench(args) {
   if (String(a.suite || "") === "differential" && !Array.isArray(a.gold)) {
     const cases = differentialGold(DB, a.limit || 96);
     if (!cases.length) throw new Error("differential: нет чанков для генерации кейсов");
-    return { ...runBench(DB, "differential", cases, { scope: a.scope }), generated: cases.length };
+    return { ...runBench(DB, "differential", cases, { scope: a.scope, index_sha: benchIndexSha() }), generated: cases.length };
   }
   const gold = coreGold(a);
   if (a.mode === "adaptive") {
@@ -581,7 +594,7 @@ function coreBench(args) {
   }
   const suite = String(a.suite || "gold");
   if (suite === "temporal") return runTemporalBench(DB, suite, gold, { limit: a.limit || 5 });
-  return runBench(DB, suite, gold, { scope: a.scope });
+  return runBench(DB, suite, gold, { scope: a.scope, index_sha: benchIndexSha() });
 }
 
 // ---- MCP tools ---------------------------------------------------------------
@@ -2055,7 +2068,8 @@ async function callTool(name, args) {
     }
     case "memory_gate": {
       const a = args || {};
-      return runHeldoutGate(DB, a.suite || "core", coreGold(a), a);
+      return runHeldoutGate(DB, a.suite || "core", coreGold(a),
+        Object.assign({}, a, { index_sha: benchIndexSha() }));
     }
     case "memory_map": {
       const a = args || {};

@@ -1377,7 +1377,10 @@ section("11h. Состояние задачи: сборка из связей, �
   truthy(st.facts.some((f) => f.id === "stage-voice"), "факт через граф попал в состояние");
   truthy(st.contradictions.some((p) => p.id === "prop-1"), "открытое противоречие видно");
   truthy(st.counts.facts >= 1 && st.counts.decisions >= 1, "counts заполнены");
-  truthy(/Решения:/.test(st.text) && /Задачи:/.test(st.text), "текст содержит разделы");
+  truthy(/СОСТОЯНИЕ:/.test(st.text), "текст начинается со снимка состояния");
+  truthy(/Memories · (semantic|episodic)/.test(st.text), "текст содержит группу Memories");
+  truthy(st.skills.length === 0 || /Skills\/Procedures/.test(st.text),
+    "Skills-группа в тексте, когда есть procedural");
   truthy(/Нерешённые противоречия:/.test(st.text), "текст содержит противоречия");
   const noQ = core.memoryState(D, {});
   truthy(noQ.counts.facts >= 1, "без запроса состояние не пустое");

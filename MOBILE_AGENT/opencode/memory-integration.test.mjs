@@ -37,7 +37,7 @@ function section(title) { console.log("\n=== " + title + " ==="); }
 const CORE_FILES = [
   "memory-core.js", "memory-adaptive.js", "memory-adaptive-store.js",
   "memory-lemma.js", "memory-index.mjs", "memory-llm.js", "memory-map.js",
-  "russian-stemmer.js",
+  "memory-outline.js", "russian-stemmer.js",
 ];
 
 // ---------------------------------------------------------------- 1. Ассеты
