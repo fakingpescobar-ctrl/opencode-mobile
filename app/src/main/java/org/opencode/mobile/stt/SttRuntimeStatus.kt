@@ -1,5 +1,6 @@
 package org.opencode.mobile.stt
 
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 
@@ -23,8 +24,8 @@ object SttRuntimeStatus {
     ) {
         fun chatLine(): String {
             val sec = audioMs / 1000f
-            val rtfStr = String.format("%.2f", rtf)
-            val secStr = String.format("%.1f", sec)
+            val rtfStr = String.format(Locale.US, "%.2f", rtf)
+            val secStr = String.format(Locale.US, "%.1f", sec)
             val base = "VAD $vadBackend · ${segments}seg · ${secStr}s · load ${loadMs}ms · pass ${passMs}ms · RTF $rtfStr"
             return if (error.isNullOrBlank()) base else "$base · err ${error.take(80)}"
         }

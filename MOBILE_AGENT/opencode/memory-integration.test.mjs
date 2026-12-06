@@ -61,6 +61,31 @@ for (const f of CORE_FILES) {
   eq(Buffer.compare(js, stagedJs), 0, "memory.js: staged копия байт в байт");
 }
 {
+  // Дрейф копий — не гипотеза: 06.12 тестовые копии отставали от shipped-
+  // ассетов, и оба зелёных прогона проверяли не тот код. Этот блок закрывает
+  // разрыв: всё, что уходит в APK, обязано совпадать с тем, что гоняют тесты.
+  section("1b. Shipped-ассеты совпадают с тестовыми копиями");
+  const APP = join(ROOT, "..", "app", "src", "main", "assets", "mcp") + "/";
+  for (const f of CORE_FILES) {
+    const app = readFileSync(APP + f);
+    eq(Buffer.compare(app, readFileSync(CORE + f)), 0,
+      f + ": app == протестированное ядро");
+    eq(Buffer.compare(app, readFileSync(STAGE + f)), 0,
+      f + ": app == staging");
+  }
+  const appJs = readFileSync(APP + "memory.js");
+  eq(Buffer.compare(appJs, readFileSync(join(TMP, "memory.js"))), 0,
+    "memory.js: app == tmp");
+  eq(Buffer.compare(appJs, readFileSync(join(STAGE, "memory.js"))), 0,
+    "memory.js: app == staging");
+  eq(Buffer.compare(readFileSync(APP + "memory-gold.jsonl"),
+    readFileSync(join(ROOT, "memory", "gold.jsonl"))), 0,
+  "memory-gold.jsonl: app == эталон");
+  eq(Buffer.compare(readFileSync(APP + "gold-temporal.jsonl"),
+    readFileSync(join(ROOT, "memory", "gold-temporal.jsonl"))), 0,
+  "gold-temporal.jsonl: app == эталон");
+}
+{
   // Сид приложения: единственный AGENTS.md без отдельного ПРАВИЛА.md и с
   // авто-политикой. Иначе новый пользователь получает устаревшую инструкцию.
   const appDir = join(ROOT, "..", "app", "src", "main", "assets", "agent");

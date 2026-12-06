@@ -32,8 +32,6 @@ internal object RuAccentOnnx {
         env ?: OrtEnvironment.getEnvironment().also { env = it }
     }
 
-    private fun hasFile(dir: File, name: String): Boolean = File(dir, name).isFile
-
     private fun closeQuietly(closeable: AutoCloseable?) {
         try { closeable?.close() } catch (_: Throwable) {}
     }
@@ -46,7 +44,6 @@ internal object RuAccentOnnx {
         private val unkId: Int,
         private val clsId: Int,
         private val sepId: Int,
-        private val padId: Int,
     ) : AutoCloseable {
         data class WordMark(val start: Int, val end: Int, val word: String, val label: String, val score: Float)
 
@@ -208,13 +205,12 @@ internal object RuAccentOnnx {
             val unk = vocab["[UNK]"] ?: 1
             val cls = vocab["[CLS]"] ?: 2
             val sep = vocab["[SEP]"] ?: 3
-            val pad = vocab["[PAD]"] ?: 0
             val opts = OrtSession.SessionOptions().apply {
                 setIntraOpNumThreads(2)
                 setInterOpNumThreads(1)
             }
             val session = env().createSession(model.absolutePath, opts)
-            val loaded = StressUsage(session, vocab, unk, cls, sep, pad)
+            val loaded = StressUsage(session, vocab, unk, cls, sep)
             stressUsage = loaded
             Log.i(TAG, "stress_usage_predictor loaded (vocab=${vocab.size})")
             return loaded

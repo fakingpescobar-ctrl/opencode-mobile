@@ -109,7 +109,11 @@ internal object RuAccentYo {
                 var end = chars.size
                 var curId: Int? = null
                 while (start < end) {
-                    val sub = buildString { if (start > 0) append("##"); append(chars, start, end - start) }
+                    val sub =
+                        buildString {
+                            if (start > 0) append("##")
+                            append(chars, start, end - start)
+                        }
                     val id = vocab[sub]
                     if (id != null) { curId = id; break }
                     end--

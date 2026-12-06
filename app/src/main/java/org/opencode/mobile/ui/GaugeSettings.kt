@@ -45,6 +45,7 @@ import org.opencode.mobile.ui.SMALL
 import org.opencode.mobile.ui.SMALL_LINE
 import org.opencode.mobile.ui.TINY
 import org.opencode.mobile.ui.TINY_LINE
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -172,8 +173,8 @@ private fun ShapeBlock(
             }
             CompactSlider("Высота", shape.heightDp.toFloat(), 6f..20f, 13, { onChange(shape.copy(heightDp = it.toInt())) }, onPersist, "${shape.heightDp}", accent)
             CompactSlider("Сегменты", shape.cells.toFloat(), 40f..120f, 79, { onChange(shape.copy(cells = it.toInt())) }, onPersist, "${shape.cells}", accent)
-            CompactSlider("Зазор", shape.cellGapDp, 0f..2.5f, 24, { onChange(shape.copy(cellGapDp = it)) }, onPersist, String.format("%.2f", shape.cellGapDp), accent)
-            CompactSlider("Наклон", shape.lean, -0.40f..0.40f, 79, { onChange(shape.copy(lean = it)) }, onPersist, String.format("%.2f", shape.lean), accent)
+            CompactSlider("Зазор", shape.cellGapDp, 0f..2.5f, 24, { onChange(shape.copy(cellGapDp = it)) }, onPersist, String.format(Locale.US, "%.2f", shape.cellGapDp), accent)
+            CompactSlider("Наклон", shape.lean, -0.40f..0.40f, 79, { onChange(shape.copy(lean = it)) }, onPersist, String.format(Locale.US, "%.2f", shape.lean), accent)
         }
     }
 }

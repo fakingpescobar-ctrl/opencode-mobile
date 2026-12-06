@@ -422,8 +422,6 @@ internal fun ChatInput86(
                 TextModeField(
                     draft = state.draft,
                     stopping = state.stopping,
-                    levels = state.levels,
-                    listening = state.listening,
                     onDraftChange = { act.onDraftChange(it) },
                     onSend = { act.onSend() },
                     onStop = { act.onStop() },
@@ -547,8 +545,6 @@ private suspend fun PressGestureScope.holdToSpeak(
 private fun RowScope.TextModeField(
     draft: String,
     stopping: Boolean,
-    levels: List<Float>,
-    listening: Boolean,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
