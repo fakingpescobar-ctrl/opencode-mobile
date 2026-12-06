@@ -72,6 +72,34 @@ internal object MemoryWire {
         val p95Ms: Double,
     )
 
+    /** Один элемент outline (L0/L1): источник с заголовками/сущностями. */
+    data class OutlineEntity(
+        val kind: String,
+        val name: String,
+    )
+
+    data class OutlineItem(
+        val path: String,
+        val kind: String,
+        val chunks: Int,
+        val keys: List<String>,
+        val l0: String,
+        val headings: List<String>,
+        val entities: List<OutlineEntity>,
+        val memoryLinks: Int,
+    )
+
+    /** Результат `memory_outline`: дерево источников памяти для обзора. */
+    data class Outline(
+        val depth: String,
+        val totalSources: Int,
+        val totalChunks: Int,
+        val matched: Int,
+        val indexSha: String,
+        val items: List<OutlineItem>,
+        val text: String,
+    )
+
     private const val CONTENT = "content"
     private const val TEXT = "text"
     private const val NOT_JSON = "ответ памяти - не JSON"
@@ -160,6 +188,64 @@ internal object MemoryWire {
             recall5 = gate?.optDouble("recall5", 0.0) ?: 0.0,
             p95Ms = gate?.optDouble("p95_ms", 0.0) ?: 0.0,
         )
+    }
+
+    /** Обзор источников из ответа `memory_outline`. */
+    fun outline(text: String): Outline {
+        val root = parse(text)
+        val array = root.optJSONArray("items")
+        val items =
+            if (array == null) {
+                emptyList()
+            } else {
+                (0 until array.length()).mapNotNull { index -> array.optJSONObject(index)?.let(::outlineItem) }
+            }
+        return Outline(
+            depth = root.optString("depth", "L1"),
+            totalSources = root.optInt("totalSources"),
+            totalChunks = root.optInt("totalChunks"),
+            matched = root.optInt("matched", items.size),
+            indexSha = root.optString("index_sha"),
+            items = items,
+            text = root.optString("text"),
+        )
+    }
+
+    /** Компактная карта из `memory_map` (text=true): сервер отдаёт поле text. */
+    fun mapText(text: String): String {
+        val root = parse(text)
+        val body = root.optString("text")
+        return if (body.isNotBlank()) body else text
+    }
+
+    private fun outlineItem(row: JSONObject): OutlineItem {
+        val keys = stringList(row.optJSONArray("keys"))
+        val headings = stringList(row.optJSONArray("headings"))
+        val entities =
+            row.optJSONArray("entities")?.let { array ->
+                (0 until array.length()).mapNotNull { i ->
+                    val e = array.optJSONObject(i) ?: return@mapNotNull null
+                    val name = e.optString("name")
+                    if (name.isBlank()) return@mapNotNull null
+                    OutlineEntity(kind = e.optString("kind"), name = name)
+                }
+            } ?: emptyList()
+        return OutlineItem(
+            path = row.optString("path"),
+            kind = row.optString("kind"),
+            chunks = row.optInt("chunks"),
+            keys = keys,
+            l0 = row.optString("l0"),
+            headings = headings,
+            entities = entities,
+            memoryLinks = row.optInt("memory_links"),
+        )
+    }
+
+    private fun stringList(array: org.json.JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        return (0 until array.length())
+            .mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }
     }
 
     private fun edgeList(root: JSONObject): List<Edge> {

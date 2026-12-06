@@ -20,7 +20,7 @@ import {
   runStateBench,
   memoryUtility, runAutoPolicy, lastAutoReport,
 } from "./memory-core.js";
-import { bootContainer, relockManifest } from "./memory-index.mjs";
+import { bootContainer, relockManifest, sha256 } from "./memory-index.mjs";
 import {
   confidenceOf, conceptThread, learnFromFeedback, adaptivePack, runAdaptiveBench,
 } from "./memory-adaptive.js";
@@ -31,6 +31,7 @@ import { recordSignalCandidate, goldSha } from "./memory-adaptive-store.js";
 import {
   buildMemoryMap, mapText, minePatterns, suggestSources, observeSignal, signalPolicy,
 } from "./memory-map.js";
+import { memoryOutline } from "./memory-outline.js";
 // Локальная LLM как сопроцессор памяти: авто-старт, точечный поиск поверх
 // кандидатов ядра, честный откат на детерминированный топ. Никаких записей.
 import { initLlm, llmStatus, llmSearch } from "./memory-llm.js";
@@ -480,7 +481,7 @@ function corePack(args) {
   let extraHits = [];
   if (a.memories !== false) {
     try {
-      extraHits = recall({ query, limit: 4, project: a.project }).results
+      extraHits = recall({ query, limit: 4, project: a.project, layer: a.layer }).results
         // Если слова запроса нет в словаре записей, recall отдаёт «последние»
         // с score=1 и без similarity. В пак такое тащить нельзя: это не ответ,
         // а просто свежие записи. Берём только реальное лексическое совпадение.
@@ -618,6 +619,8 @@ const memoryTools = [
     "include_superseded=true.",
     inputSchema: { type: "object", properties: {
       query: { type: "string" }, limit: { type: "number" }, project: { type: "string" }, type: { type: "string" },
+      layer: { type: "string", enum: ["semantic", "episodic", "procedural"],
+        description: "Only return records of this memory layer. Omit for all layers." },
       include_superseded: { type: "boolean", description: "Also return records that were superseded. Default false." },
       include_archived: { type: "boolean", description: "Also return records with tier=archived. Default false." },
       trust: { type: "string", description: "own | operator | external | unknown | trusted | untrusted, or an exact source" } },
@@ -637,6 +640,8 @@ const memoryTools = [
     "Superseded records are hidden unless include_superseded=true. " +
     "Returns the apply rule with the rows so the caller cannot forget it.",
     inputSchema: { type: "object", properties: { limit: { type: "number" }, project: { type: "string" }, type: { type: "string" },
+      layer: { type: "string", enum: ["semantic", "episodic", "procedural"],
+        description: "Only list records of this memory layer. Omit for all layers." },
       include_superseded: { type: "boolean", description: "Also return records that were superseded. Default false." },
       include_archived: { type: "boolean", description: "Also return records with tier=archived. Default false." },
       trust: { type: "string", description: "own | operator | external | unknown | trusted | untrusted, or an exact source" } } } },
@@ -671,6 +676,7 @@ const memoryTools = [
     inputSchema: { type: "object", properties: {
       query: { type: "string" }, budgetTokens: { type: "number" }, limit: { type: "number" },
       scope: { type: ["string", "array"], items: { type: "string" } },
+      layer: { type: "string", enum: ["semantic", "episodic", "procedural"], description: "Фильтр разговорного слоя памяти (memories), если нужен только semantic/episodic/procedural." },
       as_of: { type: "number" }, facts: { type: "boolean" }, refresh: { type: "boolean" },
       mode: { type: "string", enum: ["legacy", "v4", "rrf", "wave2", "l0", "wave4"], description: "legacy — эталонный fallback; v4 — utility+evidence; rrf — fused ranks; wave2 — явный UCB; l0 — entity-алиасы поверх legacy; wave4 — l0 + диверсификация топ-5 (один чанк на источник)" } }, required: ["query"] } },
   { name: "memory_recall_doc", description: " Топ чанков рабочей памяти с полными весами и пояснением why. Без LLM, без эмбеддингов, на FTS5 + леммах + графе. scope ограничивает kind (rule/state/journal/path/catalog/advice/doc).",
@@ -711,6 +717,19 @@ const memoryTools = [
       kind: { type: "string", enum: ["doc", "fact"] }, topic_key: { type: "string" },
       valid_from: { type: "number" }, confidence: { type: "number" },
       reason: { type: "string" }, links: { type: "array" } }, required: ["content"] } },
+  { name: "memory_commit_session", description: " Упаковать дельту сессии в staged-память одним вызовом: собирает компактный markdown (Summary/Decisions/Facts/Lessons/Next), создаёт ОДНУ staged-запись со стабильным id по content+project+topic_key и возвращает её. Staged only, no auto-approve: ничего не попадает в memories без явного memory_approve оператора.",
+    inputSchema: { type: "object", properties: {
+      summary: { type: "string", description: "Коротко: что сделано (обязательно)." },
+      decisions: { type: "array", items: { type: "string" } },
+      facts: { type: "array", items: { type: "string" } },
+      lessons: { type: "array", items: { type: "string" } },
+      next_steps: { type: "array", items: { type: "string" } },
+      project: { type: "string" }, topic_key: { type: "string" },
+      tags: { type: "array", items: { type: "string" } },
+      links: { type: "array" },
+      provenance: { type: "string", description: "Default own-runtime." },
+      kind: { type: "string", enum: ["doc", "fact"], description: "Default doc; fact requires topic_key." } },
+      required: ["summary"] } },
   { name: "memory_approve", description: " Применить staged-запись: создать audit-запись и снимок для отката. approved_by обязателен и сверяется с MCP_OPERATOR_ID. Внешний/unknown provenance требует externalApproval=true. held-out gate включён по умолчанию (gold из ассетов); gate=false — явный обход, при регрессе >maxDrop с autoRollback=true откат по audit_id.",
     inputSchema: { type: "object", properties: {
       id: { type: "string" }, approved_by: { type: "string" }, reason: { type: "string" },
@@ -768,6 +787,14 @@ const memoryTools = [
     inputSchema: { type: "object", properties: {
       mine: { type: "boolean" }, text: { type: "boolean" }, limit: { type: "number" },
       keys: { type: "number" }, minCount: { type: "number" }, top: { type: "number" } } } },
+  { name: "memory_outline", description: " Детерминированный L0/L1/L2-обзор памяти (без LLM): L0 — одна строка на источник (что это и о чём), L1 — структура (заголовки/якоря/связанные сущности), L2 — полный контент через memory_recall_doc/memory_pack. Используй перед глубоким чтением, чтобы сэкономить токены. Стабилен при том же индексе.",
+    inputSchema: { type: "object", properties: {
+      entity: { type: "string", description: "Понятие/проект/тема для фильтра." },
+      project: { type: "string", description: "Фильтр по проекту/пути." },
+      path: { type: "string", description: "Фильтр по пути источника." },
+      depth: { type: "string", enum: ["L0", "L1"], description: "L0 — только одна строка на источник, L1 — плюс заголовки/якоря/сущности." },
+      limit: { type: "number" }, headings: { type: "number" }, keys: { type: "number" },
+      budgetTokens: { type: "number" } } } },
   { name: "memory_suggest", description: " Подсказка источников по выученным закономерностям (термин -> источник). Opt-in: на ранжирование ядра не влияет.",
     inputSchema: { type: "object", properties: {
       query: { type: "string" }, limit: { type: "number" } }, required: ["query"] } },
@@ -1619,6 +1646,7 @@ function recall(args) {
   const wantTrust = String(args.trust || args.provenance || "");
   const includeSuperseded = args.include_superseded === true || args.include_superseded === "true";
   const includeArchived = args.include_archived === true || args.include_archived === "true";
+  const wantLayer = normalizeLayer(args.layer);
   const now = Date.now();
   const qv = embed(q, project);
   const all = DB.prepare(
@@ -1635,7 +1663,8 @@ function recall(args) {
   const filtered = shapeRows(scanned)
     .filter(r => includeSuperseded || !r.superseded_by)
     .filter(r => includeArchived || r.tier !== "archived")
-    .filter(r => matchesTrust(r.provenance, wantTrust));
+    .filter(r => matchesTrust(r.provenance, wantTrust))
+    .filter(r => !wantLayer || r.layer === wantLayer);
   if (!Object.keys(qv).length) {
     const ordered = filtered.slice().sort((a, b) => (b.created || 0) - (a.created || 0));
     return {
@@ -1666,6 +1695,7 @@ function list(args) {
   const wantTrust = String(args.trust || args.provenance || "");
   const includeSuperseded = args.include_superseded === true || args.include_superseded === "true";
   const includeArchived = args.include_archived === true || args.include_archived === "true";
+  const wantLayer = normalizeLayer(args.layer);
   const rows = DB.prepare(
     `SELECT id,content,type,tags,project,created,provenance,modality,doubt,topic_key,slot_value,tier,layer,superseded_by FROM memories
      WHERE (?1 = '' OR project = ?1) AND (?2 = '' OR type = ?2)
@@ -1681,11 +1711,52 @@ function list(args) {
   const filtered = shapeRows(scanned)
     .filter(r => includeSuperseded || !r.superseded_by)
     .filter(r => includeArchived || r.tier !== "archived")
-    .filter(r => matchesTrust(r.provenance, wantTrust));
+    .filter(r => matchesTrust(r.provenance, wantTrust))
+    .filter(r => !wantLayer || r.layer === wantLayer);
   return {
     memories: filtered.slice(0, limit),
     apply_rule: APPLY_RULE,
     scan_truncated: scanTruncated,
+  };
+}
+
+function commitSession(args) {
+  const a = args || {};
+  const summary = String(a.summary || "").trim();
+  const project = String(a.project || "").trim();
+  const topicKey = String(a.topic_key || "").trim();
+  const kind = a.kind === "fact" ? "fact" : "doc";
+  if (kind === "fact" && !topicKey) {
+    throw new Error("memory_commit_session: kind=fact requires topic_key");
+  }
+  // Секции идут в фиксированном порядке, пустые не попадают в текст: один и
+  // тот же набор входа обязан давать один и тот же id, иначе дедуп не работает.
+  const sections = [];
+  if (summary) sections.push("## Summary\n" + summary);
+  const groups = [
+    ["Decisions", a.decisions], ["Facts", a.facts],
+    ["Lessons", a.lessons], ["Next", a.next_steps],
+  ];
+  for (const [title, items] of groups) {
+    const lines = (Array.isArray(items) ? items : [])
+      .map((s) => String(s || "").trim()).filter(Boolean);
+    if (lines.length) sections.push("## " + title + "\n" + lines.map((s) => "- " + s).join("\n"));
+  }
+  const content = sections.join("\n\n");
+  if (!content) throw new Error("memory_commit_session: content is empty (summary/decisions/facts/lessons/next_steps)");
+  const dedup = sha256(content + "\n" + project + "\n" + topicKey);
+  const id = "stage:session:" + dedup.slice(0, 16);
+  // tags принимаются схемой для симметрии с store, но ingest тегов не хранит.
+  const staged = ingest(DB, {
+    content, id, kind, topic_key: topicKey,
+    provenance: String(a.provenance || "own-runtime"),
+    reason: "session-commit",
+    links: Array.isArray(a.links) ? a.links : [],
+  }, { normalizeProvenance, autoApplyable });
+  return {
+    ok: true, staged: true, auto_applyable: staged.auto_applyable,
+    id: staged.id, sha: staged.sha, kind: staged.kind,
+    dedup_key: id, content_preview: content.length > 240 ? content.slice(0, 240) + "…" : content,
   };
 }
 
@@ -1919,6 +1990,7 @@ async function callTool(name, args) {
       return { ...r, ...stat, gate: autoGateResult };
     }
     case "memory_ingest": return ingest(DB, args || {}, { normalizeProvenance, autoApplyable });
+    case "memory_commit_session": return commitSession(args || {});
     case "memory_approve": {
       const a = args || {};
       const who = requireOperator(a.approved_by);
@@ -1991,6 +2063,11 @@ async function callTool(name, args) {
       const map = buildMemoryMap(DB, a);
       if (a.text === true) return { text: mapText(map, a), sha: map.sha, mined };
       return { ...map, mined };
+    }
+    case "memory_outline": {
+      const a = args || {};
+      ensureCoreIndex();
+      return memoryOutline(DB, a);
     }
     case "memory_suggest": {
       const a = args || {};

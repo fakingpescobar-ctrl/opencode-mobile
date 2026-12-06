@@ -196,4 +196,50 @@ class MemoryWireTest {
         assertEquals("pass", index.gateStatus)
         assertEquals(0.833, index.recall5, 0.0001)
     }
+
+    @Test
+    fun `outline разбирает источники заголовки и сущности`() {
+        val text = """
+            {"ok":true,"depth":"L1","totalSources":6,"totalChunks":174,"matched":2,"index_sha":"abc123",
+             "items":[
+               {"path":"MOBILE_AGENT/ХАРНЕС.md","kind":"md","chunks":20,
+                "keys":["memory","pack","android"],
+                "l0":"[md] MOBILE_AGENT/ХАРНЕС.md (20 chunks) | memory pack",
+                "headings":["# Harness","## Build"],
+                "entities":[{"kind":"project","name":"opencode"},{"kind":"concept","name":"memory"}],
+                "memory_links":3},
+               {"path":"README.md","kind":"md","chunks":5,"keys":["build"],"l0":"[md] README.md (5 chunks) | build"}
+             ],
+             "text":"OUTLINE L1: 2/6 sources"}
+        """.trimIndent()
+        val outline = MemoryWire.outline(text)
+        assertEquals("L1", outline.depth)
+        assertEquals(6, outline.totalSources)
+        assertEquals(174, outline.totalChunks)
+        assertEquals(2, outline.matched)
+        assertEquals("abc123", outline.indexSha)
+        assertEquals(2, outline.items.size)
+        val first = outline.items[0]
+        assertEquals("MOBILE_AGENT/ХАРНЕС.md", first.path)
+        assertEquals(listOf("memory", "pack", "android"), first.keys)
+        assertEquals(listOf("# Harness", "## Build"), first.headings)
+        assertEquals(2, first.entities.size)
+        assertEquals("opencode", first.entities[0].name)
+        assertEquals(3, first.memoryLinks)
+        val second = outline.items[1]
+        assertEquals(0, second.memoryLinks)
+        assertTrue(second.headings.isEmpty())
+        assertTrue(outline.text.contains("OUTLINE"))
+    }
+
+    @Test
+    fun `outline без items не падает и mapText достаёт текст`() {
+        val empty = MemoryWire.outline("{}")
+        assertEquals(0, empty.items.size)
+        assertEquals("L1", empty.depth)
+        val map = MemoryWire.mapText("""{"text":"КАРТА ПАМЯТИ: 1 источник","sha":"aa"}""")
+        assertEquals("КАРТА ПАМЯТИ: 1 источник", map)
+        val fallback = MemoryWire.mapText("""{"no":"text"}""")
+        assertTrue(fallback.contains("no"))
+    }
 }

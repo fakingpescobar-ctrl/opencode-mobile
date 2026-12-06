@@ -60,6 +60,31 @@ internal object MemoryTools {
     fun coreGraph(limit: Int = GRAPH_LIMIT): Result<MemoryWire.Graph> =
         call("memory_graph", JSONObject().put("limit", limit)).mapCatching(MemoryWire::graph)
 
+    /** Outline L0/L1: дерево источников (заголовки, сущности, ключи) для обзора. */
+    fun coreOutline(
+        depth: String = "L1",
+        limit: Int = 12,
+        project: String = "",
+        entity: String = "",
+        path: String = "",
+    ): Result<MemoryWire.Outline> =
+        call(
+            "memory_outline",
+            JSONObject()
+                .put("depth", depth)
+                .put("limit", limit)
+                .put("project", project)
+                .put("entity", entity)
+                .put("path", path),
+        ).mapCatching(MemoryWire::outline)
+
+    /** Компактная карта памяти (одна строка на источник). */
+    fun coreMap(limit: Int = 20): Result<String> =
+        call(
+            "memory_map",
+            JSONObject().put("text", true).put("limit", limit),
+        ).mapCatching(MemoryWire::mapText)
+
     // ---- Резидентный LLM-сопроцессор -----------------------------------------
     /** Статус прогретой модели: что выбрал оператор и почему она доступна/нет. */
     fun llmStatus(): Result<String> = call("memory_llm_status", JSONObject(), LLM_TIMEOUT_MS)

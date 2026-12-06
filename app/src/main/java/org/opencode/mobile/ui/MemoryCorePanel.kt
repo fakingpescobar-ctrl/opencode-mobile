@@ -3,11 +3,15 @@
 package org.opencode.mobile.ui
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +38,7 @@ import org.opencode.mobile.engine.GgufCatalog
 import org.opencode.mobile.engine.GgufModel
 import org.opencode.mobile.engine.GgufStore
 import org.opencode.mobile.server.MemoryTools
+import org.opencode.mobile.server.MemoryWire
 import org.opencode.mobile.server.Workspace
 import java.io.File
 
@@ -66,6 +71,9 @@ internal fun MemoryCorePanel(
         }
         DiagSection("Состояние ядра", DiagTone.IDLE) {
             CoreStatusSection(refreshKey)
+        }
+        DiagSection("Обзор памяти (L0/L1)", DiagTone.IDLE) {
+            OutlineSection(refreshKey)
         }
         DiagSection("LLM-сопроцессор", DiagTone.IDLE) {
             LlmSection(refreshKey)
@@ -485,6 +493,174 @@ private fun GgufModelRows(
                     onDownload(model)
                 }
             }
+    }
+}
+
+/**
+ * Обзор памяти (L0/L1): дерево источников из `memory_outline` + компактная карта.
+ * Детерминированный срез индекса, без LLM: помогает понять, что вообще лежит в памяти.
+ */
+@Composable
+private fun OutlineSection(refreshKey: Int) {
+    var depth by remember { mutableStateOf("L1") }
+    var outline by remember { mutableStateOf<MemoryWire.Outline?>(null) }
+    var mapText by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(setOf<String>()) }
+    val scope = rememberCoroutineScope()
+
+    fun loadOutline(targetDepth: String = depth) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { MemoryTools.coreOutline(depth = targetDepth, limit = 12) }
+            outline = res.getOrNull()
+            error = res.exceptionOrNull()?.message
+            if (res.isSuccess) depth = targetDepth
+            busy = false
+        }
+    }
+
+    fun loadMap() {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { MemoryTools.coreMap(limit = 20) }
+            res.onSuccess { mapText = it }.onFailure { error = it.message }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(refreshKey) {
+        if (outline != null) loadOutline(depth)
+        if (mapText != null) loadMap()
+    }
+
+    InfoRow(
+        "Зачем",
+        "L0/L1-обзор источников памяти: что проиндексировано, какие заголовки и сущности есть. " +
+            "Без обхода всех чанков; данные из memory_outline/memory_map.",
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { loadOutline("L0") }, enabled = !busy) {
+            Text(if (depth == "L0" && outline != null) "L0 ✓" else "L0", fontSize = 12.sp)
+        }
+        TextButton(onClick = { loadOutline("L1") }, enabled = !busy) {
+            Text(if (depth == "L1" && outline != null) "L1 ✓" else "L1", fontSize = 12.sp)
+        }
+    }
+    downloadButton(if (busy) "Загружаю…" else "Загрузить обзор ($depth)") { loadOutline(depth) }
+    downloadButton("Показать карту (memory_map)") { loadMap() }
+
+    error?.let { InfoRow("Ошибка", it, Color(0xFFFF6F5A)) }
+
+    outline?.let { o ->
+        InfoRow("Источники", "${o.matched} из ${o.totalSources} · ${o.totalChunks} чанков")
+        InfoRow("Версия индекса", o.indexSha.ifBlank { "—" })
+        if (o.items.isEmpty()) {
+            InfoRow("Обзор", "источников не найдено")
+        } else {
+            o.items.forEach { item ->
+                OutlineSourceRow(
+                    item = item,
+                    expanded = expanded.contains(item.path),
+                    showStructure = o.depth != "L0",
+                    onToggle = {
+                        expanded = if (expanded.contains(item.path)) expanded - item.path else expanded + item.path
+                    },
+                )
+            }
+        }
+    }
+
+    mapText?.let { text ->
+        InfoRow("Карта", "memory_map (text)")
+        Text(
+            text = text.take(PREVIEW) + if (text.length > PREVIEW) "…" else "",
+            color = MoltValue,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun OutlineSourceRow(
+    item: MemoryWire.OutlineItem,
+    expanded: Boolean,
+    showStructure: Boolean,
+    onToggle: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clickable(onClick = onToggle),
+    ) {
+        Text(
+            text = (if (expanded) "▾ " else "▸ ") + item.path,
+            color = Color(0xFFE6E6E6),
+            fontSize = 12.sp,
+            maxLines = if (expanded) 4 else 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "[${item.kind}] · ${item.chunks} чанков" +
+                if (item.memoryLinks > 0) " · связей: ${item.memoryLinks}" else "",
+            color = Color(0xFF8A8A8A),
+            fontSize = 10.sp,
+            modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+        )
+        if (expanded) {
+            if (item.keys.isNotEmpty()) {
+                Text(
+                    text = "keys: ${item.keys.joinToString(", ")}",
+                    color = Color(0xFFB0C4DE),
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+                )
+            }
+            if (showStructure && item.headings.isNotEmpty()) {
+                Text(
+                    text = "headings:",
+                    color = MoltIdle,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+                )
+                item.headings.take(8).forEach { h ->
+                    Text(
+                        text = "• $h",
+                        color = MoltValue,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        modifier = Modifier.padding(start = 22.dp),
+                    )
+                }
+            }
+            if (showStructure && item.entities.isNotEmpty()) {
+                Text(
+                    text = "entities: ${item.entities.take(8).joinToString(", ") { e -> "${e.kind}:${e.name}" }}",
+                    color = Color(0xFFFFD08A),
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+                )
+            }
+            if (!showStructure) {
+                Text(
+                    text = item.l0.ifBlank { "(нет L0)" },
+                    color = MoltValue,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+                )
+            }
+        }
     }
 }
 
