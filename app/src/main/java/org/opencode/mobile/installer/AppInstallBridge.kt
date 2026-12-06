@@ -549,7 +549,7 @@ object AppInstallBridge {
     }
 
     private fun selfPackage(): String =
-        appContext?.packageName ?: throw IllegalStateException("android bridge is not started")
+        appContext?.packageName ?: error("android bridge is not started")
 
     private fun MediaUiOutcome.toJson(): JSONObject =
         when (this) {
