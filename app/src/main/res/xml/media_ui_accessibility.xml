@@ -11,6 +11,10 @@
   одного пакета нельзя. Снимаем не по расписанию, а только когда агент явно просит
   («пришли, как выглядит»); файл кладётся в Download, откуда лента чата имеет право
   читать картинки.
+
+  Свой пакет добавлен в packageNames 06.12: карточку «Ядро памяти» проверяет сам
+  агент — открывает её мостом, нажимает L0/L1/карту и снимает кадр. Без этого
+  служба видела только ru.yandex.music и нажать в собственном окне не могла.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
@@ -19,5 +23,5 @@
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:notificationTimeout="100"
-    android:packageNames="ru.yandex.music"
+    android:packageNames="ru.yandex.music,org.opencode.mobile.debug,org.opencode.mobile"
     android:description="@string/media_ui_accessibility_description" />

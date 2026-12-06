@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.opencode.mobile.ChatUiCommand
 import org.opencode.mobile.DiagnosticsCommand
+import org.opencode.mobile.MemoryCoreCommand
 import org.opencode.mobile.account.LikedPage
 import org.opencode.mobile.account.PlaylistEdit
 import org.opencode.mobile.account.PlaylistPage
@@ -19,6 +20,11 @@ import org.opencode.mobile.media.MediaAppSnapshot
 import org.opencode.mobile.media.MediaControlController
 import org.opencode.mobile.media.MediaControlRequestValidator
 import org.opencode.mobile.media.MediaUiAutomation
+import org.opencode.mobile.media.MediaUiAutomation
+import org.opencode.mobile.media.MediaUiBounds
+import org.opencode.mobile.media.MediaUiCandidate
+import org.opencode.mobile.media.MediaUiClickRequestValidator
+import org.opencode.mobile.media.MediaUiOutcome
 import org.opencode.mobile.media.MediaWire
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
@@ -228,6 +234,16 @@ object AppInstallBridge {
             // «оверлей её применил». Совпал seq — просьба дошла; видимость на
             // экране по-прежнему доказывает только кадр.
             Route("GET", "/v1/ui/panel", ::uiPanelReadback),
+            // Экран «Ядро памяти»: открыть/закрыть напрямую. Иконка в шапке —
+            // это Compose-состояние MemoryCoreCommand, поэтому мост пишет его
+            // без касания экрана; GET — readback, что оверлей применил.
+            Route("POST", "/v1/ui/memorycore", ::uiMemoryCore),
+            Route("GET", "/v1/ui/memorycore", ::uiMemoryCoreReadback),
+            // Универсальное нажатие по тексту/описанию/прямоугольнику через
+            // службу доступности. Нужно агенту, чтобы самому пройти карточку
+            // MemoryCore (L0/L1/карта) и проверить экран кадром, а не просить
+            // человека нажимать и прокручивать.
+            Route("POST", "/v1/ui/click", ::uiClick),
             // Состояние озвучки и исход последнего куска текста: причина тишины
             // без похода в UI и без слуха (движок, фильтр или вывод).
             Route("GET", "/v1/ui/tts", ::uiTts),
@@ -469,6 +485,118 @@ object AppInstallBridge {
                 ),
         )
     }
+
+    /**
+     * Показать или скрыть экран «Ядро памяти».
+     *
+     * Тело необязательно: пустое тело = `{"open": true}`. Ответ несёт состояние
+     * ПОСЛЕ вызова, поэтому `"open": false` — это «закрыл», а не «не смог».
+     */
+    private fun uiMemoryCore(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        val body = jsonObject(request)
+        val open = body.optionalBoolean("open") ?: true
+        val applied = MemoryCoreCommand.setOpen(open)
+        writeJson(output, 200, JSONObject().put("ok", true).put("open", applied))
+    }
+
+    @Suppress("UnusedParameter")
+    private fun uiMemoryCoreReadback(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        writeJson(output, 200, JSONObject().put("ok", true).put("open", MemoryCoreCommand.visible.value))
+    }
+
+    /**
+     * Нажать узел по тексту/описанию/ресурсу или по прямоугольнику.
+     *
+     * Исход честный: найден и нажат — 200, узел не нашёлся — 404 со списком
+     * кандидатов и их рамками, служба выключена или действие не прошло — 409.
+     * Так агент отличает «не тот экран» от «телефон не дал нажать».
+     */
+    private fun uiClick(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        val body = jsonObject(request)
+        val spec =
+            try {
+                MediaUiClickRequestValidator.click(
+                    packageName = body.optionalString("package") ?: selfPackage(),
+                    textContains = body.stringList("text"),
+                    contentDescriptions = body.stringList("content_description"),
+                    resourceIds = body.stringList("resource_id"),
+                    bounds = body.optionalBounds("bounds"),
+                    action = body.optionalString("action"),
+                    text = body.optionalString("text_value"),
+                    timeoutMs = body.optionalLong("timeout_ms"),
+                )
+            } catch (failure: IllegalArgumentException) {
+                writeJson(output, 400, error(failure.message ?: "bad ui target"))
+                return
+            }
+        val outcome = MediaUiAutomation.perform(spec.target, spec.action, spec.timeoutMs)
+        val status =
+            when (outcome) {
+                is MediaUiOutcome.Performed -> 200
+                is MediaUiOutcome.NotFound -> 404
+                else -> 409
+            }
+        writeJson(output, status, outcome.toJson())
+    }
+
+    private fun selfPackage(): String =
+        appContext?.packageName ?: throw IllegalStateException("android bridge is not started")
+
+    private fun MediaUiOutcome.toJson(): JSONObject =
+        when (this) {
+            is MediaUiOutcome.Performed ->
+                JSONObject()
+                    .put("ok", true)
+                    .put("state", "performed")
+                    .put("action", action.kind)
+                    .put("label", label)
+                    .put("window_focused", windowFocused)
+                    .put("gesture_used", gestureUsed)
+
+            is MediaUiOutcome.Rejected ->
+                JSONObject()
+                    .put("ok", false)
+                    .put("state", "rejected")
+                    .put("label", label)
+                    .put("reason", reason)
+
+            is MediaUiOutcome.NotFound ->
+                JSONObject()
+                    .put("ok", false)
+                    .put("state", "not_found")
+                    .put("candidates", JSONArray().apply { candidates.forEach { put(it.toJson()) } })
+
+            is MediaUiOutcome.Failed ->
+                JSONObject()
+                    .put("ok", false)
+                    .put("state", "failed")
+                    .put("reason", reason)
+        }
+
+    private fun MediaUiCandidate.toJson(): JSONObject =
+        JSONObject()
+            .put("label", label ?: JSONObject.NULL)
+            .put("clickable", clickable)
+            .put("editable", editable)
+            .put(
+                "bounds",
+                bounds?.let {
+                    JSONObject()
+                        .put("left", it.left)
+                        .put("top", it.top)
+                        .put("right", it.right)
+                        .put("bottom", it.bottom)
+                } ?: JSONObject.NULL,
+            )
 
     /**
      * Состояние озвучки: что выбрано, что поднялось и что стало с последним текстом.
@@ -1040,6 +1168,27 @@ object AppInstallBridge {
         if (has(name) && !isNull(name)) getString(name).takeIf { it.isNotBlank() } else null
 
     private fun JSONObject.optionalBoolean(name: String): Boolean? = if (has(name) && !isNull(name)) getBoolean(name) else null
+
+    private fun JSONObject.optionalLong(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null
+
+    /** Селектор принимает и одну строку, и массив строк: так и curl, и скрипт остаются короткими. */
+    private fun JSONObject.stringList(name: String): List<String> {
+        if (!has(name) || isNull(name)) return emptyList()
+        if (get(name) !is JSONArray) return listOfNotNull(optionalString(name))
+        val array = getJSONArray(name)
+        return (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf { it.isNotBlank() } }
+    }
+
+    private fun JSONObject.optionalBounds(name: String): MediaUiBounds? {
+        if (!has(name) || isNull(name)) return null
+        val raw = getJSONObject(name)
+        return MediaUiBounds(
+            left = raw.getInt("left"),
+            top = raw.getInt("top"),
+            right = raw.getInt("right"),
+            bottom = raw.getInt("bottom"),
+        )
+    }
 
     private fun LaunchableAppSnapshot.toJson(): JSONObject =
         JSONObject()
