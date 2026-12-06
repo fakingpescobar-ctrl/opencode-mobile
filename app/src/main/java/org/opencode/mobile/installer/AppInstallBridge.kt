@@ -1172,12 +1172,16 @@ object AppInstallBridge {
     private fun JSONObject.optionalLong(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null
 
     /** Селектор принимает и одну строку, и массив строк: так и curl, и скрипт остаются короткими. */
-    private fun JSONObject.stringList(name: String): List<String> {
-        if (!has(name) || isNull(name)) return emptyList()
-        if (get(name) !is JSONArray) return listOfNotNull(optionalString(name))
-        val array = getJSONArray(name)
-        return (0 until array.length()).mapNotNull { index -> array.optString(index).takeIf { it.isNotBlank() } }
-    }
+    private fun JSONObject.stringList(name: String): List<String> =
+        when (val raw = if (has(name) && !isNull(name)) get(name) else null) {
+            null -> emptyList()
+            is JSONArray ->
+                (0 until raw.length()).mapNotNull { index ->
+                    raw.optString(index).takeIf { it.isNotBlank() }
+                }
+
+            else -> listOfNotNull(optionalString(name))
+        }
 
     private fun JSONObject.optionalBounds(name: String): MediaUiBounds? {
         if (!has(name) || isNull(name)) return null
