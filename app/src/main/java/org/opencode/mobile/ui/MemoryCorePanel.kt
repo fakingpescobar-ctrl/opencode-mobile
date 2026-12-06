@@ -1,4 +1,4 @@
-@file:Suppress("MagicNumber")
+@file:Suppress("MagicNumber", "TooManyFunctions")
 
 package org.opencode.mobile.ui
 
@@ -103,6 +103,7 @@ internal fun MemoryCorePanel(
  * «напиши мне правило в чате». Файл не подменяется шаблоном: если его нет,
  * шаблон только показывается в редакторе и создаётся по кнопке «Сохранить».
  */
+@Suppress("LongMethod")
 @Composable
 internal fun AgentRulesSection(context: Context) {
     val file = remember { File(Workspace.resolve(context), AGENTS_FILE_NAME) }
@@ -503,6 +504,7 @@ private fun GgufModelRows(
  * Обзор памяти (L0/L1): дерево источников из `memory_outline` + компактная карта.
  * Детерминированный срез индекса, без LLM: помогает понять, что вообще лежит в памяти.
  */
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 private fun OutlineSection(refreshKey: Int) {
     var depth by remember { mutableStateOf("L1") }
@@ -630,6 +632,7 @@ private fun StateSection(refreshKey: Int) {
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun OutlineSourceRow(
     item: MemoryWire.OutlineItem,
