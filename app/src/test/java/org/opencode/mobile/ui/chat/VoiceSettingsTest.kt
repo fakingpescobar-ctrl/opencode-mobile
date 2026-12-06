@@ -69,6 +69,7 @@ class VoiceSettingsTest {
     private class FakeStore(
         var engine: String? = VoiceEngine.SYSTEM,
         var whisperModelId: String? = SttModels.DEFAULT_ID,
+        var localModelId: String? = null,
     ) : VoiceStore {
         override fun readEngine(): String? = engine
 
@@ -80,6 +81,12 @@ class VoiceSettingsTest {
 
         override fun writeWhisperModel(id: String) {
             whisperModelId = id
+        }
+
+        override fun readLocalModelId(): String? = localModelId
+
+        override fun writeLocalModel(id: String) {
+            localModelId = id
         }
     }
 }
