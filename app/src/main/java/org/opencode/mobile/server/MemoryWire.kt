@@ -14,6 +14,7 @@ import org.json.JSONObject
  * разбор чистый (ни сети, ни Android), поэтому покрыт JVM-тестами
  * [MemoryWireTest].
  */
+@Suppress("TooManyFunctions")
 internal object MemoryWire {
     /** Одна запись в том виде, в каком её отдаёт `local_memory_list`. */
     data class Record(
