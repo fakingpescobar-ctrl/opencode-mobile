@@ -44,7 +44,7 @@ class VoiceSettingsTest {
         voice.chooseWhisperModel(SttModels.PARAKEET_ID)
 
         assertEquals(SttModels.PARAKEET_ID, voice.whisperModelId)
-        assertEquals(SttModels.PARAKEET_ID, store.whisperModelId)
+        assertEquals(SttModels.PARAKEET_ID, store.localModelId)
         assertEquals(SttModels.PARAKEET_ID, voice.sttModel())
     }
 

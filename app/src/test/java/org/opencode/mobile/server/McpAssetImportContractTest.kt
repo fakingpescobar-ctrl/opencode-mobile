@@ -91,6 +91,7 @@ class McpAssetImportContractTest {
                 "./memory-adaptive-store.js",
                 "./memory-llm.js",
                 "./memory-map.js",
+                "./memory-outline.js",
             )
         val unknown = relativeImportsOf(File(mcpDir, "memory.js")).filterNot { it in allowed }
         assertTrue(

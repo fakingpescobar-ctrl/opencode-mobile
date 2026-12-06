@@ -42,15 +42,17 @@ class SttModelsTest {
     }
 
     /**
-     * tiny и turbo-q5_0 вычеркнуты 14.10.2026 по замерам: на Adreno 840
-     * квантованная turbo даёт мусор (rtf 47,64), tiny ошибается в 60 % слов.
-     * Возвращать их без новых замеров незачем — тест фиксирует решение.
+     * turbo-q5_0 вычеркнут 14.10.2026 по замерам: на Adreno 840 квантованная
+     * turbo даёт мусор (rtf 47,64). tiny ошибается в 60 % слов, но 26.11
+     * вернулся в каталог как контрольный fallback для замеров и старых
+     * сохранённых id; дефолт и рекомендация по-прежнему не он.
      */
     @Test
     fun `вычеркнутые модели не вернулись`() {
         val ids = SttModels.all.map { it.id }
         assertTrue("turbo-q5_0 больше не в каталоге", "turbo" !in ids)
-        assertTrue("tiny больше не в каталоге", "tiny" !in ids)
+        val tiny = SttModels.byId(SttModels.TINY_ID) ?: error("tiny остаётся контрольным fallback в каталоге")
+        assertTrue("tiny не должен быть рекомендацией по RU", !tiny.recommendedForRu)
     }
 
     /**
