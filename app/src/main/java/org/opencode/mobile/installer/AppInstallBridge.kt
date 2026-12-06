@@ -20,7 +20,6 @@ import org.opencode.mobile.media.MediaAppSnapshot
 import org.opencode.mobile.media.MediaControlController
 import org.opencode.mobile.media.MediaControlRequestValidator
 import org.opencode.mobile.media.MediaUiAutomation
-import org.opencode.mobile.media.MediaUiAutomation
 import org.opencode.mobile.media.MediaUiBounds
 import org.opencode.mobile.media.MediaUiCandidate
 import org.opencode.mobile.media.MediaUiClickRequestValidator
@@ -549,7 +548,9 @@ object AppInstallBridge {
     }
 
     private fun selfPackage(): String =
-        appContext?.packageName ?: error("android bridge is not started")
+        // checkNotNull, а не error(): в этом классе есть свой error() -> JSONObject,
+        // и он перекрывает stdlib-версию.
+        checkNotNull(appContext) { "android bridge is not started" }.packageName
 
     private fun MediaUiOutcome.toJson(): JSONObject =
         when (this) {
