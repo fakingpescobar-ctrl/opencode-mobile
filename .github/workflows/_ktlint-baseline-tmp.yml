@@ -1,0 +1,50 @@
+name: _ktlint-baseline-tmp
+
+# Временный workflow: пересобрать ktlint-baseline на том же окружении, что и CI.
+# После скачивания артефакта удаляется. См. app/build.gradle.kts (ktlint { baseline }).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gen:
+    name: Generate ktlint baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17 (AGP 8.x)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle & wrapper cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: "gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}"
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Ensure SDK platform 36 (no-op если уже есть)
+        run: |
+          yes | sdkmanager "platforms;android-36" > /dev/null 2>&1 || echo "platform android-36 already present"
+          yes | sdkmanager "build-tools;36.0.0" > /dev/null 2>&1 || echo "build-tools 36 already present"
+
+      - name: Generate ktlint baseline
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:ktlintGenerateBaseline --no-daemon --console=plain -PskipNativeBuild=true
+
+      - name: Upload ktlint baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ktlint-baseline
+          path: app/config/ktlint/ktlint-baseline.xml
