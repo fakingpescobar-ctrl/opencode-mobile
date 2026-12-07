@@ -340,6 +340,28 @@ android {
             resValue("string", "app_name", "OpenCode Mobile · Debug")
         }
 
+        // dist: то, что уходит на телефон. Полный release-пайплайн (R8,
+        // shrinkResources, isDebuggable=false), но с applicationId как у debug.
+        //
+        // Почему не assembleRelease: package name задаёт песочницу. У release
+        // это org.opencode.mobile, у установленного приложения —
+        // org.opencode.mobile.debug. Смена package = другая песочница: пропали
+        // бы настройки, токены и скачанные модели, а "обновлением поверх" это
+        // уже не было бы. Поэтому суффикс сохраняем, а от debug берём только
+        // applicationId и debug-ключ (постоянный, из secrets), не поведение.
+        //
+        // Почему вообще минификация: дистрибутив годами собирался
+        // assembleDebug, где R8 отключён флагом isDebuggable. В APK 189 это
+        // дало 17 dex и ~75 МБ невычищенного кода. isDebuggable=false ещё и
+        // возвращает ART оптимизации, которые для debuggable-сборок отключены.
+        create("dist") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks.add("release")
+        }
+
         // minVerify: release-пайплайн, но запускаемый на устройстве.
         //
         // Нужен потому, что connectedAndroidTest по умолчанию гоняет debug, где

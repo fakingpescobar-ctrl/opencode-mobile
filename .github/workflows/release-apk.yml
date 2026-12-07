@@ -139,6 +139,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # dist — кандидат в дистрибутив: тот же release-пайплайн (R8 + shrink),
+      # но applicationId и debug-ключ как у установленного приложения, поэтому
+      # его можно поставить ПОВЕРХ текущего APK и проверить вживую.
+      #
+      # Пока это только артефакт для проверки: публикуемый APK по-прежнему
+      # собирается assembleDebug выше. Переключение дистрибутива на dist —
+      # отдельное решение после того, как этот файл отработает на телефоне.
+      - name: Пробная сборка dist (R8-кандидат в дистрибутив)
+        continue-on-error: true
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDist -PskipNativeBuild=true --no-daemon --console=plain
+          ls -l app/build/outputs/apk/dist/*.apk || true
+
+      - name: Upload dist-кандидата
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-apk-r8
+          path: app/build/outputs/apk/dist/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Проверка APK — ядро внутри
         run: |
           set -eu
