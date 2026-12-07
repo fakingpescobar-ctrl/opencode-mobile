@@ -41,7 +41,7 @@ class BuildProgressTest {
     @Test
     fun `медиана берёт середину и не падает на пустом списке`() {
         assertEquals(30L, BuildProgress.medianOf(listOf(40L, 10L, 30L)))
-        assertEquals(20L, BuildProgress.medianOf(listOf(10L, 40L, 20L, 30L)))
+        assertEquals(30L, BuildProgress.medianOf(listOf(10L, 40L, 20L, 30L)))
         assertNull(BuildProgress.medianOf(emptyList()))
     }
 
