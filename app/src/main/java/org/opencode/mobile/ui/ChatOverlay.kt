@@ -983,7 +983,11 @@ fun ChatOverlay(
     // Если юзер сам листал вверх, автопрокрутка СТАРОЙ ленты не дёргает его,
     // НО когда приходит НОВОЕ сообщение (лента выросла) — принудительно
     // спускаемся к низу, чтобы последнее сообщение всегда было видно.
-    val lastMsgKey = ui.snapshot?.messages?.lastOrNull()?.let(::typedKeyOf)
+    val lastMsgKey =
+        ui.snapshot
+            ?.messages
+            ?.lastOrNull()
+            ?.let(::typedKeyOf)
     LaunchedEffect(lastMsgKey, ui.snapshot?.thinking, ui.snapshot?.liveTool) {
         delay(90) // дождаться рекомпозиции LazyColumn — здесь новый ответ УЖЕ отрисован
         val snap = ui.snapshot ?: return@LaunchedEffect

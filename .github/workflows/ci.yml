@@ -5,6 +5,13 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # Ручной запуск: нужен для каноничной пересборки ktlint-baseline (шаг ниже).
+  workflow_dispatch:
+    inputs:
+      regen_baseline:
+        description: "Пересобрать ktlint-baseline.xml и отдать его артефактом"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,6 +43,29 @@ jobs:
         run: |
           yes | sdkmanager "platforms;android-36" > /dev/null 2>&1 || echo "platform android-36 already present"
           yes | sdkmanager "build-tools;36.0.0" > /dev/null 2>&1 || echo "build-tools 36 already present"
+
+      # Пересборка ktlint-baseline (только workflow_dispatch, regen_baseline=true).
+      #
+      # Baseline привязан к (файл, правило, строка, колонка): любая правка выше
+      # записи сдвигает её и «будит» старый долг. Так CI уже падал на
+      # MemoryWire.kt:309 → 308, а теперь — на сдвиге PerformancePanel.kt.
+      # Локально `ktlintGenerateBaseline` есть только там, где есть Android SDK,
+      # а на телефоне его нет вообще: поэтому каноничный baseline генерирует
+      # раннер тем же ktlint, что и проверяет, и отдаёт файл артефактом.
+      - name: "Пересборка ktlint-baseline (ручной запуск)"
+        if: ${{ inputs.regen_baseline }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:ktlintGenerateBaseline --no-daemon --console=plain -PskipNativeBuild=true
+          echo "записей в baseline: $(grep -c '<error' app/config/ktlint/ktlint-baseline.xml)"
+
+      - name: "Upload ktlint-baseline"
+        if: ${{ always() && inputs.regen_baseline }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ktlint-baseline
+          path: app/config/ktlint/ktlint-baseline.xml
+          retention-days: 14
 
       - name: "Build (Kotlin compile) + линт"
         run: |
