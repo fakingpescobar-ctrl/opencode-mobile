@@ -78,7 +78,7 @@ object BuildProgress {
      * Сеть и диск — только на IO: вызов идёт из композиции, а она не любит
      * блокирующий ввод-вывод.
      */
-    suspend fun active(context: Context): List<Run> =
+    internal suspend fun active(context: Context): List<Run> =
         withContext(Dispatchers.IO) {
             val token = token(context) ?: return@withContext emptyList()
             WORKFLOWS.mapNotNull { (label, file) -> latest(context, token, label, file) }
