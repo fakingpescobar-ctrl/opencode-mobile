@@ -24,6 +24,7 @@ import org.opencode.mobile.media.MediaUiBounds
 import org.opencode.mobile.media.MediaUiCandidate
 import org.opencode.mobile.media.MediaUiClickRequestValidator
 import org.opencode.mobile.media.MediaUiOutcome
+import org.opencode.mobile.media.MediaUiSwipeRequestValidator
 import org.opencode.mobile.media.MediaWire
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
@@ -243,6 +244,8 @@ object AppInstallBridge {
             // MemoryCore (L0/L1/карта) и проверить экран кадром, а не просить
             // человека нажимать и прокручивать.
             Route("POST", "/v1/ui/click", ::uiClick),
+            // Свайп: прокрутка содержимого, у которого в дереве нет своей кнопки.
+            Route("POST", "/v1/ui/swipe", ::uiSwipe),
             // Состояние озвучки и исход последнего куска текста: причина тишины
             // без похода в UI и без слуха (движок, фильтр или вывод).
             Route("GET", "/v1/ui/tts", ::uiTts),
@@ -545,6 +548,37 @@ object AppInstallBridge {
                 else -> 409
             }
         writeJson(output, status, outcome.toJson())
+    }
+
+    /**
+     * Свайп между двумя точками: прокрутка содержимого, у которого нет кнопки.
+     *
+     * Успех — 200; служба выключена, жест отменён или координаты кривые — 409/400.
+     */
+    private fun uiSwipe(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        val body = jsonObject(request)
+        val spec =
+            try {
+                MediaUiSwipeRequestValidator.swipe(
+                    fromX = body.requiredInt("from_x"),
+                    fromY = body.requiredInt("from_y"),
+                    toX = body.requiredInt("to_x"),
+                    toY = body.requiredInt("to_y"),
+                    durationMs = body.optionalLong("duration_ms"),
+                )
+            } catch (failure: IllegalArgumentException) {
+                writeJson(output, 400, error(failure.message ?: "bad swipe"))
+                return
+            }
+        val refused = MediaUiAutomation.swipe(spec)
+        if (refused == null) {
+            writeJson(output, 200, JSONObject().put("ok", true).put("state", "swiped"))
+        } else {
+            writeJson(output, 409, JSONObject().put("ok", false).put("state", "failed").put("reason", refused))
+        }
     }
 
     private fun selfPackage(): String =
@@ -1171,6 +1205,11 @@ object AppInstallBridge {
     private fun JSONObject.optionalBoolean(name: String): Boolean? = if (has(name) && !isNull(name)) getBoolean(name) else null
 
     private fun JSONObject.optionalLong(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null
+
+    private fun JSONObject.optionalInt(name: String): Int? = if (has(name) && !isNull(name)) getInt(name) else null
+
+    private fun JSONObject.requiredInt(name: String): Int =
+        optionalInt(name) ?: throw IllegalArgumentException("$name is required")
 
     /** Селектор принимает и одну строку, и массив строк: так и curl, и скрипт остаются короткими. */
     private fun JSONObject.stringList(name: String): List<String> =

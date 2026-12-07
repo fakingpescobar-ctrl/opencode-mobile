@@ -13,6 +13,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -77,6 +80,14 @@ class MediaUiAutomationService : AccessibilityService() {
             main.removeCallbacks(poll)
             main.post(poll)
         }
+    }
+
+    /** One swipe at screen coordinates; nothing to poll for, so the gesture result is the answer. */
+    fun swipe(
+        spec: MediaUiSwipeSpec,
+        onSettled: (Boolean) -> Unit,
+    ) {
+        main.post { gestureSwipe(spec, onSettled) }
     }
 
     private fun tick() {
@@ -465,6 +476,31 @@ private fun AccessibilityService.gestureTap(
 
 private fun AccessibilityNodeInfo.screenBounds(): Rect = Rect().also { getBoundsInScreen(it) }
 
+/** A swipe is a stroke with a duration: the same dispatch path as a tap, a longer line. */
+private fun AccessibilityService.gestureSwipe(
+    spec: MediaUiSwipeSpec,
+    onSettled: (Boolean) -> Unit,
+) {
+    val path =
+        Path().apply {
+            moveTo(spec.fromX.toFloat(), spec.fromY.toFloat())
+            lineTo(spec.toX.toFloat(), spec.toY.toFloat())
+        }
+    val stroke = GestureDescription.StrokeDescription(path, 0, spec.durationMs)
+    dispatchGesture(
+        GestureDescription.Builder().addStroke(stroke).build(),
+        object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(description: GestureDescription?) {
+                onSettled(true)
+            }
+
+            override fun onCancelled(description: GestureDescription?) {
+                onSettled(false)
+            }
+        },
+        null,
+    )
+}
 /** A node the screen never drew has no area, and an empty rect is not something we can aim at. */
 private fun AccessibilityNodeInfo.boundsOrNull(): MediaUiBounds? {
     val rect = screenBounds()
@@ -506,6 +542,7 @@ private fun candidateOf(node: AccessibilityNodeInfo): MediaUiCandidate =
 private const val NODE_BUDGET = 4_000
 private const val CANDIDATE_LIMIT = 16
 private const val TAP_MS = 60L
+private const val SWIPE_SETTLE_TIMEOUT_MS = 3_000L
 private const val LABEL_LIMIT = 80
 private val WHITESPACE = Regex("\\s+")
 
@@ -532,6 +569,26 @@ object MediaUiAutomation {
         running.submit(job)
         return job.await(timeoutMs)
             ?: MediaUiOutcome.Failed("ui job did not settle inside its budget")
+    }
+
+    /**
+     * Один свайп по экранным координатам. `null` — жест ушёл, иначе причина отказа.
+     *
+     * У свайпа нет узла, поэтому и списка кандидатов нет: единственный честный
+     * вопрос — «система приняла жест или отменила».
+     */
+    fun swipe(spec: MediaUiSwipeSpec): String? {
+        val running = service.get() ?: return REASON_NOT_ENABLED
+        val settled = CountDownLatch(1)
+        val landed = AtomicBoolean(false)
+        running.swipe(spec) { ok ->
+            landed.set(ok)
+            settled.countDown()
+        }
+        if (!settled.await(SWIPE_SETTLE_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            return "swipe gesture did not settle inside its budget"
+        }
+        return if (landed.get()) null else "swipe gesture was cancelled by the system"
     }
 
     internal fun attach(instance: MediaUiAutomationService) {
