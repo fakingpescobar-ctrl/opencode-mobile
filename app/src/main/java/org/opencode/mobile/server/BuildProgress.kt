@@ -25,26 +25,45 @@ object BuildProgress {
         )
 
     private const val MEDIAN_TTL_MS = 30 * 60 * 1000L
+    private const val DONE_VISIBLE_MS = 3 * 60 * 1000L
     private const val PREFS = "build-progress"
     private const val SECONDS_PER_MINUTE = 60L
     private const val MS_PER_SECOND = 1000L
     private const val MINUTE_ROUND_UP = SECONDS_PER_MINUTE - 1
     private const val TAG = "BuildProgress"
 
+    /** Шаги: сколько сделано, сколько всего и что идёт сейчас. */
+    internal data class StepProgress(
+        val done: Int,
+        val total: Int,
+        val current: String?,
+    )
+
     /** Один прогон так, как его видит шапка. */
     internal data class Run(
         val workflow: String,
         val status: String,
+        val conclusion: String?,
         val stepsDone: Int,
         val stepsTotal: Int,
+        val currentStep: String?,
         val startedAtMs: Long,
+        val finishedAtMs: Long,
         val etaMs: Long?,
         val htmlUrl: String,
     ) {
         val active: Boolean get() = status == "queued" || status == "in_progress" || status == "waiting"
 
+        /** Успешный финиш ещё пару минут висит в шапке как «готово». */
+        val completed: Boolean get() = status == "completed" && conclusion == "success"
+
         val progress: Float
-            get() = if (stepsTotal <= 0) 0f else stepsDone.toFloat() / stepsTotal.coerceAtLeast(1)
+            get() =
+                when {
+                    completed -> 1f
+                    stepsTotal <= 0 -> 0f
+                    else -> stepsDone.toFloat() / stepsTotal.coerceAtLeast(1)
+                }
 
         /** «4/7» — честный счёт шагов, а не выдуманный процент. */
         val stepsText: String get() = if (stepsTotal <= 0) "…" else "$stepsDone/$stepsTotal"
@@ -75,13 +94,17 @@ object BuildProgress {
                 Log.d(TAG, "active=0 нет токена .ghtoken")
                 return@withContext emptyList()
             }
+            val now = System.currentTimeMillis()
             val runs =
                 WORKFLOWS
                     .mapNotNull { (label, file) -> latest(context, token, label, file) }
-                    .filter { it.active }
+                    .filter { run ->
+                        run.active ||
+                            run.completed && run.finishedAtMs > 0L && now - run.finishedAtMs < DONE_VISIBLE_MS
+                    }
             // Без этой строки «полоски нет» и «API молчит» снаружи неразличимы:
             // runCatching ниже глотает причину, и в логе остаётся пустота.
-            val summary = runs.joinToString { "${it.workflow}:${it.status}" }
+            val summary = runs.joinToString { "${it.workflow}:${it.status} ${it.stepsText} ${it.currentStep ?: "-"}" }
             Log.d(TAG, "active=${runs.size} $summary")
             runs
         }
@@ -102,13 +125,16 @@ object BuildProgress {
         // исчезала, хотя сборка шла. Нет шагов — покажем «…».
         val stepsCall = runCatching { steps(token, run.optString("jobs_url")) }
         stepsCall.exceptionOrNull()?.let { Log.w(TAG, "jobs $workflow: ${it.message}") }
-        val steps = stepsCall.getOrDefault(0 to 0)
+        val steps = stepsCall.getOrDefault(StepProgress(0, 0, null))
         return Run(
             workflow = label,
             status = run.optString("status"),
-            stepsDone = steps.first,
-            stepsTotal = steps.second,
+            conclusion = run.optString("conclusion").ifBlank { null },
+            stepsDone = steps.done,
+            stepsTotal = steps.total,
+            currentStep = steps.current,
             startedAtMs = startedAt,
+            finishedAtMs = GitHubActions.isoMillis(run.optString("updated_at")),
             etaMs = etaMs(context, token, label, workflow, startedAt),
             htmlUrl = run.optString("html_url"),
         )
@@ -118,25 +144,33 @@ object BuildProgress {
     private fun steps(
         token: String,
         jobsUrl: String,
-    ): Pair<Int, Int> {
-        if (jobsUrl.isBlank()) return 0 to 0
+    ): StepProgress {
+        if (jobsUrl.isBlank()) return StepProgress(0, 0, null)
         return stepsOf(GitHubActions.get(jobsUrl, token))
     }
 
-    /** Чистая часть [steps]: ответ `/jobs` → (завершено, всего). */
-    internal fun stepsOf(jobs: JSONObject): Pair<Int, Int> {
-        val array = jobs.optJSONArray("jobs") ?: return 0 to 0
+    /** Чистая часть [steps]: ответ `/jobs` → шаги прогона. */
+    internal fun stepsOf(jobs: JSONObject): StepProgress {
+        val array = jobs.optJSONArray("jobs") ?: return StepProgress(0, 0, null)
         var done = 0
         var total = 0
+        val currentSteps = mutableListOf<String>()
         for (i in 0 until array.length()) {
             val steps = array.optJSONObject(i)?.optJSONArray("steps") ?: continue
             for (j in 0 until steps.length()) {
                 val step = steps.optJSONObject(j) ?: continue
+                // Post-шаги — служебная уборка после сборки. Они не должны
+                // раздувать счётчик и создавать ощущение, что работа ещё идёт.
+                val name = step.optString("name")
+                if (name.startsWith("Post ")) continue
                 total++
-                if (step.optString("status") == "completed") done++
+                when (step.optString("status")) {
+                    "completed" -> done++
+                    "in_progress" -> if (name.isNotBlank()) currentSteps += name
+                }
             }
         }
-        return done to total
+        return StepProgress(done, total, currentSteps.takeIf { it.isNotEmpty() }?.joinToString(" · "))
     }
 
     /**

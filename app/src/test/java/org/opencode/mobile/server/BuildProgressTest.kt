@@ -15,18 +15,41 @@ import org.junit.Test
  */
 class BuildProgressTest {
     @Test
-    fun `шаги считаются по всем джобам прогона`() {
+    fun `шаги считаются по всем джобам прогона без Post-уборки`() {
         val jobs =
             JSONObject(
                 """
                 {"jobs": [
-                  {"steps": [{"status": "completed"}, {"status": "in_progress"}]},
-                  {"steps": [{"status": "completed"}, {"status": "completed"}, {"status": "queued"}]}
+                  {"steps": [
+                    {"name": "Build", "status": "completed"},
+                    {"name": "Unit tests", "status": "in_progress"}
+                  ]},
+                  {"steps": [
+                    {"name": "Assemble", "status": "completed"},
+                    {"name": "Upload APK", "status": "completed"},
+                    {"name": "Post Gradle & wrapper cache", "status": "pending"}
+                  ]}
                 ]}
                 """.trimIndent(),
             )
 
-        assertEquals(3 to 5, BuildProgress.stepsOf(jobs))
+        assertEquals(BuildProgress.StepProgress(done = 3, total = 4, current = "Unit tests"), BuildProgress.stepsOf(jobs))
+    }
+
+    @Test
+    fun `успешный финиш показывается готовым и заполняет шкалу`() {
+        val done =
+            run(
+                status = "completed",
+                conclusion = "success",
+                stepsDone = 4,
+                stepsTotal = 4,
+                finishedAtMs = 1L,
+            )
+
+        assertTrue(done.completed)
+        assertEquals(1f, done.progress, 0.0001f)
+        assertFalse(done.active)
     }
 
     @Test
@@ -59,15 +82,20 @@ class BuildProgressTest {
 
     private fun run(
         status: String = "in_progress",
+        conclusion: String? = null,
         stepsDone: Int = 1,
         stepsTotal: Int = 2,
+        finishedAtMs: Long = 0L,
         etaMs: Long? = null,
     ) = BuildProgress.Run(
         workflow = "CI",
         status = status,
+        conclusion = conclusion,
         stepsDone = stepsDone,
         stepsTotal = stepsTotal,
+        currentStep = null,
         startedAtMs = 0L,
+        finishedAtMs = finishedAtMs,
         etaMs = etaMs,
         htmlUrl = "https://example.invalid",
     )
