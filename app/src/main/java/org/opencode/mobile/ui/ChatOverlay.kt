@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -1149,10 +1150,15 @@ fun ChatOverlay(
     // GitHub ради «ничего не идёт», а новый запуск должен появиться сам.
     var buildRuns by remember { mutableStateOf<List<BuildProgress.Run>>(emptyList()) }
     LaunchedEffect(serverPort) {
-        while (lifecycleState.currentState == Lifecycle.State.RESUMED) {
-            val fresh = BuildProgress.active(context)
-            buildRuns = fresh
-            delay(if (fresh.isEmpty()) 60_000 else 20_000)
+        // repeatOnLifecycle, а не while (state == RESUMED): старый цикл выходил
+        // навсегда, если приложение ушло в фон посреди паузы, и полоска больше
+        // не появлялась до пересоздания экрана.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val fresh = BuildProgress.active(context)
+                buildRuns = fresh
+                delay(if (fresh.isEmpty()) 60_000 else 20_000)
+            }
         }
     }
 

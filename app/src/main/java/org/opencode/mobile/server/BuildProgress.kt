@@ -1,6 +1,7 @@
 package org.opencode.mobile.server
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -28,6 +29,7 @@ object BuildProgress {
     private const val SECONDS_PER_MINUTE = 60L
     private const val MS_PER_SECOND = 1000L
     private const val MINUTE_ROUND_UP = SECONDS_PER_MINUTE - 1
+    private const val TAG = "BuildProgress"
 
     /** Один прогон так, как его видит шапка. */
     internal data class Run(
@@ -68,10 +70,20 @@ object BuildProgress {
      */
     internal suspend fun active(context: Context): List<Run> =
         withContext(Dispatchers.IO) {
-            val token = GitHubActions.token(context) ?: return@withContext emptyList()
-            WORKFLOWS
-                .mapNotNull { (label, file) -> latest(context, token, label, file) }
-                .filter { it.active }
+            val token = GitHubActions.token(context)
+            if (token == null) {
+                Log.d(TAG, "active=0 нет токена .ghtoken")
+                return@withContext emptyList()
+            }
+            val runs =
+                WORKFLOWS
+                    .mapNotNull { (label, file) -> latest(context, token, label, file) }
+                    .filter { it.active }
+            // Без этой строки «полоски нет» и «API молчит» снаружи неразличимы:
+            // runCatching ниже глотает причину, и в логе остаётся пустота.
+            val summary = runs.joinToString { "${it.workflow}:${it.status}" }
+            Log.d(TAG, "active=${runs.size} $summary")
+            runs
         }
 
     private fun latest(
@@ -79,23 +91,32 @@ object BuildProgress {
         token: String,
         label: String,
         workflow: String,
-    ): Run? =
-        runCatching {
-            val url = "${GitHubActions.API}/repos/${GitHubActions.REPO}/actions/workflows/$workflow/runs?per_page=1&branch=main"
-            val run = GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0)
-                ?: return@runCatching null
-            val startedAt = GitHubActions.isoMillis(run.optString("run_started_at").ifBlank { run.optString("created_at") })
-            val steps = steps(token, run.optString("jobs_url"))
-            Run(
-                workflow = label,
-                status = run.optString("status"),
-                stepsDone = steps.first,
-                stepsTotal = steps.second,
-                startedAtMs = startedAt,
-                etaMs = etaMs(context, token, label, workflow, startedAt),
-                htmlUrl = run.optString("html_url"),
-            )
-        }.getOrNull()
+    ): Run? {
+        val url = "${GitHubActions.API}/repos/${GitHubActions.REPO}/actions/workflows/$workflow/runs?per_page=1&branch=main"
+        val run =
+            runCatching {
+                GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0)
+            }
+                .onFailure { Log.w(TAG, "runs $workflow: ${it.message}") }
+                .getOrNull() ?: return null
+        val startedAt = GitHubActions.isoMillis(run.optString("run_started_at").ifBlank { run.optString("created_at") })
+        // Шаги — отдельный запрос, и его провал не должен прятать сам прогон:
+        // раньше один runCatching на весь latest() возвращал null, и полоска
+        // исчезала, хотя сборка шла. Нет шагов — покажем «…».
+        val steps =
+            runCatching { steps(token, run.optString("jobs_url")) }
+                .onFailure { Log.w(TAG, "jobs $workflow: ${it.message}") }
+                .getOrDefault(0 to 0)
+        return Run(
+            workflow = label,
+            status = run.optString("status"),
+            stepsDone = steps.first,
+            stepsTotal = steps.second,
+            startedAtMs = startedAt,
+            etaMs = etaMs(context, token, label, workflow, startedAt),
+            htmlUrl = run.optString("html_url"),
+        )
+    }
 
     /** Сколько шагов уже завершено и сколько всего (по всем джобам прогона). */
     private fun steps(
