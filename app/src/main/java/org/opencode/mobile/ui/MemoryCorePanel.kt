@@ -648,15 +648,22 @@ private fun StagedSection(refreshKey: Int) {
     var queue by remember { mutableStateOf<MemoryWire.StagedQueue?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busyId by remember { mutableStateOf("") }
+    var busyApprove by remember { mutableStateOf(true) }
     var note by remember { mutableStateOf<String?>(null) }
+    var loadSeq by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
+    suspend fun reloadQueue() {
+        val seq = ++loadSeq
+        val res = withContext(Dispatchers.IO) { MemoryTools.stagedList() }
+        // Старый ответ не должен перетереть более свежий список.
+        if (seq != loadSeq) return
+        queue = res.getOrNull()
+        error = res.exceptionOrNull()?.message
+    }
+
     fun load() {
-        scope.launch {
-            val res = withContext(Dispatchers.IO) { MemoryTools.stagedList() }
-            queue = res.getOrNull()
-            error = res.exceptionOrNull()?.message
-        }
+        scope.launch { reloadQueue() }
     }
 
     fun act(
@@ -665,6 +672,7 @@ private fun StagedSection(refreshKey: Int) {
     ) {
         if (busyId.isNotEmpty()) return
         busyId = item.id
+        busyApprove = approve
         note = null
         error = null
         scope.launch {
@@ -672,13 +680,14 @@ private fun StagedSection(refreshKey: Int) {
                 withContext(Dispatchers.IO) {
                     if (approve) MemoryTools.stagedApprove(item.id) else MemoryTools.stagedReject(item.id)
                 }
+            // Сначала очередь, потом итог: иначе перезагрузка затрёт ошибку действия.
+            reloadQueue()
             if (res.isSuccess) {
                 note = if (approve) approveNote(res.getOrThrow()) else "Выброшено: вернётся через rollback"
             } else {
-                error = res.exceptionOrNull()?.message
+                error = res.exceptionOrNull()?.message ?: "Не удалось выполнить действие"
             }
             busyId = ""
-            load()
         }
     }
 
@@ -700,7 +709,7 @@ private fun StagedSection(refreshKey: Int) {
     val items = queue?.items.orEmpty()
     if (queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
     items.forEach { item ->
-        StagedRow(item, busyId) { target, approve -> act(target, approve) }
+        StagedRow(item, busyId, busyApprove) { target, approve -> act(target, approve) }
     }
 }
 
@@ -709,8 +718,10 @@ private fun StagedSection(refreshKey: Int) {
 private fun StagedRow(
     item: MemoryWire.StagedItem,
     busyId: String,
+    busyApprove: Boolean,
     onAct: (MemoryWire.StagedItem, Boolean) -> Unit,
 ) {
+    val busy = busyId == item.id
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(item.kind.uppercase(), color = MoltAccent, fontSize = 10.sp)
@@ -744,10 +755,10 @@ private fun StagedRow(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { onAct(item, true) }, enabled = busyId.isEmpty()) {
-                Text(if (busyId == item.id) "…" else "Одобрить", fontSize = 12.sp)
+                Text(if (busy && busyApprove) "…" else "Одобрить", fontSize = 12.sp)
             }
             TextButton(onClick = { onAct(item, false) }, enabled = busyId.isEmpty()) {
-                Text("Выбросить", fontSize = 12.sp, color = Color(0xFFFF6F5A))
+                Text(if (busy && !busyApprove) "…" else "Выбросить", fontSize = 12.sp, color = Color(0xFFFF6F5A))
             }
         }
     }
@@ -758,10 +769,15 @@ private fun StagedRow(
  * при `gate: FAIL` читалось бы как успех, хотя метрика просела.
  */
 private fun approveNote(raw: String): String {
-    val status =
-        runCatching { JSONObject(raw).optJSONObject("gate")?.optString("status").orEmpty() }
-            .getOrDefault("")
-    return if (status.isBlank()) "Одобрено: запись в памяти" else "Одобрено · gate: $status"
+    val json = runCatching { JSONObject(raw) }.getOrNull()
+    val gate = json?.optJSONObject("gate")
+    val status = gate?.optString("status").orEmpty()
+    return when {
+        json == null -> "Одобрено · ответ не JSON"
+        gate == null -> "Одобрено · ответ без gate"
+        status.isBlank() -> "Одобрено · gate без статуса"
+        else -> "Одобрено · gate: $status"
+    }
 }
 
 @Suppress("LongMethod")

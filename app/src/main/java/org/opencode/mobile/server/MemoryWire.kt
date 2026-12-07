@@ -268,8 +268,7 @@ internal object MemoryWire {
                             autoApplyable = row.optBoolean("auto_applyable"),
                         )
                     }
-                }
-                .filter { it.id.isNotBlank() }
+                }.filter { it.id.isNotBlank() }
         return StagedQueue(total = root.optInt("total", items.size), items = items)
     }
 
