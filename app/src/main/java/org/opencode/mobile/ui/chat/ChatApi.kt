@@ -122,7 +122,10 @@ private suspend fun fetchNotice(
 // Разбор ответа /session — один плотный проход по JSON (info+parts+сессии+ask+MCP).
 // Дробить его на куски пока не стоит: это самый обкатанный в бою код (stall-live-чип,
 // контекст, ask-карточки), и любая нарезка меняет порядок вычислений.
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+// detekt: catch намеренно широкий (одна неудачная попытка не должна убивать
+// цикл опроса), а `continue` на битых элементах — это ранние выходы, а не
+// запутанная логика.
+@Suppress("LongMethod", "CyclomaticComplexMethod", "TooGenericExceptionCaught", "LoopWithTooManyJumpStatements")
 internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
     withContext(Dispatchers.IO) {
         val p = port ?: return@withContext null
