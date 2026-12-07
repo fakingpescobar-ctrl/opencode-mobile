@@ -1384,6 +1384,18 @@ section("11h. Состояние задачи: сборка из связей, �
   truthy(/Нерешённые противоречия:/.test(st.text), "текст содержит противоречия");
   const noQ = core.memoryState(D, {});
   truthy(noQ.counts.facts >= 1, "без запроса состояние не пустое");
+  // 11h-2. Ресурсы: .md-путь из текста показывается, только если файл есть.
+  put("m-files", "Смотри MOBILE_AGENT/СОСТОЯНИЕ.md и MOBILE_AGENT/ПРАВИЛА.md.", "note", "working");
+  const gone = core.memoryState(D, {
+    entity: "Haru-4B", project: "voice", limit: 10,
+    pathExists: (p) => p === "MOBILE_AGENT/СОСТОЯНИЕ.md",
+  });
+  truthy(gone.files.includes("MOBILE_AGENT/СОСТОЯНИЕ.md"), "существующий файл остался ресурсом");
+  truthy(!gone.files.includes("MOBILE_AGENT/ПРАВИЛА.md"), "несуществующий файл отфильтрован");
+  eq(gone.counts.files, gone.files.length, "counts.files считает отфильтрованные");
+  const unchecked = core.memoryState(D, { entity: "Haru-4B", project: "voice", limit: 10 });
+  truthy(unchecked.files.includes("MOBILE_AGENT/ПРАВИЛА.md"),
+    "без pathExists поведение прежнее");
   D.close();
 }
 

@@ -879,9 +879,13 @@ export function memoryState(DB, opts = {}) {
   const files = new Set();
   const scan = [...memRows.map((r) => r.content), ...facts.map((f) => f.content)].join("\n");
   for (const m of String(scan).matchAll(/[\wА-Яа-яЁё./-]+\.md/g)) files.add(m[0]);
+  // Путь из текста записи — ещё не ресурс: это может быть след старой
+  // формулировки (файл переименован или удалён). Вызывающий передаёт
+  // pathExists, и карточка не показывает файлы-призраки.
+  const filePaths = [...files].filter((p) => !opts.pathExists || opts.pathExists(p));
 
   // Явное разделение (OpenViking-паттерн): Resources / Memories / Skills.
-  const resources = [...files].map((p) => ({ path: p, uri: memoryUri("resource", p) }));
+  const resources = filePaths.map((p) => ({ path: p, uri: memoryUri("resource", p) }));
   const memoriesGroup = { semantic: [], episodic: [] };
   const skillsGroup = [];
   for (const k of Object.keys(sections)) {
@@ -928,7 +932,7 @@ export function memoryState(DB, opts = {}) {
       facts: facts.length, decisions: sections.decisions.length,
       tasks: sections.tasks.length, constraints: sections.constraints.length,
       knowledge: sections.knowledge.length, events: sections.events.length,
-      relations: relations.length, contradictions: contradictions.length, files: files.size,
+      relations: relations.length, contradictions: contradictions.length, files: filePaths.length,
       resources: resources.length, skills: skillsGroup.length,
       memories: memoriesGroup.semantic.length + memoriesGroup.episodic.length + factItems.length,
       layers: layerCounts,
@@ -937,7 +941,7 @@ export function memoryState(DB, opts = {}) {
     ...sections,
     relations,
     contradictions,
-    files: [...files],
+    files: filePaths,
     resources,
     memories: memoriesGroup,
     skills: skillsGroup,

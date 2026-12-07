@@ -3,7 +3,7 @@
 // Vector search (TF-IDF + cosine) + knowledge graph, stored in embedded SQLite.
 // Transport: JSON-RPC 2.0 over stdio (newline-delimited), MCP protocol.
 import { Database } from "bun:sqlite";
-import { mkdirSync, appendFileSync, readFileSync } from "fs";
+import { mkdirSync, appendFileSync, readFileSync, existsSync } from "fs";
 import { dirname, join } from "path";
 // Самодостаточное ядро памяти: гибридный поиск, упаковка контекста, адаптив,
 // staged→approve→audit→rollback. Модули лежат рядом в assets/mcp и копируются
@@ -377,6 +377,16 @@ function graphDecay(created, now) {
 // Пустая строка — честный отказ: без внешнего хранилища не притворяемся, что
 // память проиндексирована. Переиндексация инкрементальная (по sha+mtime файлов).
 const DOCS_DIR = process.env.MCP_DOCS_DIR || "";
+// Resource в memory_state — это документ, который реально есть на диске.
+// Пути из текста записей бывают следами старых редакций: показывать их как
+// файлы нельзя. DOCS_DIR — каталог памяти, соседний путь — корень воркспейса.
+function memoryFileExists(path) {
+  const p = String(path || "");
+  if (!p) return false;
+  if (p.startsWith("/")) return existsSync(p);
+  if (!DOCS_DIR) return false;
+  return existsSync(join(DOCS_DIR, p)) || existsSync(join(dirname(DOCS_DIR), p));
+}
 const SCRIPT_DIR = import.meta.dir || dirname(process.argv[1] || "");
 let coreIndex = null;
 // E: авто-гейт. Индекс поменялся (правили доки/манифест) — один раз на новый
@@ -1905,6 +1915,7 @@ function memoryStateTool(args) {
   return memoryState(DB, {
     entity: a.entity, project: a.project, at: a.at,
     budgetTokens: a.budgetTokens, limit: a.limit,
+    pathExists: memoryFileExists,
   });
 }
 
