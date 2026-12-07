@@ -97,6 +97,7 @@ internal object MemoryTools {
         ).mapCatching(MemoryWire::stateText)
 
     // ---- Очередь staged: черновик ещё не память ------------------------------
+
     /** Что лежит между ingest/commit_session и approve: очередь с превью. */
     fun stagedList(limit: Int = STAGED_LIMIT): Result<MemoryWire.StagedQueue> =
         call("memory_staged_list", JSONObject().put("limit", limit)).mapCatching(MemoryWire::staged)
@@ -110,7 +111,10 @@ internal object MemoryTools {
         call("memory_approve", JSONObject().put("id", id).put("approved_by", RuntimeManager.operatorId))
 
     /** Выбросить запись с аудитом staged-reject; memory_rollback вернёт её в очередь. */
-    fun stagedReject(id: String, reason: String = STAGED_REJECT_REASON): Result<String> =
+    fun stagedReject(
+        id: String,
+        reason: String = STAGED_REJECT_REASON,
+    ): Result<String> =
         call(
             "memory_staged_reject",
             JSONObject()

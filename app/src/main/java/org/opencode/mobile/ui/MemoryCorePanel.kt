@@ -654,7 +654,8 @@ private fun StagedSection(refreshKey: Int) {
     fun load() {
         scope.launch {
             val res = withContext(Dispatchers.IO) { MemoryTools.stagedList() }
-            res.onSuccess { queue = it; error = null }.onFailure { error = it.message }
+            queue = res.getOrNull()
+            error = res.exceptionOrNull()?.message
         }
     }
 
@@ -671,9 +672,11 @@ private fun StagedSection(refreshKey: Int) {
                 withContext(Dispatchers.IO) {
                     if (approve) MemoryTools.stagedApprove(item.id) else MemoryTools.stagedReject(item.id)
                 }
-            res.onSuccess {
-                note = if (approve) approveNote(it) else "Выброшено: вернётся через memory_rollback"
-            }.onFailure { error = it.message }
+            if (res.isSuccess) {
+                note = if (approve) approveNote(res.getOrThrow()) else "Выброшено: вернётся через rollback"
+            } else {
+                error = res.exceptionOrNull()?.message
+            }
             busyId = ""
             load()
         }

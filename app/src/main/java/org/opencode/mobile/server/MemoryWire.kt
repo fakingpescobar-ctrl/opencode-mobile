@@ -252,22 +252,23 @@ internal object MemoryWire {
         val root = parse(text)
         val array = root.optJSONArray("items") ?: return StagedQueue(root.optInt("total"), emptyList())
         val items =
-            (0 until array.length()).mapNotNull { index ->
-                array.optJSONObject(index)?.let { row ->
-                    StagedItem(
-                        id = row.optString("id"),
-                        kind = row.optString("kind", "doc"),
-                        project = row.optString("project"),
-                        tags = row.optString("tags"),
-                        provenance = row.optString("provenance"),
-                        reason = row.optString("reason"),
-                        at = row.optLong("at"),
-                        chars = row.optInt("chars"),
-                        preview = row.optString("preview"),
-                        autoApplyable = row.optBoolean("auto_applyable"),
-                    )
-                }
-            }.filter { it.id.isNotBlank() }
+            (0 until array.length())
+                .mapNotNull { index ->
+                    array.optJSONObject(index)?.let { row ->
+                        StagedItem(
+                            id = row.optString("id"),
+                            kind = row.optString("kind", "doc"),
+                            project = row.optString("project"),
+                            tags = row.optString("tags"),
+                            provenance = row.optString("provenance"),
+                            reason = row.optString("reason"),
+                            at = row.optLong("at"),
+                            chars = row.optInt("chars"),
+                            preview = row.optString("preview"),
+                            autoApplyable = row.optBoolean("auto_applyable"),
+                        )
+                    }
+                }.filter { it.id.isNotBlank() }
         return StagedQueue(total = root.optInt("total", items.size), items = items)
     }
 
