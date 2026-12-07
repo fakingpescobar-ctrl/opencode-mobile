@@ -41,7 +41,6 @@ class BuildProgressTest {
         val done =
             run(
                 status = "completed",
-                conclusion = "success",
                 stepsDone = 4,
                 stepsTotal = 4,
                 finishedAtMs = 1L,
@@ -82,7 +81,6 @@ class BuildProgressTest {
 
     private fun run(
         status: String = "in_progress",
-        conclusion: String? = null,
         stepsDone: Int = 1,
         stepsTotal: Int = 2,
         finishedAtMs: Long = 0L,
@@ -90,7 +88,7 @@ class BuildProgressTest {
     ) = BuildProgress.Run(
         workflow = "CI",
         status = status,
-        conclusion = conclusion,
+        conclusion = if (status == "completed") "success" else null,
         stepsDone = stepsDone,
         stepsTotal = stepsTotal,
         currentStep = null,

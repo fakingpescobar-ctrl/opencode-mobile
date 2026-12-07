@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -156,18 +157,32 @@ object BuildProgress {
         var total = 0
         val currentSteps = mutableListOf<String>()
         for (i in 0 until array.length()) {
-            val steps = array.optJSONObject(i)?.optJSONArray("steps") ?: continue
-            for (j in 0 until steps.length()) {
-                val step = steps.optJSONObject(j) ?: continue
-                // Post-шаги — служебная уборка после сборки. Они не должны
-                // раздувать счётчик и создавать ощущение, что работа ещё идёт.
-                val name = step.optString("name")
-                if (name.startsWith("Post ")) continue
+            val steps = array.optJSONObject(i)?.optJSONArray("steps")
+            if (steps != null) {
+                val part = stepsInJob(steps)
+                done += part.done
+                total += part.total
+                part.current?.let { currentSteps += it }
+            }
+        }
+        return StepProgress(done, total, currentSteps.takeIf { it.isNotEmpty() }?.joinToString(" · "))
+    }
+
+    /** Шаги одной джобы; Post-уборка в счёт не входит. */
+    private fun stepsInJob(steps: JSONArray): StepProgress {
+        var done = 0
+        var total = 0
+        val currentSteps = mutableListOf<String>()
+        for (j in 0 until steps.length()) {
+            val step = steps.optJSONObject(j)
+            val name = step?.optString("name").orEmpty()
+            // Post-шаги — служебная уборка после сборки. Они не должны
+            // раздувать счётчик и создавать ощущение, что работа ещё идёт.
+            if (step != null && !name.startsWith("Post ")) {
                 total++
-                when (step.optString("status")) {
-                    "completed" -> done++
-                    "in_progress" -> if (name.isNotBlank()) currentSteps += name
-                }
+                val status = step.optString("status")
+                if (status == "completed") done++
+                if (status == "in_progress" && name.isNotBlank()) currentSteps += name
             }
         }
         return StepProgress(done, total, currentSteps.takeIf { it.isNotEmpty() }?.joinToString(" · "))
