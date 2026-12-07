@@ -700,44 +700,54 @@ private fun StagedSection(refreshKey: Int) {
     val items = queue?.items.orEmpty()
     if (queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
     items.forEach { item ->
-        Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(item.kind.uppercase(), color = MoltAccent, fontSize = 10.sp)
-                Text(
-                    item.project.ifBlank { "без проекта" },
-                    color = MoltIdle,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("${item.chars} симв", color = MoltIdle, fontSize = 10.sp)
-            }
+        StagedRow(item, busyId) { target, approve -> act(target, approve) }
+    }
+}
+
+/** Одна строка очереди: метаданные, превью и две кнопки. Вынесена ради detekt. */
+@Composable
+private fun StagedRow(
+    item: MemoryWire.StagedItem,
+    busyId: String,
+    onAct: (MemoryWire.StagedItem, Boolean) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(item.kind.uppercase(), color = MoltAccent, fontSize = 10.sp)
             Text(
-                item.preview.ifBlank { item.id },
-                color = MoltValue,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                maxLines = 3,
+                item.project.ifBlank { "без проекта" },
+                color = MoltIdle,
+                fontSize = 10.sp,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                modifier = Modifier.weight(1f),
             )
-            if (item.tags.isNotBlank()) {
-                Text(
-                    "#" + item.tags.replace(",", " #"),
-                    color = MoltIdle,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Text("${item.chars} симв", color = MoltIdle, fontSize = 10.sp)
+        }
+        Text(
+            item.preview.ifBlank { item.id },
+            color = MoltValue,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        )
+        if (item.tags.isNotBlank()) {
+            Text(
+                "#" + item.tags.replace(",", " #"),
+                color = MoltIdle,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { onAct(item, true) }, enabled = busyId.isEmpty()) {
+                Text(if (busyId == item.id) "…" else "Одобрить", fontSize = 12.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { act(item, approve = true) }, enabled = busyId.isEmpty()) {
-                    Text(if (busyId == item.id) "…" else "Одобрить", fontSize = 12.sp)
-                }
-                TextButton(onClick = { act(item, approve = false) }, enabled = busyId.isEmpty()) {
-                    Text("Выбросить", fontSize = 12.sp, color = Color(0xFFFF6F5A))
-                }
+            TextButton(onClick = { onAct(item, false) }, enabled = busyId.isEmpty()) {
+                Text("Выбросить", fontSize = 12.sp, color = Color(0xFFFF6F5A))
             }
         }
     }
