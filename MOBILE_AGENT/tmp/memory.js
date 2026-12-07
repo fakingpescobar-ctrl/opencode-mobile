@@ -83,11 +83,19 @@ function noteBoot(what) {
 // LLM поднимается вместе с MCP, но асинхронно: 400 МБ на диске и прогрев не
 // должны блокировать старт сервера. Первый вызов ждёт этот же promise, поэтому
 // состояние «ещё греется» никогда не выдаётся за «не работает».
+// Провал НЕ кэшируем: ядро само повторит попытку после кулдауна (MCP_LLM_RETRY_MS),
+// иначе модель, скачанная позже, не подхватится без рестарта приложения.
 let llmBoot = null;
+let llmNote = "";
 function bootLlm() {
   if (!llmBoot) {
     llmBoot = initLlm().then((s) => {
-      noteBoot(`llm ${s.state}: ${s.model || s.reason}`);
+      const line = `llm ${s.state}: ${s.model || s.reason}`;
+      if (line !== llmNote) {
+        llmNote = line;
+        noteBoot(line);
+      }
+      if (s.state !== "ready") llmBoot = null;
       return s;
     });
   }

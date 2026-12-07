@@ -27,8 +27,13 @@ const SHA_RE = /^[0-9a-f]{64}$/;
 const LETTERS = "ABCDEFGHIJKL";
 const DEFAULT_MAX_LATENCY_MS = 8000;
 
+const RETRY_MS_DEFAULT = 60_000;
+
 let initPromise = null;
 let lib = null;
+// Когда последняя попытка провалилась: без этого неудача кэшируется навсегда,
+// и модель, скачанная после старта, не подхватывается до рестарта приложения.
+let failedAt = 0;
 let state = {
   state: "idle",
   active: false,
@@ -184,71 +189,84 @@ function validateActive(a) {
   return { id: a.id, file, size: a.size, sha256: a.sha256.toLowerCase() };
 }
 
+/** Кулдаун повторов: 0 = пробовать каждый вызов (нужно тесту самовосстановления). */
+function retryMs() {
+  const n = Number(process.env.MCP_LLM_RETRY_MS);
+  return Number.isFinite(n) && n >= 0 ? n : RETRY_MS_DEFAULT;
+}
+
 /** Авто-инициализация при старте MCP. Никогда не бросает наружу. */
 export function initLlm() {
-  if (!initPromise) {
-    initPromise = (async () => {
-      const dir = muslDir();
-      try {
-        const raw = await Bun.file(join(dir, ACTIVE_FILE)).text();
-        const active = validateActive(JSON.parse(raw));
-        const modelPath = join(dir, active.file);
-        const actualSize = await Bun.file(modelPath).size;
-        if (actualSize !== active.size) {
-          throw new Error(`размер ${actualSize} ≠ ${active.size}`);
-        }
-        const sha = await sha256File(modelPath);
-        if (sha !== active.sha256) throw new Error("sha256 модели не совпал");
-
-        lib = dlopen(join(dir, SO_NAME), {
-          lb_version: { args: [], returns: FFIType.cstring },
-          lb_gen: {
-            args: [FFIType.cstring, FFIType.cstring, FFIType.i32, FFIType.i32,
-              FFIType.ptr, FFIType.i32, FFIType.ptr],
-            returns: FFIType.i32,
-          },
-        });
-        const runtime = lib.symbols.lb_version();
-        if (!String(runtime).includes("lb_gen") && !lib.symbols.lb_gen) {
-          throw new Error("в .so нет lb_gen");
-        }
-
-        // Прогрев: доказываем, что модель реально грузится и выдаёт токены.
-        const family = familyOf(active.id);
-        const warmPrompt = family === "gemma"
-          ? "<start_of_turn>user\nпривет<end_of_turn>\n<start_of_turn>model\n"
-          : "<|im_start|>user\nпривет<|im_end|>\n<|im_start|>assistant\n";
-        const buf = new Uint8Array(512);
-        const met = new Float64Array(5);
-        const t0 = performance.now();
-        const rc = lib.symbols.lb_gen(modelPath, warmPrompt, 512, 4, buf, buf.length, met);
-        if (rc !== 0) throw new Error("прогрев LLM не удался, rc=" + rc);
-        state = {
-          state: "ready",
-          active: true,
-          model: active.id,
-          file: active.file,
-          runtime,
-          reason: "",
-          warmMs: Math.round(performance.now() - t0),
-          readyAt: Date.now(),
-        };
-      } catch (e) {
-        lib = null;
-        state = {
-          state: "unavailable",
-          active: false,
-          model: "",
-          file: "",
-          runtime: "",
-          reason: String((e && e.message) || e),
-          warmMs: 0,
-          readyAt: Date.now(),
-        };
+  if (state.state === "ready" && lib) return Promise.resolve(state);
+  if (initPromise) return initPromise;
+  // Провал не кэшируем навсегда: после кулдауна пробуем ещё раз.
+  if (failedAt && Date.now() - failedAt < retryMs()) return Promise.resolve(state);
+  const run = (async () => {
+    const dir = muslDir();
+    try {
+      const raw = await Bun.file(join(dir, ACTIVE_FILE)).text();
+      const active = validateActive(JSON.parse(raw));
+      const modelPath = join(dir, active.file);
+      const actualSize = await Bun.file(modelPath).size;
+      if (actualSize !== active.size) {
+        throw new Error(`размер ${actualSize} ≠ ${active.size}`);
       }
-      return state;
-    })();
-  }
+      const sha = await sha256File(modelPath);
+      if (sha !== active.sha256) throw new Error("sha256 модели не совпал");
+
+      lib = dlopen(join(dir, SO_NAME), {
+        lb_version: { args: [], returns: FFIType.cstring },
+        lb_gen: {
+          args: [FFIType.cstring, FFIType.cstring, FFIType.i32, FFIType.i32,
+            FFIType.ptr, FFIType.i32, FFIType.ptr],
+          returns: FFIType.i32,
+        },
+      });
+      const runtime = lib.symbols.lb_version();
+      if (!String(runtime).includes("lb_gen") && !lib.symbols.lb_gen) {
+        throw new Error("в .so нет lb_gen");
+      }
+
+      // Прогрев: доказываем, что модель реально грузится и выдаёт токены.
+      const family = familyOf(active.id);
+      const warmPrompt = family === "gemma"
+        ? "<start_of_turn>user\nпривет<end_of_turn>\n<start_of_turn>model\n"
+        : "<|im_start|>user\nпривет<|im_end|>\n<|im_start|>assistant\n";
+      const buf = new Uint8Array(512);
+      const met = new Float64Array(5);
+      const t0 = performance.now();
+      const rc = lib.symbols.lb_gen(modelPath, warmPrompt, 512, 4, buf, buf.length, met);
+      if (rc !== 0) throw new Error("прогрев LLM не удался, rc=" + rc);
+      failedAt = 0;
+      state = {
+        state: "ready",
+        active: true,
+        model: active.id,
+        file: active.file,
+        runtime,
+        reason: "",
+        warmMs: Math.round(performance.now() - t0),
+        readyAt: Date.now(),
+      };
+    } catch (e) {
+      lib = null;
+      failedAt = Date.now();
+      state = {
+        state: "unavailable",
+        active: false,
+        model: "",
+        file: "",
+        runtime: "",
+        reason: String((e && e.message) || e),
+        warmMs: 0,
+        readyAt: Date.now(),
+      };
+    }
+    return state;
+  })();
+  initPromise = run.finally(() => {
+    initPromise = null;
+  });
   return initPromise;
 }
 
@@ -259,6 +277,8 @@ export async function llmStatus() {
     mode: "resident",
     maxCandidates: LETTERS.length,
     maxLatencyMs: DEFAULT_MAX_LATENCY_MS,
+    // Сколько ждать до следующей попытки: провал не вечный, ядро перепроверит само.
+    retryInMs: s.state === "ready" ? 0 : Math.max(0, retryMs() - (failedAt ? Date.now() - failedAt : 0)),
     so: SO_NAME,
     dir: muslDir(),
     note: "LLM проверяется и греется при старте; чанки по-прежнему выбирает ядро.",
