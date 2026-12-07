@@ -16,25 +16,25 @@
         <error line="69" column="107" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/org/opencode/mobile/server/MemoryTools.kt">
-        <error line="29" column="5" source="standard:spacing-between-declarations-with-comments" />
-        <error line="47" column="48" source="standard:function-signature" />
-        <error line="53" column="24" source="standard:function-signature" />
-        <error line="56" column="63" source="standard:function-signature" />
-        <error line="89" column="19" source="standard:function-signature" />
-        <error line="89" column="40" source="standard:function-signature" />
-        <error line="89" column="62" source="standard:function-signature" />
-        <error line="89" column="80" source="standard:function-signature" />
-        <error line="96" column="5" source="standard:blank-line-before-declaration" />
-        <error line="103" column="19" source="standard:function-signature" />
-        <error line="103" column="34" source="standard:function-signature" />
-        <error line="103" column="50" source="standard:function-signature" />
-        <error line="103" column="71" source="standard:function-signature" />
-        <error line="136" column="44" source="standard:chain-method-continuation" />
-        <error line="136" column="62" source="standard:chain-method-continuation" />
-        <error line="136" column="85" source="standard:chain-method-continuation" />
+        <error line="33" column="5" source="standard:spacing-between-declarations-with-comments" />
+        <error line="51" column="48" source="standard:function-signature" />
+        <error line="57" column="24" source="standard:function-signature" />
+        <error line="60" column="63" source="standard:function-signature" />
+        <error line="93" column="19" source="standard:function-signature" />
+        <error line="93" column="40" source="standard:function-signature" />
+        <error line="93" column="62" source="standard:function-signature" />
+        <error line="93" column="80" source="standard:function-signature" />
+        <error line="127" column="5" source="standard:blank-line-before-declaration" />
+        <error line="134" column="19" source="standard:function-signature" />
+        <error line="134" column="34" source="standard:function-signature" />
+        <error line="134" column="50" source="standard:function-signature" />
+        <error line="134" column="71" source="standard:function-signature" />
+        <error line="167" column="44" source="standard:chain-method-continuation" />
+        <error line="167" column="62" source="standard:chain-method-continuation" />
+        <error line="167" column="85" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/org/opencode/mobile/server/MemoryWire.kt">
-        <error line="263" column="40" source="standard:chain-method-continuation" />
+        <error line="309" column="40" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/org/opencode/mobile/server/OpencodeRuntime.kt">
         <error line="1017" column="5" source="standard:spacing-between-declarations-with-comments" />
@@ -1195,24 +1195,24 @@
         <error line="246" column="202" source="standard:argument-list-wrapping" />
     </file>
     <file name="src/main/java/org/opencode/mobile/ui/MemoryCorePanel.kt">
-        <error line="141" column="13" source="standard:chain-method-continuation" />
-        <error line="163" column="17" source="standard:chain-method-continuation" />
-        <error line="248" column="5" source="standard:blank-line-before-declaration" />
-        <error line="321" column="13" source="standard:wrapping" />
-        <error line="321" column="13" source="standard:argument-list-wrapping" />
-        <error line="321" column="32" source="standard:wrapping" />
-        <error line="321" column="33" source="standard:argument-list-wrapping" />
-        <error line="322" column="57" source="standard:wrapping" />
-        <error line="322" column="58" source="standard:argument-list-wrapping" />
-        <error line="429" column="13" source="standard:wrapping" />
-        <error line="429" column="13" source="standard:argument-list-wrapping" />
-        <error line="429" column="21" source="standard:wrapping" />
-        <error line="429" column="22" source="standard:argument-list-wrapping" />
-        <error line="431" column="51" source="standard:wrapping" />
-        <error line="431" column="52" source="standard:argument-list-wrapping" />
-        <error line="467" column="34" source="standard:statement-wrapping" />
-        <error line="467" column="56" source="standard:statement-wrapping" />
-        <error line="467" column="89" source="standard:statement-wrapping" />
+        <error line="145" column="13" source="standard:chain-method-continuation" />
+        <error line="167" column="17" source="standard:chain-method-continuation" />
+        <error line="252" column="5" source="standard:blank-line-before-declaration" />
+        <error line="325" column="13" source="standard:wrapping" />
+        <error line="325" column="13" source="standard:argument-list-wrapping" />
+        <error line="325" column="32" source="standard:wrapping" />
+        <error line="325" column="33" source="standard:argument-list-wrapping" />
+        <error line="326" column="57" source="standard:wrapping" />
+        <error line="326" column="58" source="standard:argument-list-wrapping" />
+        <error line="433" column="13" source="standard:wrapping" />
+        <error line="433" column="13" source="standard:argument-list-wrapping" />
+        <error line="433" column="21" source="standard:wrapping" />
+        <error line="433" column="22" source="standard:argument-list-wrapping" />
+        <error line="435" column="51" source="standard:wrapping" />
+        <error line="435" column="52" source="standard:argument-list-wrapping" />
+        <error line="471" column="34" source="standard:statement-wrapping" />
+        <error line="471" column="56" source="standard:statement-wrapping" />
+        <error line="471" column="89" source="standard:statement-wrapping" />
     </file>
     <file name="src/main/java/org/opencode/mobile/ui/MemoryCoreScreen.kt">
         <error line="427" column="13" source="standard:chain-method-continuation" />
