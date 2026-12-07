@@ -246,6 +246,20 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // В дистрибутив кладём только arm64-v8a.
+        //
+        // Рабочее устройство — arm64, а ядро opencode (musl) и bun существуют
+        // только под arm64. Остальные ABI (x86, x86_64, armeabi-v7a) тянул один
+        // onnxruntime из AAR: 4 чужих .so = ~52 МБ распакованных (≈22 МБ в APK),
+        // которые на телефоне не открываются ни разу. Шерпа/whisper и так
+        // собираются только под arm64.
+        //
+        // Для instrumented-тестов на x86-эмуляторе фильтр придётся вернуть
+        // локально — в CI устройств нет, там это не мешает.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+
         // Штамп сборки в BuildConfig: `BuildConfig.GIT_SHA`, `BUILD_STAMP`,
         // `GIT_DIRTY`. Читает их DiagnosticsScreen («О программе»).
         // Значения - константы времени компиляции, поэтому обычные строки.
