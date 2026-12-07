@@ -240,6 +240,10 @@ class MemoryWireTest {
         assertEquals("L1", empty.depth)
         val map = MemoryWire.mapText("""{"text":"КАРТА ПАМЯТИ: 1 источник","sha":"aa"}""")
         assertEquals("КАРТА ПАМЯТИ: 1 источник", map)
+        val fallback = MemoryWire.mapText("""{"no":"text"}""")
+        assertTrue(fallback.contains("no"))
+    }
+
     @Test
     fun `очередь staged разбирается с проектом тегами и превью`() {
         val text =
