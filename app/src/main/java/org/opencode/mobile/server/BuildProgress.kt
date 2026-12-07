@@ -99,16 +99,19 @@ object BuildProgress {
             val runs =
                 WORKFLOWS
                     .mapNotNull { (label, file) -> latest(context, token, label, file) }
-                    .filter { run ->
-                        run.active ||
-                            run.completed && run.finishedAtMs > 0L && now - run.finishedAtMs < DONE_VISIBLE_MS
-                    }
+                    .filter { it.active || recentlyCompleted(it, now) }
             // Без этой строки «полоски нет» и «API молчит» снаружи неразличимы:
             // runCatching ниже глотает причину, и в логе остаётся пустота.
             val summary = runs.joinToString { "${it.workflow}:${it.status} ${it.stepsText} ${it.currentStep ?: "-"}" }
             Log.d(TAG, "active=${runs.size} $summary")
             runs
         }
+
+    /** Успешный финиш, который ещё держим в шапке как «готово». */
+    private fun recentlyCompleted(
+        run: Run,
+        now: Long,
+    ): Boolean = run.completed && run.finishedAtMs > 0L && now - run.finishedAtMs < DONE_VISIBLE_MS
 
     private fun latest(
         context: Context,
