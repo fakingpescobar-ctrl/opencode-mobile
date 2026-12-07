@@ -459,24 +459,30 @@ private fun RowScope.VoiceModeField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Одна сплошная ячейка: удержание любого её места = голосовой ввод.
+        //
+        // Жест вынесен в отдельный Modifier: цепочка со вложенной лямбдой
+        // (pointerInput → detectTapGestures → onPress) не даёт ktlint
+        // продолжить её методом после закрывающей скобки.
+        val holdModifier =
+            Modifier.pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        holdToSpeak(
+                            context = context,
+                            requestMic = { requestMic() },
+                            start = { start() },
+                            stop = { stop() },
+                        )
+                    },
+                )
+            }
         Box(
             modifier =
                 Modifier
                     .weight(1f)
                     .height(BarHeight)
                     .background(VoiceBar, RoundedCornerShape(10.dp))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                holdToSpeak(
-                                    context = context,
-                                    requestMic = { requestMic() },
-                                    start = { start() },
-                                    stop = { stop() },
-                                )
-                            },
-                        )
-                    }
+                    .then(holdModifier)
                     .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -875,7 +881,6 @@ private fun VoiceRecordingOverlay(
     }
 }
 
-
 // ---------- Переключатель вариантов интерфейса без пересборки APK ----------
 // Агент меняет файл ui-variant.txt в приватном внешнем хранилище приложения:
 //   apk-80 (по умолчанию) — единое поле ввода образца apk-80;
@@ -924,4 +929,3 @@ internal fun ChatInputVariantRouter(
         else -> ChatInput80(state, actions, ask, voice)
     }
 }
-

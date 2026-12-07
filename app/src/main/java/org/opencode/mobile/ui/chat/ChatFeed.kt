@@ -200,7 +200,10 @@ private fun LazyListScope.subagentRows(subagents: List<SubagentWork>) {
  * навсегда остаётся на индексе 119 — сравнение индексов отключало вибрацию и
  * звук до перезапуска приложения (найдено аудитом 07.12).
  */
-internal data class LastAnswer(val index: Int, val key: String)
+internal data class LastAnswer(
+    val index: Int,
+    val key: String,
+)
 
 internal fun lastAnswerOf(messages: List<ChatMsg>): LastAnswer? {
     val idx = messages.indexOfLast { it.role == "assistant" && it.text.isNotBlank() && it.notice == null }

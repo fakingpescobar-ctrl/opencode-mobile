@@ -99,9 +99,17 @@ internal fun TypewriterText(
     // десятки, у каждой своя анимация) — постоянная работа ради невидимого
     // курсора в уже напечатанном тексте.
     val alpha = cursorAlpha(animate)
+    // Markdown разбирается один раз на текст реплики, а не на каждый кадр
+    // печати: раньше highlightMarkdown переразбирал весь видимый префикс каждые
+    // 24 мс, теперь кадр лишь режет уже разобранную строку по длине — SpanStyle
+    // переносятся вместе с подстрокой.
+    val full =
+        remember(text, look.style.color, look.highlight) {
+            if (look.highlight) highlightMarkdown(text, look.style.color) else AnnotatedString(text)
+        }
     SelectionContainer {
         Text(
-            text = rendered(text, shown, look.style.color, alpha, look.highlight),
+            text = rendered(full, text, shown, look.style.color, alpha),
             color = look.style.color,
             fontFamily = look.style.fontFamily,
             fontSize = look.style.fontSize,
@@ -120,17 +128,17 @@ internal fun TypewriterText(
  * переводами — он остаётся на последней напечатанной строке.
  */
 private fun rendered(
+    full: AnnotatedString,
     text: String,
     shown: Int,
     color: Color,
     alpha: Float,
-    highlight: Boolean,
 ): AnnotatedString {
+    if (shown >= text.length) return full
     val body = text.take(shown)
-    if (shown >= text.length) return styled(body, color, highlight)
     val tail = body.length - body.trimEnd('\n', ' ').length
     val headText = body.dropLast(tail)
-    val head = styled(headText, color, highlight)
+    val head = full.subSequence(0, headText.length)
     return AnnotatedString
         .Builder(head)
         .apply {
@@ -139,13 +147,6 @@ private fun rendered(
             append(body.drop(headText.length))
         }.toAnnotatedString()
 }
-
-/** Обычный текст или markdown-подсветка — зависит от роли реплики. */
-private fun styled(
-    text: String,
-    color: Color,
-    highlight: Boolean,
-): AnnotatedString = if (highlight) highlightMarkdown(text, color) else AnnotatedString(text)
 
 /**
  * Мигание курсора: 1 — печатать нечего, курсор не рисуется вовсе.

@@ -3,7 +3,12 @@
 package org.opencode.mobile.ui.chat
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,12 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,12 +40,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +57,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private const val SAMPLE_MS = 700L
 private const val HISTORY_POINTS = 48
@@ -255,21 +255,34 @@ object PerformanceMonitor {
 @Composable
 internal fun PerformancePanel(onClose: () -> Unit) {
     val snapshot by PerformanceMonitor.state.collectAsState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Фаза «живого» сканирования. ДИСКРЕТНО: 60 мс ≈ 16 кадров/с, не 60 fps —
-    // при уходе в фон цикл спит и RenderThread не рисует.
-    var phase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (lifecycle.currentState == Lifecycle.State.RESUMED) {
-                phase = (phase + 0.025f) % 1f
-                delay(60L)
-            } else {
-                delay(2_000L)
-            }
-        }
-    }
-    val live = 0.45f + 0.55f * ((sin(phase * 6.283185f) + 1f) / 2f)
+    // Фаза «живого» сканирования и пульс LIVE.
+    //
+    // Раньше здесь тикал ручной цикл (state + delay(60) + проверка RESUMED), и
+    // каждые 60 мс перерисовывалась вся панель: 16 рекомпозиций в секунду ради
+    // одной бегущей линии. Теперь фазу даёт infiniteTransition — он привязан к
+    // кадрам окна и в фоне сам не крутится, — а читается фаза только внутри
+    // draw-лямбды (scanPhase()), поэтому композиция и layout не трогаются:
+    // инвалидируется одна отрисовка.
+    val pulse = rememberInfiniteTransition(label = "perf-pulse")
+    val scan =
+        pulse.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing)),
+            label = "perf-scan",
+        )
+    val liveAlpha =
+        pulse.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    tween(900, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "perf-live-alpha",
+        )
+    val scanPhase: () -> Float = { scan.value }
     val peak = snapshot.cores.maxOrNull() ?: 0
     Column(
         Modifier
@@ -283,8 +296,8 @@ internal fun PerformancePanel(onClose: () -> Unit) {
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(8.dp)) {
-                drawCircle(Color(0xFF39FF88).copy(alpha = live), radius = 4.dp.toPx())
+            Canvas(Modifier.size(8.dp).graphicsLayer { alpha = liveAlpha.value }) {
+                drawCircle(Color(0xFF39FF88), radius = 4.dp.toPx())
             }
             Text(
                 "⚡ ПРОИЗВОДИТЕЛЬНОСТЬ",
@@ -299,10 +312,11 @@ internal fun PerformancePanel(onClose: () -> Unit) {
             )
             Text(
                 "LIVE",
-                color = Color(0xFF39FF88).copy(alpha = live),
+                color = Color(0xFF39FF88),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
+                modifier = Modifier.graphicsLayer { alpha = liveAlpha.value },
             )
             Text(
                 "×",
@@ -322,9 +336,9 @@ internal fun PerformancePanel(onClose: () -> Unit) {
                     ),
                 ),
         )
-        MetricBar("GPU · загрузка", snapshot.gpu, Color(0xFF00E5FF), phase)
-        MetricBar("CPU · среднее по ядрам", snapshot.cpu, Color(0xFF7BD88F), phase)
-        MetricBar("RAM · занято", snapshot.ram, Color(0xFFFFB74D), phase)
+        MetricBar("GPU · загрузка", snapshot.gpu, Color(0xFF00E5FF), scanPhase)
+        MetricBar("CPU · среднее по ядрам", snapshot.cpu, Color(0xFF7BD88F), scanPhase)
+        MetricBar("RAM · занято", snapshot.ram, Color(0xFFFFB74D), scanPhase)
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -339,7 +353,7 @@ internal fun PerformancePanel(onClose: () -> Unit) {
             fontSize = 9.sp,
             modifier = Modifier.padding(top = 2.dp),
         )
-        CoreGraph(snapshot.history, phase)
+        CoreGraph(snapshot.history, scanPhase)
         Row(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -364,7 +378,7 @@ private fun MetricBar(
     label: String,
     value: Int?,
     color: Color,
-    phase: Float,
+    phase: () -> Float,
 ) {
     // Плавное скольжение за 650 мс: сэмпл приходит раз в 700 мс, и полоска
     // всё время движется, а не прыгает на новое число.
@@ -416,7 +430,7 @@ private fun MetricBar(
             val filled = w * progress
             if (filled > 2f) {
                 // Бегущий блик по заполненной части — «живой» отклик на изменение.
-                val sx = filled * ((phase + 0.15f) % 1f)
+                val sx = filled * ((phase() + 0.15f) % 1f)
                 drawLine(
                     Color.White.copy(alpha = 0.3f),
                     Offset(sx, 1f),
@@ -440,7 +454,7 @@ private fun MetricBar(
 @Composable
 private fun CoreGraph(
     history: List<FloatArray>,
-    phase: Float,
+    phase: () -> Float,
 ) {
     Canvas(
         Modifier
@@ -461,8 +475,8 @@ private fun CoreGraph(
             val x = w * k / 8f
             drawLine(Color(0xFF14232B), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
         }
-        // Сканирующая линия: фаза обновляется раз в 60 мс, давая живое движение.
-        val sx = phase * w
+        // Сканирующая линия: фаза читается в draw-фазе, композиция не участвует.
+        val sx = phase() * w
         drawLine(
             Color(0xFF00E5FF).copy(alpha = 0.22f),
             Offset(sx, 0f),

@@ -258,10 +258,11 @@ fun ChatOverlay(
     // восстанавливает сохранённый Bundle, и тогда последний ответ не напечатался
     // бы вообще — хуже, чем лишняя перепечатка при пересоздании Activity.
     var typingKey by remember { mutableStateOf<String?>(null) }
-    // Счётчик размера ленты на прошлой автопрокрутке. Если лента ВЫРОСЛА
-    // (появилось новое сообщение — от юзера или модели) — принудительно
-    // спускаемся к низу, даже если юзер перед этим листал вверх (userScrolledUp).
-    var prevMsgCount by remember { mutableIntStateOf(0) }
+    // Ключ последнего сообщения на прошлой автопрокрутке. Размер ленты для
+    // этого не годится: она обрезается до MAX_SHOWN, и после 120 сообщений
+    // «выросла ли лента» по size уже не определить — новое сообщение приходит,
+    // а число то же. Ключ ловит и рост ленты, и сдвиг окна.
+    var prevLastKey by remember { mutableStateOf<String?>(null) }
     var userScrolledUp by remember { mutableStateOf(false) }
 
     // Шрифт и цвет ответов модели плюс полосы расхода: шесть значений и правила их
@@ -982,17 +983,18 @@ fun ChatOverlay(
     // Если юзер сам листал вверх, автопрокрутка СТАРОЙ ленты не дёргает его,
     // НО когда приходит НОВОЕ сообщение (лента выросла) — принудительно
     // спускаемся к низу, чтобы последнее сообщение всегда было видно.
-    LaunchedEffect(ui.snapshot?.messages?.size, ui.snapshot?.thinking, ui.snapshot?.liveTool) {
+    val lastMsgKey = ui.snapshot?.messages?.lastOrNull()?.let(::typedKeyOf)
+    LaunchedEffect(lastMsgKey, ui.snapshot?.thinking, ui.snapshot?.liveTool) {
         delay(90) // дождаться рекомпозиции LazyColumn — здесь новый ответ УЖЕ отрисован
         val snap = ui.snapshot ?: return@LaunchedEffect
         val n = snap.messages.size
-        val newMsg = n > prevMsgCount // появилось новое сообщение (свой вопрос или ответ модели)
+        val newMsg = lastMsgKey != prevLastKey // появилось новое сообщение (свой вопрос или ответ модели)
         if (n > 0 && (!userScrolledUp || newMsg)) {
             val target = if (snap.thinking) n else n - 1
             scrollToBottomFull(listState, target)
         }
         if (newMsg) userScrolledUp = false // новая порция контента — снимаем блокировку
-        prevMsgCount = n
+        prevLastKey = lastMsgKey
     }
 
     // Вибрация при ПОЯВЛЕНИИ нового завершённого ответа.
