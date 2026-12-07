@@ -1384,6 +1384,8 @@ section("11h. Состояние задачи: сборка из связей, �
   truthy(/Нерешённые противоречия:/.test(st.text), "текст содержит противоречия");
   const noQ = core.memoryState(D, {});
   truthy(noQ.counts.facts >= 1, "без запроса состояние не пустое");
+  truthy(noQ.counts.decisions + noQ.counts.tasks + noQ.counts.events > 0,
+    "без entity/project видны последние записи, а не пустой снимок");
   // 11h-2. Ресурсы: .md-путь из текста показывается, только если файл есть.
   put("m-files", "Смотри MOBILE_AGENT/СОСТОЯНИЕ.md и MOBILE_AGENT/ПРАВИЛА.md.", "note", "working");
   const gone = core.memoryState(D, {
@@ -1678,6 +1680,9 @@ section("16. Слои памяти, типизированный граф, ко�
   truthy(st.relations.some((r) => r.relation === "part_of"
     && /Voice Engine/i.test(r.source_name) && /OpenCode Mobile/i.test(r.target_name)),
     "memory_state показывает типизированную связь");
+  truthy(st.relations.some((r) => String(r.source_uri).startsWith("mem://entity/")
+    && String(r.target_uri).startsWith("mem://entity/")),
+    "у связи есть адреса mem://entity");
   truthy(st.decisions.every((r) => r.layer), "у записей состояния есть слой");
 
   // 16c. Консолидация: предложение в архив, accept с аудитом, rollback назад.
@@ -1887,6 +1892,62 @@ section("17. Авто-политика: utility, архив, гард, гейт,
     "dry-run не тронул tier");
   truthy(run5.plan.archive.some((x) => x.id === "dry-old"), "план видит кандидата");
   D1.close(); D2.close(); D3.close(); D4.close(); D5.close(); D6.close();
+}
+
+section("18. Commit сессии: staged, дедуп, авто-линковка, approve и откат");
+{
+  const D = new Database(":memory:");
+  core.ensureCoreSchema(D);
+  const args = {
+    summary: "Починили ресурсы памяти",
+    decisions: ["Показывать в Resources только существующие файлы"],
+    facts: ["memory_state принимает pathExists"],
+    lessons: ["Путь из текста — не ресурс"],
+    next_steps: ["Закрыть пункт roadmap"],
+    project: "opencode-mobile", topic_key: "session/resources",
+    tags: ["memory_state", "roadmap"],
+    links: [{ target: "MOBILE_AGENT/СОСТОЯНИЕ.md", relation: "mentions_file" }],
+  };
+  const c1 = core.commitSession(D, args, null);
+  const c2 = core.commitSession(D, args, null);
+  eq(c2.id, c1.id, "повторный commit даёт тот же id");
+  eq(D.prepare("SELECT count(*) n FROM memory_staged WHERE id=?").get(c1.id).n, 1,
+    "повторный commit не плодит дублей");
+  truthy(c1.content_preview.includes("Показывать в Resources только существующие файлы"),
+    "markdown собран из секций");
+  const staged = D.prepare("SELECT * FROM memory_staged WHERE id=?").get(c1.id);
+  eq(staged.project, "opencode-mobile", "project сохранён в staged");
+  eq(staged.tags, "memory_state,roadmap", "tags сохранены в staged");
+
+  const ap = core.approve(D, c1.id, "operator", "session");
+  const mem = D.prepare("SELECT * FROM memories WHERE id=?").get(c1.id);
+  truthy(!!mem, "approve материализует doc-запись в memories");
+  eq(mem.project, "opencode-mobile", "project не потерян при approve");
+  eq(mem.type, "session", "тип session, а не бесхозная заметка");
+  const edges = D.prepare("SELECT target, relation FROM graph WHERE source=?").all(c1.id);
+  truthy(edges.some((e) => e.relation === "mentions_file"), "авто-линковка файлов из текста");
+  truthy(edges.some((e) => String(e.target).startsWith("ent:")), "понятия связаны с записью");
+  truthy(edges.some((e) => e.target === "MOBILE_AGENT/СОСТОЯНИЕ.md"),
+    "явный link из commit сессии лёг в граф");
+
+  const rb = core.rollback(D, ap.audit_id);
+  eq(rb.kind, "doc", "откат doc-записи помечен kind=doc");
+  eq(D.prepare("SELECT count(*) n FROM memories WHERE id=?").get(c1.id).n, 0,
+    "откат снял материализованную запись");
+  const back = D.prepare("SELECT * FROM memory_staged WHERE id=?").get(c1.id);
+  truthy(!!back, "staged вернулся после отката");
+  eq(back.project, "opencode-mobile", "staged вернулся с project");
+  // Тот же commit после отката — снова одна запись, без накопления копий.
+  core.approve(D, c1.id, "operator", "again");
+  eq(D.prepare("SELECT count(*) n FROM memories WHERE id=?").get(c1.id).n, 1,
+    "повторный approve не дублирует запись");
+
+  // kind=fact без topic_key — явная ошибка, а не молчаливая запись.
+  let threw = false;
+  try { core.commitSession(D, { summary: "x", kind: "fact" }, null); }
+  catch (e) { threw = /topic_key/.test(e.message); }
+  truthy(threw, "commit fact без topic_key отвергнут");
+  D.close();
 }
 
 // ---------------------------------------------------------------- итог

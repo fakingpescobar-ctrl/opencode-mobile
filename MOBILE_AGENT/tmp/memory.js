@@ -15,6 +15,7 @@ import {
   learnOutcome, runDreamPass, verifyAuditChain, runHeldoutGate, readEpoch, bumpEpoch,
   MODES, DEFAULT_MODE,
   ingest, approve, rollback, runBench, autoLinkMemory, differentialGold,
+  commitSession as commitSessionCore,
   detectMemoryContradictions, normalizeTier, memoryImportance, memoryTierStats, TIERS,
   normalizeLayer, memoryLayer, memoryLayerStats, memoryState, runScenarioBench,
   runStateBench,
@@ -1744,43 +1745,9 @@ function list(args) {
 }
 
 function commitSession(args) {
-  const a = args || {};
-  const summary = String(a.summary || "").trim();
-  const project = String(a.project || "").trim();
-  const topicKey = String(a.topic_key || "").trim();
-  const kind = a.kind === "fact" ? "fact" : "doc";
-  if (kind === "fact" && !topicKey) {
-    throw new Error("memory_commit_session: kind=fact requires topic_key");
-  }
-  // Секции идут в фиксированном порядке, пустые не попадают в текст: один и
-  // тот же набор входа обязан давать один и тот же id, иначе дедуп не работает.
-  const sections = [];
-  if (summary) sections.push("## Summary\n" + summary);
-  const groups = [
-    ["Decisions", a.decisions], ["Facts", a.facts],
-    ["Lessons", a.lessons], ["Next", a.next_steps],
-  ];
-  for (const [title, items] of groups) {
-    const lines = (Array.isArray(items) ? items : [])
-      .map((s) => String(s || "").trim()).filter(Boolean);
-    if (lines.length) sections.push("## " + title + "\n" + lines.map((s) => "- " + s).join("\n"));
-  }
-  const content = sections.join("\n\n");
-  if (!content) throw new Error("memory_commit_session: content is empty (summary/decisions/facts/lessons/next_steps)");
-  const dedup = sha256(content + "\n" + project + "\n" + topicKey);
-  const id = "stage:session:" + dedup.slice(0, 16);
-  // tags принимаются схемой для симметрии с store, но ingest тегов не хранит.
-  const staged = ingest(DB, {
-    content, id, kind, topic_key: topicKey,
-    provenance: String(a.provenance || "own-runtime"),
-    reason: "session-commit",
-    links: Array.isArray(a.links) ? a.links : [],
-  }, { normalizeProvenance, autoApplyable });
-  return {
-    ok: true, staged: true, auto_applyable: staged.auto_applyable,
-    id: staged.id, sha: staged.sha, kind: staged.kind,
-    dedup_key: id, content_preview: content.length > 240 ? content.slice(0, 240) + "…" : content,
-  };
+  // Тело живёт в ядре: так дедуп и состав секций проверяются unit-тестами,
+  // а не только живым MCP.
+  return commitSessionCore(DB, args || {}, { normalizeProvenance, autoApplyable });
 }
 
 function forget(args) {

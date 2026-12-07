@@ -61,6 +61,19 @@ CREATE TABLE IF NOT EXISTS memory_staged (
   id TEXT PRIMARY KEY, content TEXT NOT NULL, sha TEXT NOT NULL,
   provenance TEXT NOT NULL DEFAULT 'unknown', at INTEGER NOT NULL
 );
+-- Разговорный слой памяти. В живом memory.js таблица создаётся раньше и
+-- полнее; здесь — ровно те колонки, которые нужны approve(doc), чтобы ядро
+-- не зависело от загрузки серверного модуля (и unit-тесты видели ту же схему).
+CREATE TABLE IF NOT EXISTS memories (
+  id TEXT PRIMARY KEY, content TEXT NOT NULL,
+  type TEXT DEFAULT 'conversation', tags TEXT DEFAULT '',
+  project TEXT DEFAULT '', created INTEGER,
+  provenance TEXT DEFAULT 'unknown', modality TEXT DEFAULT 'observed',
+  doubt TEXT DEFAULT '', topic_key TEXT DEFAULT '', slot_value TEXT DEFAULT '',
+  tier TEXT DEFAULT 'working', layer TEXT DEFAULT '',
+  superseded_by TEXT DEFAULT '', superseded_at INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_mem_prov ON memories(provenance);
 -- Граф из живого memory.js (та же схема, CREATE IF NOT EXISTS — без конфликта).
 CREATE TABLE IF NOT EXISTS graph (
   source TEXT, target TEXT, relation TEXT DEFAULT 'related',
@@ -121,6 +134,24 @@ const STAGED_COLS = [
   ["reason", "TEXT NOT NULL DEFAULT ''"],
   ["links", "TEXT NOT NULL DEFAULT '[]'"],
   ["agent_id", "TEXT NOT NULL DEFAULT ''"],
+  // Слой проекта и теги нужны, чтобы approve материализовал doc-запись в
+  // memories без потери адреса: иначе запись падала в бесхозный project, а
+  // memory_commit_session терял то, ради чего его звали.
+  ["project", "TEXT NOT NULL DEFAULT ''"],
+  ["tags", "TEXT NOT NULL DEFAULT ''"],
+];
+// Колонки memories, которые живой memory.js добавляет миграцией. Ядро тоже
+// знает их: approve(doc) пишет сюда, а не только в audit.
+const MEMORY_COLS = [
+  ["provenance", "TEXT DEFAULT 'unknown'"],
+  ["modality", "TEXT DEFAULT 'observed'"],
+  ["superseded_by", "TEXT DEFAULT ''"],
+  ["superseded_at", "INTEGER DEFAULT 0"],
+  ["doubt", "TEXT DEFAULT ''"],
+  ["topic_key", "TEXT DEFAULT ''"],
+  ["slot_value", "TEXT DEFAULT ''"],
+  ["tier", "TEXT DEFAULT 'working'"],
+  ["layer", "TEXT DEFAULT ''"],
 ];
 // v4-колонки для живых БД apk-59: добавляем точечно, старые строки получают
 // безопасные значения по умолчанию. Никакой пересборки таблиц.
@@ -151,6 +182,7 @@ export function ensureCoreSchema(DB) {
   if (schemaReady.has(DB)) return;
   DB.exec(CORE_SCHEMA);
   ensureCols(DB, "memory_staged", STAGED_COLS);
+  ensureCols(DB, "memories", MEMORY_COLS);
   ensureCols(DB, "memory_fact", FACT_COLS);
   ensureCols(DB, "memory_audit", AUDIT_COLS);
   ensureCols(DB, "memory_proposal", [["agent_id", "TEXT NOT NULL DEFAULT ''"]]);
@@ -754,9 +786,15 @@ function stateRelations(DB, entityIds, depth = 2) {
     seen.add(key);
     const a = names.get(r.source) || {};
     const b = names.get(r.target) || {};
+    // Адрес понятия — то же соглашение mem://entity, что и у записей:
+    // UI/агент получают не только имя, но и стабильную ссылку.
+    const uriOf = (id, meta) => (/^ent:/.test(String(id))
+      ? memoryUri("entity", { id, kind: meta.kind, name: meta.name })
+      : "");
     out.push({
       source: r.source, target: r.target, relation: r.relation,
       source_name: a.name || r.source, target_name: b.name || r.target,
+      source_uri: uriOf(r.source, a), target_uri: uriOf(r.target, b),
     });
   }
   return out;
@@ -812,7 +850,10 @@ export function memoryState(DB, opts = {}) {
       const hitProject = project && String(r.project || "") === project;
       const hitTopic = q && String(r.topic_key || "").toLowerCase().includes(q);
       const hitText = q && String(r.content || "").toLowerCase().includes(q);
-      if (hitLink || hitProject || hitTopic || hitText) memRows.push(r);
+      // Пустой запрос — это «покажи последние записи»: карточка UI зовёт
+      // memory_state без entity/project, и пустой снимок выглядел как сбой.
+      const recent = !q && !project;
+      if (hitLink || hitProject || hitTopic || hitText || recent) memRows.push(r);
       if (memRows.length >= limit * 2) break;
     }
   } catch { /* memories ещё не создана */ }
@@ -1491,19 +1532,66 @@ export function ingest(DB, args, provenanceModule) {
   const validFrom = Number.isFinite(args.valid_from) ? Number(args.valid_from) : Date.now();
   const confidence = clamp(Number.isFinite(args.confidence) ? Number(args.confidence) : 0.5);
   const links = Array.isArray(args.links) ? args.links : [];
+  const project = String(args.project || "").trim();
+  const tags = Array.isArray(args.tags) ? args.tags.join(",") : String(args.tags || "");
   ensureCoreSchema(DB);
   DB.prepare(`INSERT INTO memory_staged
-    (id, content, sha, provenance, at, kind, topic_key, valid_from, confidence, reason, links)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (id, content, sha, provenance, at, kind, topic_key, valid_from, confidence, reason, links, project, tags)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET content=excluded.content, sha=excluded.sha,
       provenance=excluded.provenance, at=excluded.at, kind=excluded.kind,
       topic_key=excluded.topic_key, valid_from=excluded.valid_from,
-      confidence=excluded.confidence, reason=excluded.reason, links=excluded.links`)
+      confidence=excluded.confidence, reason=excluded.reason, links=excluded.links,
+      project=excluded.project, tags=excluded.tags`)
     .run(id, content, sha, prov, Date.now(), kind, topicKey, validFrom, confidence,
-      String(args.reason || ""), JSON.stringify(links));
+      String(args.reason || ""), JSON.stringify(links), project, tags);
   const auto = provenanceModule ? provenanceModule.autoApplyable(prov) : false;
   return { id, sha, provenance: prov, staged: true, auto_applyable: auto,
     kind, topic_key: topicKey, links: links.length };
+}
+
+// “Commit сессии” — одна команда: дельта сессии превращается в staged-запись
+// со стабильным id (content+project+topic_key), поэтому повторный коммит того
+// же текста обновляет строку, а не плодит копии. Staged only: памятью это
+// станет только после approve.
+export function commitSession(DB, args = {}, provenanceModule = null) {
+  const a = args || {};
+  const summary = String(a.summary || "").trim();
+  const project = String(a.project || "").trim();
+  const topicKey = String(a.topic_key || "").trim();
+  const kind = a.kind === "fact" ? "fact" : "doc";
+  if (kind === "fact" && !topicKey) {
+    throw new Error("memory_commit_session: kind=fact requires topic_key");
+  }
+  // Пустые секции не попадают в текст и порядок фиксирован: один и тот же
+  // вход обязан давать один и тот же id, иначе дедуп не работает.
+  const sections = [];
+  if (summary) sections.push("## Summary\n" + summary);
+  const groups = [
+    ["Decisions", a.decisions], ["Facts", a.facts],
+    ["Lessons", a.lessons], ["Next", a.next_steps],
+  ];
+  for (const [title, items] of groups) {
+    const lines = (Array.isArray(items) ? items : [])
+      .map((s) => String(s || "").trim()).filter(Boolean);
+    if (lines.length) sections.push("## " + title + "\n" + lines.map((s) => "- " + s).join("\n"));
+  }
+  const content = sections.join("\n\n");
+  if (!content) throw new Error("memory_commit_session: content is empty (summary/decisions/facts/lessons/next_steps)");
+  const dedup = sha256(content + "\n" + project + "\n" + topicKey);
+  const id = "stage:session:" + dedup.slice(0, 16);
+  const staged = ingest(DB, {
+    content, id, kind, topic_key: topicKey, project,
+    tags: Array.isArray(a.tags) ? a.tags : [],
+    provenance: String(a.provenance || "own-runtime"),
+    reason: "session-commit",
+    links: Array.isArray(a.links) ? a.links : [],
+  }, provenanceModule);
+  return {
+    ok: true, staged: true, auto_applyable: staged.auto_applyable,
+    id: staged.id, sha: staged.sha, kind: staged.kind,
+    dedup_key: id, content_preview: content.length > 240 ? content.slice(0, 240) + "…" : content,
+  };
 }
 
 export function approve(DB, id, approvedBy = "operator", reason = "", opts = {}) {
@@ -1580,12 +1668,49 @@ export function approve(DB, id, approvedBy = "operator", reason = "", opts = {})
       topic_key: row.topic_key, superseded: superseded.length };
     return withApproveGate(DB, applied, gateOn, gateSuite, gateGold, gateBaseline, opts);
   }
-  writeAudit(DB, auditId, "approve", id, row.sha, reason, at, approvedBy);
-  DB.prepare("INSERT INTO memory_snapshot(audit_id, payload) VALUES (?, ?)")
-    .run(auditId, JSON.stringify(row));
-  DB.prepare("DELETE FROM memory_staged WHERE id = ?").run(id);
-  bumpEpoch(DB);
-  const applied = { approved: true, id, sha: row.sha, audit_id: auditId, kind: "doc" };
+  // doc-запись — это память, а не отметка в аудите. Раньше approve стирал
+  // staged и ничего не создавал: memory_ingest/memory_commit_session после
+  // одобрения пропадали молча. Теперь одна транзакция: строка в memories,
+  // авто-рёбра (файлы/теги/похожие/понятия), явные links в граф.
+  const docType = row.reason === "session-commit" ? "session" : "note";
+  const docTags = String(row.tags || "");
+  const docLayer = memoryLayer({ type: docType, tags: docTags });
+  DB.exec("BEGIN");
+  try {
+    const prev = DB.prepare("SELECT * FROM memories WHERE id=?").get(id);
+    DB.prepare(`INSERT OR REPLACE INTO memories
+      (id, content, type, tags, project, created, provenance, modality, doubt,
+       topic_key, slot_value, tier, layer)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'observed', '', ?, '', 'working', ?)`)
+      .run(id, row.content, docType, docTags, String(row.project || ""), at,
+        row.provenance, row.topic_key || "", docLayer);
+    // Повторный approve не должен воскрешать вытесненную запись: INSERT OR
+    // REPLACE обнуляет эти поля, поэтому переносим их явно (как store).
+    if (prev && prev.superseded_by) {
+      DB.prepare("UPDATE memories SET superseded_by=?, superseded_at=? WHERE id=?")
+        .run(prev.superseded_by, prev.superseded_at, id);
+    }
+    autoLinkMemory(DB, { id, content: row.content, tags: docTags, project: row.project || "" });
+    linkEntities(DB, id, row.content + " " + String(row.topic_key || ""), { at });
+    for (const link of parseLinks(row.links)) {
+      const target = String(link.target || link.id || "");
+      if (!target) continue;
+      DB.prepare(`INSERT OR REPLACE INTO graph(source, target, relation, evidence)
+        VALUES (?, ?, ?, ?)`).run(id, target, String(link.relation || "related"),
+        String(link.evidence || reason || ""));
+    }
+    writeAudit(DB, auditId, "approve", id, row.sha, reason, at, approvedBy);
+    DB.prepare("INSERT INTO memory_snapshot(audit_id, payload) VALUES (?, ?)")
+      .run(auditId, JSON.stringify({ appliedDoc: true, staged: row, previous: prev || null }));
+    DB.prepare("DELETE FROM memory_staged WHERE id = ?").run(id);
+    bumpEpoch(DB);
+    DB.exec("COMMIT");
+  } catch (e) {
+    DB.exec("ROLLBACK");
+    throw e;
+  }
+  const applied = { approved: true, id, sha: row.sha, audit_id: auditId, kind: "doc",
+    applied: true, type: docType, project: String(row.project || "") };
   return withApproveGate(DB, applied, gateOn, gateSuite, gateGold, gateBaseline, opts);
 }
 
@@ -1702,6 +1827,47 @@ export function rollback(DB, auditId, approvedBy = "system") {
       throw e;
     }
     return { rolled_back: true, audit_id: auditId, restored: row.id, sha: row.sha, kind: "fact" };
+  }
+  // Новый approve(doc) материализует память. Откат снимает её и возвращает
+  // staged в прежнем виде, включая project/tags, а прежнюю запись (если была)
+  // восстанавливает как была — иначе откат оставлял бы применённую строку.
+  if (saved && saved.appliedDoc) {
+    const at = Date.now();
+    DB.exec("BEGIN");
+    try {
+      DB.prepare("DELETE FROM memories WHERE id=?").run(row.id);
+      DB.prepare("DELETE FROM graph WHERE source=?").run(row.id);
+      try { DB.prepare("DELETE FROM terms WHERE memory_id=?").run(row.id); } catch { /* terms живёт в memory.js */ }
+      if (saved.previous) {
+        const p = saved.previous;
+        DB.prepare(`INSERT OR REPLACE INTO memories
+          (id, content, type, tags, project, created, provenance, modality, doubt,
+           topic_key, slot_value, tier, layer, superseded_by, superseded_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(p.id, p.content, p.type, p.tags, p.project, p.created, p.provenance,
+            p.modality, p.doubt, p.topic_key, p.slot_value, p.tier, p.layer,
+            p.superseded_by, p.superseded_at);
+      }
+      DB.prepare(`INSERT INTO memory_staged
+        (id, content, sha, provenance, at, kind, topic_key, valid_from, confidence, reason, links, project, tags)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET content=excluded.content, sha=excluded.sha,
+          provenance=excluded.provenance, at=excluded.at, kind=excluded.kind,
+          topic_key=excluded.topic_key, valid_from=excluded.valid_from,
+          confidence=excluded.confidence, reason=excluded.reason, links=excluded.links,
+          project=excluded.project, tags=excluded.tags`)
+        .run(row.id, row.content, row.sha, row.provenance, row.at, row.kind,
+          row.topic_key, row.valid_from, row.confidence, row.reason, row.links,
+          row.project || "", row.tags || "");
+      writeAudit(DB, `rollback-${auditId}`, "rollback", row.id, row.sha,
+        "compensating rollback of " + auditId, at, who);
+      bumpEpoch(DB);
+      DB.exec("COMMIT");
+    } catch (e) {
+      DB.exec("ROLLBACK");
+      throw e;
+    }
+    return { rolled_back: true, audit_id: auditId, restored: row.id, sha: row.sha, kind: "doc" };
   }
   DB.exec("BEGIN");
   try {
