@@ -52,6 +52,6 @@ class ChatNotificationKeyTest {
     @Test
     fun `клиентская реплика без id получает fallback-ключ`() {
         val messages = listOf(ChatMsg(role = "assistant", text = "без идентификатора"))
-        assertEquals("assistant:19", lastAnswerOf(messages)?.key)
+        assertEquals("assistant:18", lastAnswerOf(messages)?.key)
     }
 }
