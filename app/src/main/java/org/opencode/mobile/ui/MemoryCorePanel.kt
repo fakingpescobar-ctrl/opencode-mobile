@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.opencode.mobile.engine.GgufCatalog
 import org.opencode.mobile.engine.GgufModel
 import org.opencode.mobile.engine.GgufStore
@@ -77,6 +78,9 @@ internal fun MemoryCorePanel(
         }
         DiagSection("Срез памяти (Resources/Memories/Skills)", DiagTone.IDLE) {
             StateSection(refreshKey)
+        }
+        DiagSection("Очередь staged (ждут approve)", DiagTone.IDLE) {
+            StagedSection(refreshKey)
         }
         DiagSection("LLM-сопроцессор", DiagTone.IDLE) {
             LlmSection(refreshKey)
@@ -630,6 +634,121 @@ private fun StateSection(refreshKey: Int) {
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
     }
+}
+
+/**
+ * Очередь staged: записи, которые уже собраны (memory_ingest/commit_session),
+ * но памятью ещё не стали. Раньше их можно было одобрить только по id через
+ * агента, а мусор чистился SQL. Здесь тот же гейт, но кнопками: approve идёт
+ * через held-out gate памяти, reject пишет аудит и возвращается rollback'ом.
+ */
+@Suppress("LongMethod")
+@Composable
+private fun StagedSection(refreshKey: Int) {
+    var queue by remember { mutableStateOf<MemoryWire.StagedQueue?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun load() {
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { MemoryTools.stagedList() }
+            res.onSuccess { queue = it; error = null }.onFailure { error = it.message }
+        }
+    }
+
+    fun act(
+        item: MemoryWire.StagedItem,
+        approve: Boolean,
+    ) {
+        if (busyId.isNotEmpty()) return
+        busyId = item.id
+        note = null
+        error = null
+        scope.launch {
+            val res =
+                withContext(Dispatchers.IO) {
+                    if (approve) MemoryTools.stagedApprove(item.id) else MemoryTools.stagedReject(item.id)
+                }
+            res.onSuccess {
+                note = if (approve) approveNote(it) else "Выброшено: вернётся через memory_rollback"
+            }.onFailure { error = it.message }
+            busyId = ""
+            load()
+        }
+    }
+
+    LaunchedEffect(refreshKey) { load() }
+
+    InfoRow(
+        "Зачем",
+        "Черновики между агентом и памятью (memory_ingest, memory_commit_session). " +
+            "Одобрение проходит held-out gate, отклонение пишет аудит staged-reject.",
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("В очереди: ${queue?.total ?: "—"}", color = MoltIdle, fontSize = 11.sp)
+        TextButton(onClick = { load() }, enabled = busyId.isEmpty()) {
+            Text("Обновить", fontSize = 12.sp)
+        }
+    }
+    error?.let { InfoRow("Ошибка", it, Color(0xFFFF6F5A)) }
+    note?.let { InfoRow("Готово", it, MoltAccent) }
+    val items = queue?.items.orEmpty()
+    if (queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
+    items.forEach { item ->
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.kind.uppercase(), color = MoltAccent, fontSize = 10.sp)
+                Text(
+                    item.project.ifBlank { "без проекта" },
+                    color = MoltIdle,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("${item.chars} симв", color = MoltIdle, fontSize = 10.sp)
+            }
+            Text(
+                item.preview.ifBlank { item.id },
+                color = MoltValue,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
+            if (item.tags.isNotBlank()) {
+                Text(
+                    "#" + item.tags.replace(",", " #"),
+                    color = MoltIdle,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { act(item, approve = true) }, enabled = busyId.isEmpty()) {
+                    Text(if (busyId == item.id) "…" else "Одобрить", fontSize = 12.sp)
+                }
+                TextButton(onClick = { act(item, approve = false) }, enabled = busyId.isEmpty()) {
+                    Text("Выбросить", fontSize = 12.sp, color = Color(0xFFFF6F5A))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Итог approve без вранья: held-out gate возвращается в ответе, и «Одобрено»
+ * при `gate: FAIL` читалось бы как успех, хотя метрика просела.
+ */
+private fun approveNote(raw: String): String {
+    val status =
+        runCatching { JSONObject(raw).optJSONObject("gate")?.optString("status").orEmpty() }
+            .getOrDefault("")
+    return if (status.isBlank()) "Одобрено: запись в памяти" else "Одобрено · gate: $status"
 }
 
 @Suppress("LongMethod")

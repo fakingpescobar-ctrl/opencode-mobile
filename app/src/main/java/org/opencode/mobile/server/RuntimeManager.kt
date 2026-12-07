@@ -45,8 +45,10 @@ class RuntimeManager(
          * окружении memory-процесса и в аргументах тула её нужно повторить.
          * В отличие от memoryToken (новый на каждый виток цикла), подпись
          * живёт всё время жизни процесса — смена не создаёт разрыва гейта.
+         * Видимость internal: кнопки памяти в UI подписываются той же меткой,
+         * иначе approve с экрана отвергался бы как чужая подпись.
          */
-        private val operatorId: String = UUID.randomUUID().toString()
+        internal val operatorId: String = UUID.randomUUID().toString()
 
         /** Backoff рестартов: base × 2^failures, но не выше потолка; степень ≤ shiftCap. */
         private const val RESTART_BASE_DELAY_MS = 1_000L

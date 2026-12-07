@@ -25,6 +25,10 @@ internal object MemoryTools {
     /** Сколько последних записей показывать: экран читают глазами, а не скроллят. */
     const val LIST_LIMIT = 20
 
+    /** Очередь staged показываем десятком строк: остальное видно в total. */
+    private const val STAGED_LIMIT = 10
+    private const val STAGED_REJECT_REASON = "отклонено в MemoryCore"
+
     private const val TIMEOUT_MS = 4_000
     /** LLM ищет дольше обычного вызова ядра: генерация + повторный проход FTS5. */
     private const val LLM_TIMEOUT_MS = 12_000
@@ -91,6 +95,29 @@ internal object MemoryTools {
             "memory_state",
             JSONObject().put("entity", entity).put("project", project).put("budgetTokens", budget),
         ).mapCatching(MemoryWire::stateText)
+
+    // ---- Очередь staged: черновик ещё не память ------------------------------
+    /** Что лежит между ingest/commit_session и approve: очередь с превью. */
+    fun stagedList(limit: Int = STAGED_LIMIT): Result<MemoryWire.StagedQueue> =
+        call("memory_staged_list", JSONObject().put("limit", limit)).mapCatching(MemoryWire::staged)
+
+    /**
+     * Одобрить запись кнопкой. Подпись — тот же UUID, что уходит в env
+     * memory-процесса: без него гейт памяти отвергнет approve как чужой.
+     * held-out gate не обходим — approve с экрана идёт тем же путём, что у агента.
+     */
+    fun stagedApprove(id: String): Result<String> =
+        call("memory_approve", JSONObject().put("id", id).put("approved_by", RuntimeManager.operatorId))
+
+    /** Выбросить запись с аудитом staged-reject; memory_rollback вернёт её в очередь. */
+    fun stagedReject(id: String, reason: String = STAGED_REJECT_REASON): Result<String> =
+        call(
+            "memory_staged_reject",
+            JSONObject()
+                .put("id", id)
+                .put("rejected_by", RuntimeManager.operatorId)
+                .put("reason", reason),
+        )
 
     // ---- Резидентный LLM-сопроцессор -----------------------------------------
     /** Статус прогретой модели: что выбрал оператор и почему она доступна/нет. */

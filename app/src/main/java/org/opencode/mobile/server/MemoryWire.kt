@@ -106,6 +106,26 @@ internal object MemoryWire {
     private const val TEXT = "text"
     private const val NOT_JSON = "ответ памяти - не JSON"
 
+    /** Одна запись очереди staged: ещё не память, но уже не черновик. */
+    data class StagedItem(
+        val id: String,
+        val kind: String,
+        val project: String,
+        val tags: String,
+        val provenance: String,
+        val reason: String,
+        val at: Long,
+        val chars: Int,
+        val preview: String,
+        val autoApplyable: Boolean,
+    )
+
+    /** Очередь целиком: total считает сервер, items — видимый срез. */
+    data class StagedQueue(
+        val total: Int,
+        val items: List<StagedItem>,
+    )
+
     /** Тело запроса `tools/call` для одного инструмента. */
     fun call(
         name: String,
@@ -225,6 +245,30 @@ internal object MemoryWire {
         val root = parse(text)
         val body = root.optString("text")
         return if (body.isNotBlank()) body else text
+    }
+
+    /** Очередь staged из `memory_staged_list`: что ждёт approve. */
+    fun staged(text: String): StagedQueue {
+        val root = parse(text)
+        val array = root.optJSONArray("items") ?: return StagedQueue(root.optInt("total"), emptyList())
+        val items =
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let { row ->
+                    StagedItem(
+                        id = row.optString("id"),
+                        kind = row.optString("kind", "doc"),
+                        project = row.optString("project"),
+                        tags = row.optString("tags"),
+                        provenance = row.optString("provenance"),
+                        reason = row.optString("reason"),
+                        at = row.optLong("at"),
+                        chars = row.optInt("chars"),
+                        preview = row.optString("preview"),
+                        autoApplyable = row.optBoolean("auto_applyable"),
+                    )
+                }
+            }.filter { it.id.isNotBlank() }
+        return StagedQueue(total = root.optInt("total", items.size), items = items)
     }
 
     private fun outlineItem(row: JSONObject): OutlineItem {

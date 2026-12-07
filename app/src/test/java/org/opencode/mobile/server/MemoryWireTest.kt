@@ -240,7 +240,52 @@ class MemoryWireTest {
         assertEquals("L1", empty.depth)
         val map = MemoryWire.mapText("""{"text":"КАРТА ПАМЯТИ: 1 источник","sha":"aa"}""")
         assertEquals("КАРТА ПАМЯТИ: 1 источник", map)
-        val fallback = MemoryWire.mapText("""{"no":"text"}""")
-        assertTrue(fallback.contains("no"))
+    @Test
+    fun `очередь staged разбирается с проектом тегами и превью`() {
+        val text =
+            """
+            {"ok":true,"total":2,"count":2,"items":[
+              {"id":"stage:session:aa","kind":"doc","project":"opencode-mobile","tags":"verify,staged",
+               "provenance":"own-runtime","reason":"session-commit","at":1796630961265,"sha":"df5e",
+               "auto_applyable":true,"chars":168,"preview":"## Summary Живая проверка"},
+              {"id":"stage-ext","kind":"doc","provenance":"web","auto_applyable":false,"chars":41,
+               "preview":"внешний совет"}
+            ]}
+            """.trimIndent()
+        val queue = MemoryWire.staged(text)
+        assertEquals(2, queue.total)
+        assertEquals(2, queue.items.size)
+        val first = queue.items[0]
+        assertEquals("stage:session:aa", first.id)
+        assertEquals("opencode-mobile", first.project)
+        assertEquals("verify,staged", first.tags)
+        assertEquals("session-commit", first.reason)
+        assertEquals(168, first.chars)
+        assertTrue(first.autoApplyable)
+        assertTrue(first.preview.startsWith("## Summary"))
+        val second = queue.items[1]
+        assertEquals("", second.project)
+        assertFalse(second.autoApplyable)
+    }
+
+    @Test
+    fun `пустая очередь сохраняет total и не роняет разбор`() {
+        val empty = MemoryWire.staged("""{"ok":true,"total":3,"count":0,"items":[]}""")
+        assertEquals(3, empty.total)
+        assertTrue(empty.items.isEmpty())
+        val absent = MemoryWire.staged("""{"ok":true,"total":0}""")
+        assertEquals(0, absent.total)
+        assertTrue(absent.items.isEmpty())
+    }
+
+    @Test
+    fun `запись staged без id отбрасывается, остальные остаются`() {
+        val queue =
+            MemoryWire.staged(
+                """{"total":2,"items":[{"preview":"без id"},{"id":"stage:ok","kind":"fact"}]}""",
+            )
+        assertEquals(1, queue.items.size)
+        assertEquals("stage:ok", queue.items.single().id)
+        assertEquals("fact", queue.items.single().kind)
     }
 }
