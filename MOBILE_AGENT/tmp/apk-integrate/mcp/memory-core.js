@@ -1594,6 +1594,59 @@ export function commitSession(DB, args = {}, provenanceModule = null) {
   };
 }
 
+// Очередь staged: между ingest/commit_session и approve оператору нужен
+// обзор — что лежит, от кого, по какому проекту и сколько ждёт. Без списка
+// id одобряемой записи приходилось помнить наизусть.
+export function listStaged(DB, args = {}) {
+  ensureCoreSchema(DB);
+  const limit = Math.max(1, Math.min(100, Number(args.limit) || 20));
+  const rows = DB.prepare(`SELECT id, kind, project, tags, provenance, reason,
+    at, sha, content FROM memory_staged ORDER BY at DESC LIMIT ${limit}`).all();
+  const total = Number(DB.prepare("SELECT count(*) n FROM memory_staged").get().n);
+  return {
+    ok: true, total, count: rows.length,
+    items: rows.map((r) => ({
+      id: r.id,
+      kind: r.kind || "doc",
+      project: r.project || "",
+      tags: r.tags || "",
+      provenance: r.provenance || "unknown",
+      reason: r.reason || "",
+      at: r.at,
+      sha: r.sha,
+      auto_applyable: isOwnProvenance(r.provenance),
+      chars: String(r.content || "").length,
+      preview: String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 180),
+    })),
+  };
+}
+
+// Отклонить staged-запись: не «молча удалить», а аудит + снимок, поэтому
+// memory_rollback по audit_id вернёт её в очередь. rejected_by обязателен и
+// сверяется с MCP_OPERATOR_ID на уровне сервера, как у approve.
+export function rejectStaged(DB, id, rejectedBy = "operator", reason = "") {
+  ensureCoreSchema(DB);
+  const row = DB.prepare("SELECT * FROM memory_staged WHERE id = ?").get(id);
+  if (!row) throw new Error("staged memory not found: " + id);
+  const who = String(rejectedBy || "").trim();
+  if (!who) throw new Error("staged reject: rejected_by required");
+  const auditId = `audit-${sha256(id + Date.now()).slice(0, 16)}`;
+  const at = Date.now();
+  DB.exec("BEGIN");
+  try {
+    writeAudit(DB, auditId, "staged-reject", id, row.sha || "", String(reason || ""), at, who);
+    DB.prepare("INSERT INTO memory_snapshot(audit_id, payload) VALUES (?, ?)")
+      .run(auditId, JSON.stringify({ stagedReject: true, staged: row }));
+    DB.prepare("DELETE FROM memory_staged WHERE id = ?").run(id);
+    bumpEpoch(DB);
+    DB.exec("COMMIT");
+  } catch (e) {
+    DB.exec("ROLLBACK");
+    throw e;
+  }
+  return { rejected: true, id, audit_id: auditId, sha: row.sha || "", kind: row.kind || "doc" };
+}
+
 export function approve(DB, id, approvedBy = "operator", reason = "", opts = {}) {
   ensureCoreSchema(DB);
   const row = DB.prepare("SELECT * FROM memory_staged WHERE id = ?").get(id);
@@ -1736,6 +1789,32 @@ export function rollback(DB, auditId, approvedBy = "system") {
   if (!snap) throw new Error("audit snapshot not found: " + auditId);
   const saved = JSON.parse(snap.payload);
   const row = saved && saved.staged ? saved.staged : saved;
+  // Отклонённая staged-запись: возвращаем её в очередь ровно как была.
+  if (saved && saved.stagedReject) {
+    const st = saved.staged || {};
+    const at = Date.now();
+    DB.exec("BEGIN");
+    try {
+      DB.prepare(`INSERT OR REPLACE INTO memory_staged
+        (id, content, sha, provenance, at, kind, topic_key, valid_from, confidence,
+         reason, links, project, tags, agent_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(String(st.id || ""), String(st.content || ""), String(st.sha || ""),
+          String(st.provenance || "unknown"), Number(st.at) || at, String(st.kind || "doc"),
+          String(st.topic_key || ""), st.valid_from == null ? null : Number(st.valid_from),
+          Number.isFinite(st.confidence) ? Number(st.confidence) : 0.5,
+          String(st.reason || ""), String(st.links || "[]"), String(st.project || ""),
+          String(st.tags || ""), String(st.agent_id || ""));
+      writeAudit(DB, `rollback-${auditId}`, "rollback-staged-reject", String(st.id || ""),
+        String(st.sha || ""), "compensating rollback of " + auditId, at, who);
+      bumpEpoch(DB);
+      DB.exec("COMMIT");
+    } catch (e) {
+      DB.exec("ROLLBACK");
+      throw e;
+    }
+    return { rolled_back: true, audit_id: auditId, restored: String(st.id || ""), kind: "staged" };
+  }
   // Принятая консолидация: откат возвращает прежний tier. Строка не удаляется.
   if (saved && saved.consolidation) {
     const c = saved.consolidation;

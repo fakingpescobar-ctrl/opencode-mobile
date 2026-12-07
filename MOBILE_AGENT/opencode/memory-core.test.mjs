@@ -1950,6 +1950,60 @@ section("18. Commit сессии: staged, дедуп, авто-линковка,
   D.close();
 }
 
+section("19. Очередь staged: список, отклонение и возврат через откат");
+{
+  const D = new Database(":memory:");
+  core.ensureCoreSchema(D);
+  const own = core.ingest(D, {
+    content: "Черновик записи про очередь staged.",
+    id: "stage-list-own", kind: "doc", project: "opencode-mobile",
+    tags: ["staged", "queue"], reason: "draft", provenance: "own-runtime",
+  }, null);
+  core.ingest(D, {
+    content: "Внешний совет, который нельзя применять самому.",
+    id: "stage-list-ext", kind: "doc", provenance: "web",
+  }, null);
+
+  const list = core.listStaged(D, {});
+  eq(list.total, 2, "в очереди две записи");
+  const ownItem = list.items.find((x) => x.id === own.id);
+  truthy(!!ownItem, "своя запись видна в списке");
+  eq(ownItem.project, "opencode-mobile", "project в списке");
+  eq(ownItem.tags, "staged,queue", "tags в списке");
+  eq(ownItem.auto_applyable, true, "own-runtime помечен auto_applyable");
+  truthy(ownItem.preview.includes("очередь staged"), "превью собрано из content");
+  const extItem = list.items.find((x) => x.id === "stage-list-ext");
+  eq(extItem.auto_applyable, false, "внешний источник не auto_applyable");
+  eq(core.listStaged(D, { limit: 1 }).count, 1, "limit ограничивает выдачу");
+
+  // Пустой rejected_by — ошибка, а не анонимное удаление.
+  let threw = false;
+  try { core.rejectStaged(D, own.id, ""); } catch (e) { threw = /rejected_by/.test(e.message); }
+  truthy(threw, "reject без rejected_by отвергнут");
+  threw = false;
+  try { core.rejectStaged(D, "stage-nope", "operator"); } catch (e) { threw = /not found/.test(e.message); }
+  truthy(threw, "reject несуществующей записи отвергнут");
+
+  const rj = core.rejectStaged(D, own.id, "operator", "не нужен");
+  eq(rj.rejected, true, "запись отклонена");
+  eq(D.prepare("SELECT count(*) n FROM memory_staged WHERE id=?").get(own.id).n, 0,
+    "отклонённая запись ушла из очереди");
+  eq(core.listStaged(D, {}).total, 1, "в очереди осталась одна");
+  const audit = D.prepare("SELECT op, reason FROM memory_audit WHERE id=?").get(rj.audit_id);
+  eq(audit.op, "staged-reject", "отклонение попало в аудит");
+  eq(audit.reason, "не нужен", "причина сохранена в аудите");
+
+  const rb = core.rollback(D, rj.audit_id, "operator");
+  eq(rb.kind, "staged", "откат помечен kind=staged");
+  const back = D.prepare("SELECT * FROM memory_staged WHERE id=?").get(own.id);
+  truthy(!!back, "откат вернул запись в очередь");
+  eq(back.project, "opencode-mobile", "project вернулся");
+  eq(back.tags, "staged,queue", "tags вернулись");
+  eq(back.kind, "doc", "kind вернулся");
+  truthy(core.verifyAuditChain(D).ok, "аудит-цепь цела после reject и отката");
+  D.close();
+}
+
 // ---------------------------------------------------------------- итог
 console.log("\n" + "=".repeat(56));
 console.log("ТЕСТЫ ЯДРА ПАМЯТИ: OK=" + ok + " BAD=" + bad);

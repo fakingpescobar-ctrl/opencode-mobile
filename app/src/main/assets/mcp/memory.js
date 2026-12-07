@@ -15,6 +15,7 @@ import {
   learnOutcome, runDreamPass, verifyAuditChain, runHeldoutGate, readEpoch, bumpEpoch,
   MODES, DEFAULT_MODE,
   ingest, approve, rollback, runBench, autoLinkMemory, differentialGold,
+  listStaged, rejectStaged,
   commitSession as commitSessionCore,
   detectMemoryContradictions, normalizeTier, memoryImportance, memoryTierStats, TIERS,
   normalizeLayer, memoryLayer, memoryLayerStats, memoryState, runScenarioBench,
@@ -754,6 +755,13 @@ const memoryTools = [
       provenance: { type: "string", description: "Default own-runtime." },
       kind: { type: "string", enum: ["doc", "fact"], description: "Default doc; fact requires topic_key." } },
       required: ["summary"] } },
+  { name: "memory_staged_list", description: " Очередь staged: что лежит между ingest/commit_session и approve. Отдаёт id, kind, project, tags, provenance, reason, возраст, размер и превью; total — сколько всего в очереди. Без списка id одобряемой записи приходилось помнить наизусть.",
+    inputSchema: { type: "object", properties: {
+      limit: { type: "number", description: "Сколько последних записей показать (1–100, по умолчанию 20)." } } } },
+  { name: "memory_staged_reject", description: " Выбросить staged-запись без применения: пишет аудит staged-reject и снимок, поэтому memory_rollback по audit_id вернёт её в очередь. rejected_by обязателен и сверяется с MCP_OPERATOR_ID.",
+    inputSchema: { type: "object", properties: {
+      id: { type: "string" }, rejected_by: { type: "string" }, reason: { type: "string" } },
+      required: ["id", "rejected_by"] } },
   { name: "memory_approve", description: " Применить staged-запись: создать audit-запись и снимок для отката. approved_by обязателен и сверяется с MCP_OPERATOR_ID. Внешний/unknown provenance требует externalApproval=true. held-out gate включён по умолчанию (gold из ассетов); gate=false — явный обход, при регрессе >maxDrop с autoRollback=true откат по audit_id.",
     inputSchema: { type: "object", properties: {
       id: { type: "string" }, approved_by: { type: "string" }, reason: { type: "string" },
@@ -1982,6 +1990,11 @@ async function callTool(name, args) {
     }
     case "memory_ingest": return ingest(DB, args || {}, { normalizeProvenance, autoApplyable });
     case "memory_commit_session": return commitSession(args || {});
+    case "memory_staged_list": return listStaged(DB, args || {});
+    case "memory_staged_reject": {
+      const a = args || {};
+      return rejectStaged(DB, String(a.id || ""), requireOperator(a.rejected_by), String(a.reason || ""));
+    }
     case "memory_approve": {
       const a = args || {};
       const who = requireOperator(a.approved_by);
