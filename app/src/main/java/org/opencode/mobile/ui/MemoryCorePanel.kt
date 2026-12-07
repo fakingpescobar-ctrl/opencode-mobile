@@ -699,39 +699,47 @@ private fun StagedSection(refreshKey: Int) {
             "Одобрение проходит held-out gate, отклонение пишет аудит staged-reject.",
     )
     StagedList(
-        queue = queue,
-        error = error,
-        note = note,
-        busyId = busyId,
-        busyApprove = busyApprove,
+        state =
+            StagedUiState(
+                queue = queue,
+                error = error,
+                note = note,
+                busyId = busyId,
+                busyApprove = busyApprove,
+            ),
         onRefresh = { load() },
         onAct = { item, approve -> act(item, approve) },
     )
 }
 
+/** Состояние секции staged одним объектом: иначе у StagedList слишком много параметров. */
+private data class StagedUiState(
+    val queue: MemoryWire.StagedQueue?,
+    val error: String?,
+    val note: String?,
+    val busyId: String,
+    val busyApprove: Boolean,
+)
+
 /** Список очереди, статусы и кнопка обновления. Вынесен ради detekt. */
 @Composable
 private fun StagedList(
-    queue: MemoryWire.StagedQueue?,
-    error: String?,
-    note: String?,
-    busyId: String,
-    busyApprove: Boolean,
+    state: StagedUiState,
     onRefresh: () -> Unit,
     onAct: (MemoryWire.StagedItem, Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("В очереди: ${queue?.total ?: "—"}", color = MoltIdle, fontSize = 11.sp)
-        TextButton(onClick = onRefresh, enabled = busyId.isEmpty()) {
+        Text("В очереди: ${state.queue?.total ?: "—"}", color = MoltIdle, fontSize = 11.sp)
+        TextButton(onClick = onRefresh, enabled = state.busyId.isEmpty()) {
             Text("Обновить", fontSize = 12.sp)
         }
     }
-    error?.let { InfoRow("Ошибка", it, Color(0xFFFF6F5A)) }
-    note?.let { InfoRow("Готово", it, MoltAccent) }
-    val items = queue?.items.orEmpty()
-    if (queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
+    state.error?.let { InfoRow("Ошибка", it, Color(0xFFFF6F5A)) }
+    state.note?.let { InfoRow("Готово", it, MoltAccent) }
+    val items = state.queue?.items.orEmpty()
+    if (state.queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
     items.forEach { item ->
-        StagedRow(item, busyId, busyApprove, onAct)
+        StagedRow(item, state.busyId, state.busyApprove, onAct)
     }
 }
 
