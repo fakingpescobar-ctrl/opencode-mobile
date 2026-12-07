@@ -27,7 +27,8 @@ class BuildProgressTest {
                   {"steps": [
                     {"name": "Assemble", "status": "completed"},
                     {"name": "Upload APK", "status": "completed"},
-                    {"name": "Post Gradle & wrapper cache", "status": "pending"}
+                    {"name": "Post Gradle & wrapper cache", "status": "pending"},
+                    {"name": "Complete job", "status": "in_progress"}
                   ]}
                 ]}
                 """.trimIndent(),

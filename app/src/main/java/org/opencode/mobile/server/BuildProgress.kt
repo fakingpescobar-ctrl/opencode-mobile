@@ -179,9 +179,9 @@ object BuildProgress {
         for (j in 0 until steps.length()) {
             val step = steps.optJSONObject(j)
             val name = step?.optString("name").orEmpty()
-            // Post-шаги — служебная уборка после сборки. Они не должны
-            // раздувать счётчик и создавать ощущение, что работа ещё идёт.
-            if (step != null && !name.startsWith("Post ")) {
+            // Post-уборка и закрытие джобы — служебные шаги GitHub. Они не
+            // должны раздувать счётчик и создавать ощущение, что работа идёт.
+            if (step != null && !isServiceStep(name)) {
                 total++
                 val status = step.optString("status")
                 if (status == "completed") done++
@@ -190,6 +190,14 @@ object BuildProgress {
         }
         return StepProgress(done, total, currentSteps.takeIf { it.isNotEmpty() }?.joinToString(" · "))
     }
+
+    /**
+     * Служебные шаги, которые GitHub добавляет сам: `Post …` — уборка после
+     * сборки, `Complete job` — закрытие джобы. Они появляются уже в конце и,
+     * если их считать, знаменатель растёт на ходу (20 → 21 → 22), а шкала
+     * дважды доезжает до 100% до реального финиша.
+     */
+    private fun isServiceStep(name: String): Boolean = name.startsWith("Post ") || name == "Complete job"
 
     /**
      * Остаток по медиане длительности прошлых прогонов.
