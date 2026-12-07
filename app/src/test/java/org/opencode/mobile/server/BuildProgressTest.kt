@@ -39,13 +39,7 @@ class BuildProgressTest {
 
     @Test
     fun `успешный финиш показывается готовым и заполняет шкалу`() {
-        val done =
-            run(
-                status = "completed",
-                stepsDone = 4,
-                stepsTotal = 4,
-                finishedAtMs = 1L,
-            )
+        val done = run(status = "completed").copy(stepsDone = 4, stepsTotal = 4, finishedAtMs = 1L)
 
         assertTrue(done.completed)
         assertEquals(1f, done.progress, 0.0001f)
@@ -54,7 +48,7 @@ class BuildProgressTest {
 
     @Test
     fun `прогон без шагов не делит на ноль`() {
-        val run = run(stepsDone = 0, stepsTotal = 0, status = "in_progress")
+        val run = run().copy(stepsDone = 0, stepsTotal = 0)
 
         assertEquals(0f, run.progress, 0.0001f)
         assertEquals("…", run.stepsText)
@@ -66,11 +60,9 @@ class BuildProgressTest {
         val run =
             run(
                 status = "queued",
-                stepsDone = 0,
-                stepsTotal = 0,
                 startedAtMs = 1_000L,
                 fetchedAtMs = 1_000L + 24L * 60_000L,
-            )
+            ).copy(stepsDone = 0, stepsTotal = 0)
 
         assertEquals("в очереди", run.stepsText)
         assertEquals("24мин", run.waitText)
@@ -102,34 +94,31 @@ class BuildProgressTest {
 
     @Test
     fun `остаток печатается в секундах и минутах, завершённый прогон неактивен`() {
-        val running = run(status = "in_progress", stepsDone = 2, stepsTotal = 4, etaMs = 45_000L)
-        val done = run(status = "completed", stepsDone = 4, stepsTotal = 4)
+        val running = run().copy(stepsDone = 2, stepsTotal = 4, etaMs = 45_000L)
+        val done = run(status = "completed").copy(stepsDone = 4, stepsTotal = 4)
 
         assertEquals("~45с", running.etaText)
         assertEquals("2/4", running.stepsText)
         assertEquals(0.5f, running.progress, 0.0001f)
-        assertNull(run(status = "in_progress", etaMs = 0L).etaText)
+        assertNull(run().copy(etaMs = 0L).etaText)
         assertFalse(done.active)
     }
 
+    /** Базовый прогон: тесты меняют только то поле, о котором идет речь. */
     private fun run(
         status: String = "in_progress",
-        stepsDone: Int = 1,
-        stepsTotal: Int = 2,
         startedAtMs: Long = 0L,
-        finishedAtMs: Long = 0L,
-        etaMs: Long? = null,
         fetchedAtMs: Long = 0L,
     ) = BuildProgress.Run(
         workflow = "CI",
         status = status,
         conclusion = if (status == "completed") "success" else null,
-        stepsDone = stepsDone,
-        stepsTotal = stepsTotal,
+        stepsDone = 1,
+        stepsTotal = 2,
         currentStep = null,
         startedAtMs = startedAtMs,
-        finishedAtMs = finishedAtMs,
-        etaMs = etaMs,
+        finishedAtMs = 0L,
+        etaMs = null,
         fetchedAtMs = fetchedAtMs,
         htmlUrl = "https://example.invalid",
     )
