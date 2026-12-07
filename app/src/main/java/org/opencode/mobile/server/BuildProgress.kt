@@ -93,20 +93,16 @@ object BuildProgress {
         workflow: String,
     ): Run? {
         val url = "${GitHubActions.API}/repos/${GitHubActions.REPO}/actions/workflows/$workflow/runs?per_page=1&branch=main"
-        val run =
-            runCatching {
-                GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0)
-            }
-                .onFailure { Log.w(TAG, "runs $workflow: ${it.message}") }
-                .getOrNull() ?: return null
+        val runs = runCatching { GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0) }
+        runs.exceptionOrNull()?.let { Log.w(TAG, "runs $workflow: ${it.message}") }
+        val run = runs.getOrNull() ?: return null
         val startedAt = GitHubActions.isoMillis(run.optString("run_started_at").ifBlank { run.optString("created_at") })
         // Шаги — отдельный запрос, и его провал не должен прятать сам прогон:
         // раньше один runCatching на весь latest() возвращал null, и полоска
         // исчезала, хотя сборка шла. Нет шагов — покажем «…».
-        val steps =
-            runCatching { steps(token, run.optString("jobs_url")) }
-                .onFailure { Log.w(TAG, "jobs $workflow: ${it.message}") }
-                .getOrDefault(0 to 0)
+        val stepsCall = runCatching { steps(token, run.optString("jobs_url")) }
+        stepsCall.exceptionOrNull()?.let { Log.w(TAG, "jobs $workflow: ${it.message}") }
+        val steps = stepsCall.getOrDefault(0 to 0)
         return Run(
             workflow = label,
             status = run.optString("status"),
