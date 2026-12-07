@@ -4,10 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -20,8 +18,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +28,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.opencode.mobile.server.BuildProgress
 
 // Панели шапки. Строкой, а не enum: открыта всегда максимум одна, и живёт она в
@@ -278,39 +273,6 @@ private fun GaugeRows(state: ChatHeaderState) {
         modifier = Modifier.padding(top = state.appearance.barGap.dp).testTag(TAG_ZEN_METER),
     )
     BuildProgressRows(state.buildRuns)
-}
-
-/**
- * Живой прогресс сборок: только пока прогон активен.
- *
- * Показываем шаги, а не проценты: «4/7» — это то, что реально известно из API.
- * Остаток времени — медиана прошлых прогонов, поэтому с «~»: обещать точную
- * минуту тут нечестно.
- */
-@Composable
-private fun BuildProgressRows(runs: List<BuildProgress.Run>) {
-    runs.forEach { run ->
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            Text(
-                text = run.workflow,
-                color = Color(0xFF7BD88F),
-                fontSize = 11.sp,
-                modifier = Modifier.width(52.dp),
-            )
-            LinearProgressIndicator(
-                progress = { run.progress },
-                modifier = Modifier.weight(1f).height(4.dp),
-                color = Color(0xFF7BD88F),
-                trackColor = Color(0xFF263238),
-            )
-            Text(
-                text = run.etaText?.let { "${run.stepsText} · $it" } ?: run.stepsText,
-                color = Color(0xFFBDBDBD),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
 }
 
 // Иконка шапки. Один и тот же размер, зазор и подсветка открытой панели — шесть

@@ -144,12 +144,10 @@ object BuildProgress {
         label: String,
         workflow: String,
         startedAtMs: Long,
-    ): Long? {
-        if (startedAtMs <= 0L) return null
-        val median = medianMs(context, token, label, workflow) ?: return null
-        val elapsed = System.currentTimeMillis() - startedAtMs
-        return (median - elapsed).coerceAtLeast(0L)
-    }
+    ): Long? =
+        medianMs(context, token, label, workflow)
+            ?.takeIf { startedAtMs > 0L }
+            ?.let { median -> (median - (System.currentTimeMillis() - startedAtMs)).coerceAtLeast(0L) }
 
     private fun medianMs(
         context: Context,
