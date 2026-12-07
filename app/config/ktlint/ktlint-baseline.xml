@@ -34,7 +34,7 @@
         <error line="167" column="85" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/org/opencode/mobile/server/MemoryWire.kt">
-        <error line="309" column="40" source="standard:chain-method-continuation" />
+        <error line="308" column="40" source="standard:chain-method-continuation" />
     </file>
     <file name="src/main/java/org/opencode/mobile/server/OpencodeRuntime.kt">
         <error line="1017" column="5" source="standard:spacing-between-declarations-with-comments" />
