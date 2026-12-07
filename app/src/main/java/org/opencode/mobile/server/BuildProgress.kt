@@ -3,6 +3,7 @@ package org.opencode.mobile.server
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -37,6 +38,7 @@ object BuildProgress {
     private const val MEDIAN_SAMPLE = 10
     private const val PREFS = "build-progress"
     private const val SECONDS_PER_MINUTE = 60L
+    private const val MS_PER_SECOND = 1000L
     private const val MINUTE_ROUND_UP = SECONDS_PER_MINUTE - 1
     private const val HTTP_MIN = 200
     private const val HTTP_MAX = 299
@@ -63,7 +65,7 @@ object BuildProgress {
         val etaText: String?
             get() {
                 val eta = etaMs ?: return null
-                val seconds = (eta / 1000).coerceAtLeast(0)
+                val seconds = (eta / MS_PER_SECOND).coerceAtLeast(0)
                 return if (seconds < SECONDS_PER_MINUTE) {
                     "~${seconds}с"
                 } else {
@@ -159,23 +161,31 @@ object BuildProgress {
         val key = "median_$label"
         val cachedAt = prefs.getLong("${key}_at", 0L)
         val cached = prefs.getLong(key, 0L)
-        if (cached > 0L && System.currentTimeMillis() - cachedAt < MEDIAN_TTL_MS) return cached
-        val durations =
-            runCatching {
-                val response =
-                    get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=$MEDIAN_SAMPLE&status=completed", token)
-                val runs = response.optJSONArray("workflow_runs") ?: return@runCatching null
-                (0 until runs.length()).mapNotNull { i ->
-                    val run = runs.optJSONObject(i) ?: return@mapNotNull null
-                    val start = isoMillis(run.optString("created_at"))
-                    val end = isoMillis(run.optString("updated_at"))
-                    if (start <= 0L || end <= start) null else end - start
-                }
-            }.getOrNull() ?: return cached.takeIf { it > 0L }
-        if (durations.isEmpty()) return null
-        val median = medianOf(durations) ?: return null
-        prefs.edit().putLong(key, median).putLong("${key}_at", System.currentTimeMillis()).apply()
-        return median
+        val fresh = cached > 0L && System.currentTimeMillis() - cachedAt < MEDIAN_TTL_MS
+        val median = if (fresh) null else medianOf(durations(token, workflow))
+        if (median != null) {
+            prefs.edit().putLong(key, median).putLong("${key}_at", System.currentTimeMillis()).apply()
+        }
+        return median ?: cached.takeIf { it > 0L }
+    }
+
+    /** Длительности последних завершённых прогонов; пусто — статистики нет. */
+    private fun durations(
+        token: String,
+        workflow: String,
+    ): List<Long> =
+        runCatching {
+            val runs =
+                get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=$MEDIAN_SAMPLE&status=completed", token)
+                    .optJSONArray("workflow_runs") ?: JSONArray()
+            (0 until runs.length()).mapNotNull { i -> runs.optJSONObject(i)?.let(::durationOf) }
+        }.getOrDefault(emptyList())
+
+    /** Сколько шёл прогон; null — если время в ответе нечитаемо. */
+    private fun durationOf(run: JSONObject): Long? {
+        val start = isoMillis(run.optString("created_at"))
+        val end = isoMillis(run.optString("updated_at"))
+        return if (start <= 0L || end <= start) null else end - start
     }
 
     internal fun medianOf(values: List<Long>): Long? {
