@@ -3,14 +3,7 @@ package org.opencode.mobile.server
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 
 /**
  * Живой прогресс сборок: последний прогон workflow и его шаги.
@@ -30,18 +23,11 @@ object BuildProgress {
             "Release" to "release-apk.yml",
         )
 
-    private const val REPO = "fakingpescobar-ctrl/opencode-mobile"
-    private const val API = "https://api.github.com"
-    private const val CONNECT_MS = 10_000
-    private const val READ_MS = 15_000
     private const val MEDIAN_TTL_MS = 30 * 60 * 1000L
-    private const val MEDIAN_SAMPLE = 10
     private const val PREFS = "build-progress"
     private const val SECONDS_PER_MINUTE = 60L
     private const val MS_PER_SECOND = 1000L
     private const val MINUTE_ROUND_UP = SECONDS_PER_MINUTE - 1
-    private const val HTTP_MIN = 200
-    private const val HTTP_MAX = 299
 
     /** Один прогон так, как его видит шапка. */
     internal data class Run(
@@ -82,7 +68,7 @@ object BuildProgress {
      */
     internal suspend fun active(context: Context): List<Run> =
         withContext(Dispatchers.IO) {
-            val token = token(context) ?: return@withContext emptyList()
+            val token = GitHubActions.token(context) ?: return@withContext emptyList()
             WORKFLOWS.mapNotNull { (label, file) -> latest(context, token, label, file) }
                 .filter { it.active }
         }
@@ -94,9 +80,10 @@ object BuildProgress {
         workflow: String,
     ): Run? =
         runCatching {
-            val response = get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=1&branch=main", token)
-            val run = response.optJSONArray("workflow_runs")?.optJSONObject(0) ?: return@runCatching null
-            val startedAt = isoMillis(run.optString("created_at"))
+            val url = "${GitHubActions.API}/repos/${GitHubActions.REPO}/actions/workflows/$workflow/runs?per_page=1&branch=main"
+            val run = GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0)
+                ?: return@runCatching null
+            val startedAt = GitHubActions.isoMillis(run.optString("created_at"))
             val steps = steps(token, run.optString("jobs_url"))
             Run(
                 workflow = label,
@@ -115,7 +102,7 @@ object BuildProgress {
         jobsUrl: String,
     ): Pair<Int, Int> {
         if (jobsUrl.isBlank()) return 0 to 0
-        return stepsOf(get(jobsUrl, token))
+        return stepsOf(GitHubActions.get(jobsUrl, token))
     }
 
     /** Чистая часть [steps]: ответ `/jobs` → (завершено, всего). */
@@ -135,7 +122,7 @@ object BuildProgress {
     }
 
     /**
-     * Остаток по медиане длительности прошлых успешных прогонов.
+     * Остаток по медиане длительности прошлых прогонов.
      *
      * Медиана кешируется на полчаса: обновлять её на каждом тике — это лишние
      * запросы к API ради цифры, которая почти не меняется.
@@ -162,68 +149,15 @@ object BuildProgress {
         val cachedAt = prefs.getLong("${key}_at", 0L)
         val cached = prefs.getLong(key, 0L)
         val fresh = cached > 0L && System.currentTimeMillis() - cachedAt < MEDIAN_TTL_MS
-        val median = if (fresh) null else medianOf(durations(token, workflow))
+        val median = if (fresh) null else medianOf(GitHubActions.durations(token, workflow))
         if (median != null) {
             prefs.edit().putLong(key, median).putLong("${key}_at", System.currentTimeMillis()).apply()
         }
         return median ?: cached.takeIf { it > 0L }
     }
 
-    /** Длительности последних завершённых прогонов; пусто — статистики нет. */
-    private fun durations(
-        token: String,
-        workflow: String,
-    ): List<Long> =
-        runCatching {
-            val runs =
-                get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=$MEDIAN_SAMPLE&status=completed", token)
-                    .optJSONArray("workflow_runs") ?: JSONArray()
-            (0 until runs.length()).mapNotNull { i -> runs.optJSONObject(i)?.let(::durationOf) }
-        }.getOrDefault(emptyList())
-
-    /** Сколько шёл прогон; null — если время в ответе нечитаемо. */
-    private fun durationOf(run: JSONObject): Long? {
-        val start = isoMillis(run.optString("created_at"))
-        val end = isoMillis(run.optString("updated_at"))
-        return if (start <= 0L || end <= start) null else end - start
-    }
-
     internal fun medianOf(values: List<Long>): Long? {
         if (values.isEmpty()) return null
         return values.sorted()[values.size / 2]
     }
-
-    private fun get(
-        url: String,
-        token: String,
-    ): JSONObject {
-        val connection =
-            (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = CONNECT_MS
-                readTimeout = READ_MS
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Accept", "application/vnd.github+json")
-            }
-        try {
-            require(connection.responseCode in HTTP_MIN..HTTP_MAX) { "GitHub ответил ${connection.responseCode}" }
-            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun token(context: Context): String? =
-        File(context.filesDir, ".ghtoken")
-            .takeIf { it.isFile }
-            ?.readText()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-
-    private val ISO =
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-
-    private fun isoMillis(text: String): Long =
-        if (text.isBlank()) 0L else runCatching { ISO.parse(text)?.time ?: 0L }.getOrDefault(0L)
 }
