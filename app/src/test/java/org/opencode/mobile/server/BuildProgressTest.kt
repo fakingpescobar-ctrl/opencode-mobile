@@ -53,6 +53,7 @@ class BuildProgressTest {
         assertEquals("~45с", running.etaText)
         assertEquals("2/4", running.stepsText)
         assertEquals(0.5f, running.progress, 0.0001f)
+        assertNull(run(status = "in_progress", etaMs = 0L).etaText)
         assertFalse(done.active)
     }
 

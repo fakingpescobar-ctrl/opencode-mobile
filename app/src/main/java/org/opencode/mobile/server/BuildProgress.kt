@@ -50,7 +50,7 @@ object BuildProgress {
         /** «~3 мин», «~40 с» или null, когда статистики ещё нет. */
         val etaText: String?
             get() {
-                val eta = etaMs ?: return null
+                val eta = etaMs?.takeIf { it > 0L } ?: return null
                 val seconds = (eta / MS_PER_SECOND).coerceAtLeast(0)
                 return if (seconds < SECONDS_PER_MINUTE) {
                     "~${seconds}с"
@@ -84,7 +84,7 @@ object BuildProgress {
             val url = "${GitHubActions.API}/repos/${GitHubActions.REPO}/actions/workflows/$workflow/runs?per_page=1&branch=main"
             val run = GitHubActions.get(url, token).optJSONArray("workflow_runs")?.optJSONObject(0)
                 ?: return@runCatching null
-            val startedAt = GitHubActions.isoMillis(run.optString("created_at"))
+            val startedAt = GitHubActions.isoMillis(run.optString("run_started_at").ifBlank { run.optString("created_at") })
             val steps = steps(token, run.optString("jobs_url"))
             Run(
                 workflow = label,
