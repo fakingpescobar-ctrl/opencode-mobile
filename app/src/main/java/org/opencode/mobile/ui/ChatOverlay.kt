@@ -1132,16 +1132,25 @@ fun ChatOverlay(
     var zenUsedState by remember { mutableStateOf(0) }
     var zenExactState by remember { mutableStateOf(false) }
     LaunchedEffect(serverPort) {
-        while (lifecycleState.currentState == Lifecycle.State.RESUMED) {
-            val fresh = withContext(Dispatchers.IO) { ZenQuota.refreshAcrossSessions(serverPort, System.currentTimeMillis()) }
-            if (fresh != null) {
-                zenUsedState = fresh
+        // repeatOnLifecycle, а не while (state == RESUMED): старый цикл умирал
+        // навсегда, если приложение уходило в фон посреди паузы, и счётчик квоты
+        // больше не обновлялся до пересоздания экрана (та же болезнь, что у
+        // полоски сборок; найдено 07.12 по build-progress.xml).
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val fresh =
+                    withContext(Dispatchers.IO) {
+                        ZenQuota.refreshAcrossSessions(serverPort, System.currentTimeMillis())
+                    }
+                if (fresh != null) {
+                    zenUsedState = fresh
+                }
+                // Сбрасываем признак свежести при любой неудаче: иначе после первого
+                // успеха он навсегда застрянет в true и старый замер будет выдаваться за
+                // текущий. Саму цифру не трогаем — она остаётся последней известной.
+                zenExactState = fresh != null
+                delay(ZenQuota.REFRESH_MINUTES * MS_PER_MINUTE)
             }
-            // Сбрасываем признак свежести при любой неудаче: иначе после первого
-            // успеха он навсегда застрянет в true и старый замер будет выдаваться за
-            // текущий. Саму цифру не трогаем — она остаётся последней известной.
-            zenExactState = fresh != null
-            delay(ZenQuota.REFRESH_MINUTES * MS_PER_MINUTE)
         }
     }
 
