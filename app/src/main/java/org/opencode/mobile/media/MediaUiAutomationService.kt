@@ -475,32 +475,6 @@ private fun AccessibilityService.gestureTap(
 }
 
 private fun AccessibilityNodeInfo.screenBounds(): Rect = Rect().also { getBoundsInScreen(it) }
-
-/** A swipe is a stroke with a duration: the same dispatch path as a tap, a longer line. */
-private fun AccessibilityService.gestureSwipe(
-    spec: MediaUiSwipeSpec,
-    onSettled: (Boolean) -> Unit,
-) {
-    val path =
-        Path().apply {
-            moveTo(spec.fromX.toFloat(), spec.fromY.toFloat())
-            lineTo(spec.toX.toFloat(), spec.toY.toFloat())
-        }
-    val stroke = GestureDescription.StrokeDescription(path, 0, spec.durationMs)
-    dispatchGesture(
-        GestureDescription.Builder().addStroke(stroke).build(),
-        object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(description: GestureDescription?) {
-                onSettled(true)
-            }
-
-            override fun onCancelled(description: GestureDescription?) {
-                onSettled(false)
-            }
-        },
-        null,
-    )
-}
 /** A node the screen never drew has no area, and an empty rect is not something we can aim at. */
 private fun AccessibilityNodeInfo.boundsOrNull(): MediaUiBounds? {
     val rect = screenBounds()
@@ -585,10 +559,13 @@ object MediaUiAutomation {
             landed.set(ok)
             settled.countDown()
         }
-        if (!settled.await(SWIPE_SETTLE_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-            return "swipe gesture did not settle inside its budget"
+        return when {
+            !settled.await(SWIPE_SETTLE_TIMEOUT_MS, TimeUnit.MILLISECONDS) ->
+                "swipe gesture did not settle inside its budget"
+
+            landed.get() -> null
+            else -> "swipe gesture was cancelled by the system"
         }
-        return if (landed.get()) null else "swipe gesture was cancelled by the system"
     }
 
     internal fun attach(instance: MediaUiAutomationService) {
