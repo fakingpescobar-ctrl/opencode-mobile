@@ -116,6 +116,29 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug -PskipNativeBuild=true --no-daemon --console=plain
 
+      # Замер: сколько весит и как выглядит та же сборка с R8 и shrink.
+      #
+      # Дистрибутив сейчас собирается assembleDebug, поэтому ни минификации, ни
+      # вырезания ресурсов в установленных APK нет: 17 dex и ~75 МБ кода. Чтобы
+      # решать про переход на минифицированный дистрибутив не на глаз, кладём
+      # рядом minVerify (тот же release-пайплайн, свой applicationId, debug-ключ)
+      # и сравниваем размеры. continue-on-error: проба не должна ронять релиз.
+      - name: Пробная сборка minVerify (R8 + shrink)
+        continue-on-error: true
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleMinVerify -PskipNativeBuild=true --no-daemon --console=plain
+          ls -l app/build/outputs/apk/minVerify/*.apk || true
+
+      - name: Upload minVerify (замер размера)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minverify-apk
+          path: app/build/outputs/apk/minVerify/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Проверка APK — ядро внутри
         run: |
           set -eu
