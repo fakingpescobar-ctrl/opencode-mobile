@@ -54,11 +54,43 @@ class BuildProgressTest {
 
     @Test
     fun `прогон без шагов не делит на ноль`() {
-        val run = run(stepsDone = 0, stepsTotal = 0, status = "queued")
+        val run = run(stepsDone = 0, stepsTotal = 0, status = "in_progress")
 
         assertEquals(0f, run.progress, 0.0001f)
         assertEquals("…", run.stepsText)
         assertTrue(run.active)
+    }
+
+    @Test
+    fun `очередь показывает сколько уже ждёт, а не мёртвое многоточие`() {
+        val run =
+            run(
+                status = "queued",
+                stepsDone = 0,
+                stepsTotal = 0,
+                startedAtMs = 1_000L,
+                fetchedAtMs = 1_000L + 24L * 60_000L,
+            )
+
+        assertEquals("в очереди", run.stepsText)
+        assertEquals("24мин", run.waitText)
+        assertTrue(run.waiting)
+        assertTrue(run.active)
+    }
+
+    @Test
+    fun `очередь без прожитого времени не выдумывает ожидание`() {
+        val run = run(status = "queued", startedAtMs = 5_000L, fetchedAtMs = 5_000L)
+
+        assertNull(run.waitText)
+    }
+
+    @Test
+    fun `идущий прогон не притворяется очередью`() {
+        val run = run(status = "in_progress", startedAtMs = 1_000L, fetchedAtMs = 60_000L)
+
+        assertFalse(run.waiting)
+        assertNull(run.waitText)
     }
 
     @Test
@@ -84,8 +116,10 @@ class BuildProgressTest {
         status: String = "in_progress",
         stepsDone: Int = 1,
         stepsTotal: Int = 2,
+        startedAtMs: Long = 0L,
         finishedAtMs: Long = 0L,
         etaMs: Long? = null,
+        fetchedAtMs: Long = 0L,
     ) = BuildProgress.Run(
         workflow = "CI",
         status = status,
@@ -93,9 +127,10 @@ class BuildProgressTest {
         stepsDone = stepsDone,
         stepsTotal = stepsTotal,
         currentStep = null,
-        startedAtMs = 0L,
+        startedAtMs = startedAtMs,
         finishedAtMs = finishedAtMs,
         etaMs = etaMs,
+        fetchedAtMs = fetchedAtMs,
         htmlUrl = "https://example.invalid",
     )
 }
