@@ -66,6 +66,7 @@ import org.opencode.mobile.server.AskCard
 import org.opencode.mobile.server.BuildProgress
 import org.opencode.mobile.server.LocalOpenCodeClient
 import org.opencode.mobile.server.PendingAsk
+import org.opencode.mobile.stt.SttRuntimeStatus
 import org.opencode.mobile.stt.WhisperTranscribeService
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.ui.chat.AndroidElevenKeyStore
@@ -849,7 +850,7 @@ fun ChatOverlay(
                 whisperBusy = false
                 if (!text.isNullOrBlank() && !text.startsWith("ОШИБКА")) {
                     speechError = null
-                    val status = org.opencode.mobile.stt.SttRuntimeStatus.get()
+                    val status = SttRuntimeStatus.get()
                     val sttMeta = status?.chatLine()
                     ui.draft = text
                     send(sttMeta = sttMeta)
