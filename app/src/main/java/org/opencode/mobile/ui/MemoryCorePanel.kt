@@ -698,9 +698,31 @@ private fun StagedSection(refreshKey: Int) {
         "Черновики между агентом и памятью (memory_ingest, memory_commit_session). " +
             "Одобрение проходит held-out gate, отклонение пишет аудит staged-reject.",
     )
+    StagedList(
+        queue = queue,
+        error = error,
+        note = note,
+        busyId = busyId,
+        busyApprove = busyApprove,
+        onRefresh = { load() },
+        onAct = { item, approve -> act(item, approve) },
+    )
+}
+
+/** Список очереди, статусы и кнопка обновления. Вынесен ради detekt. */
+@Composable
+private fun StagedList(
+    queue: MemoryWire.StagedQueue?,
+    error: String?,
+    note: String?,
+    busyId: String,
+    busyApprove: Boolean,
+    onRefresh: () -> Unit,
+    onAct: (MemoryWire.StagedItem, Boolean) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("В очереди: ${queue?.total ?: "—"}", color = MoltIdle, fontSize = 11.sp)
-        TextButton(onClick = { load() }, enabled = busyId.isEmpty()) {
+        TextButton(onClick = onRefresh, enabled = busyId.isEmpty()) {
             Text("Обновить", fontSize = 12.sp)
         }
     }
@@ -709,7 +731,7 @@ private fun StagedSection(refreshKey: Int) {
     val items = queue?.items.orEmpty()
     if (queue != null && items.isEmpty()) InfoRow("Очередь", "пуста: одобрять нечего")
     items.forEach { item ->
-        StagedRow(item, busyId, busyApprove) { target, approve -> act(target, approve) }
+        StagedRow(item, busyId, busyApprove, onAct)
     }
 }
 
