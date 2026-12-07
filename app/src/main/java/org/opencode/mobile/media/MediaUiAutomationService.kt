@@ -475,6 +475,7 @@ private fun AccessibilityService.gestureTap(
 }
 
 private fun AccessibilityNodeInfo.screenBounds(): Rect = Rect().also { getBoundsInScreen(it) }
+
 /** A node the screen never drew has no area, and an empty rect is not something we can aim at. */
 private fun AccessibilityNodeInfo.boundsOrNull(): MediaUiBounds? {
     val rect = screenBounds()

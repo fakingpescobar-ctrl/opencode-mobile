@@ -1208,8 +1208,7 @@ object AppInstallBridge {
 
     private fun JSONObject.optionalInt(name: String): Int? = if (has(name) && !isNull(name)) getInt(name) else null
 
-    private fun JSONObject.requiredInt(name: String): Int =
-        optionalInt(name) ?: throw IllegalArgumentException("$name is required")
+    private fun JSONObject.requiredInt(name: String): Int = optionalInt(name) ?: throw IllegalArgumentException("$name is required")
 
     /** Селектор принимает и одну строку, и массив строк: так и curl, и скрипт остаются короткими. */
     private fun JSONObject.stringList(name: String): List<String> =
