@@ -190,3 +190,20 @@ private fun LazyListScope.subagentRows(subagents: List<SubagentWork>) {
         }
     }
 }
+
+/**
+ * Последний завершённый ответ в ленте: индекс и устойчивый ключ.
+ *
+ * Индекс нужен, чтобы дождаться фактической отрисовки в viewport, ключ — чтобы
+ * не уведомлять про один ответ дважды. Признаком «уже показали» индекс быть не
+ * может: лента обрезается до MAX_SHOWN, и после 120 сообщений последний ответ
+ * навсегда остаётся на индексе 119 — сравнение индексов отключало вибрацию и
+ * звук до перезапуска приложения (найдено аудитом 07.12).
+ */
+internal data class LastAnswer(val index: Int, val key: String)
+
+internal fun lastAnswerOf(messages: List<ChatMsg>): LastAnswer? {
+    val idx = messages.indexOfLast { it.role == "assistant" && it.text.isNotBlank() && it.notice == null }
+    if (idx < 0) return null
+    return LastAnswer(idx, typedKeyOf(messages[idx]))
+}

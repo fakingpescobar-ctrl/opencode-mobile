@@ -1,5 +1,6 @@
 package org.opencode.mobile.ui.chat
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -151,7 +152,10 @@ internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
             var bestTs = -1L
             var bestModelId = ""
             for (i in 0 until sessions.length()) {
-                val s = sessions.getJSONObject(i)
+                // optJSONObject, а не getJSONObject: один элемент не-объект
+                // (новая форма ответа сервера) ронял исключением весь тик,
+                // и лента молча замирала на старом снапшоте.
+                val s = sessions.optJSONObject(i) ?: continue
                 // Сессии сабагентов лежат в том же списке и на время работы
                 // оказываются свежее родителя. Без этого отсека лента прыгает
                 // в дочернюю сессию: в наш чат прилетают промпт и ответы
@@ -336,7 +340,9 @@ internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
             // считаем именно активное окно: символы -> токены (≈ /4) + overhead (×1.15).
             var ctxChars = 0L
             for (i in 0 until arr.length()) {
-                val msg = arr.getJSONObject(i)
+                // См. комментарий у sessions выше: битый элемент не должен
+                // ронять разбор всей ленты.
+                val msg = arr.optJSONObject(i) ?: continue
                 val info = msg.optJSONObject("info")
                 val parts = msg.optJSONArray("parts")
                 if (info == null || parts == null) continue
@@ -361,7 +367,7 @@ internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
                     lastTool = null
                 }
                 for (ph in 0 until parts.length()) {
-                    val part = parts.getJSONObject(ph)
+                    val part = parts.optJSONObject(ph) ?: continue
                     val type = part.optString("type", "")
                     // Часть типа error — это текст провалившийся хода (см.
                     // ApiShape.roleFor): рисуем как обычный текст, иначе ход
@@ -503,9 +509,12 @@ internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
         } catch (e: InterruptedException) {
             // Отмену корутины глотать нельзя — иначе экран не узнает, что опрос снят.
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Любая другая ошибка одного опроса (битый JSON, сеть, гонка с остановкой
             // сервера) не должна ронять весь цикл — просто пропускаем этот тик.
+            // Но и молчать нельзя: раньше пустой catch оставлял чат на старом
+            // снапшоте без единого следа в logcat, и причину приходилось угадывать.
+            Log.w("ChatOverlay", "FETCH failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         }
     }

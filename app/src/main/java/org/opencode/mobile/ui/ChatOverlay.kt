@@ -123,12 +123,14 @@ import org.opencode.mobile.ui.chat.deleteSession
 import org.opencode.mobile.ui.chat.deliverPrompt
 import org.opencode.mobile.ui.chat.fetchChatSnapshot
 import org.opencode.mobile.ui.chat.fontFor
+import org.opencode.mobile.ui.chat.lastAnswerOf
 import org.opencode.mobile.ui.chat.playNotificationSound
 import org.opencode.mobile.ui.chat.pruneEmptySessions
 import org.opencode.mobile.ui.chat.readWavPcm16
 import org.opencode.mobile.ui.chat.sessionRunning
 import org.opencode.mobile.ui.chat.speechText
 import org.opencode.mobile.ui.chat.stopAndPurge
+import org.opencode.mobile.ui.chat.typedKeyOf
 import org.opencode.mobile.ui.chat.vibrate
 import java.io.File
 import java.util.Locale
@@ -244,10 +246,12 @@ fun ChatOverlay(
     var whisperRecorder by remember { mutableStateOf<AudioRecorder?>(null) }
     val listState = rememberLazyListState()
     var knownMsgs by remember { mutableIntStateOf(0) }
-    // ИНДЕКС последнего завершённого ответа, на который уже сработала вибрация.
-    // Отделён от knownMsgs (фиксирует появление в сессии), чтобы звук играл
-    // СТРОГО когда ответ реально стал видимым на экране (см. LaunchedEffect(lastResp)).
-    var knownRendered by remember { mutableIntStateOf(-1) }
+    // КЛЮЧ последнего завершённого ответа, на который уже сработала вибрация.
+    // Именно ключ, а не индекс: лента обрезается до MAX_SHOWN (120), поэтому
+    // после 120 сообщений индекс последнего ответа навсегда упирается в 119 —
+    // сравнение с сохранённым индексом отключало вибрацию и звук до перезапуска
+    // (найдено аудитом 07.12). Ключ не зависит от окна.
+    var knownRenderedKey by remember { mutableStateOf<String?>(null) }
     // Ключ ответа, который уже напечатан по буквам. null — печатать можно,
     // иначе тот же текст перепечатывался бы при каждой пересборке ленты.
     // Именно remember, а не rememberSaveable: при убийстве процесса Android
@@ -996,18 +1000,18 @@ fun ChatOverlay(
     // assistant-ответ реально стал видимым в viewport LazyColumn. Это исключает
     // рассинхрон «звук раньше, текст позже»: даже если рендер медленный
     // (композиция/измерение заняли время), вибрируем строго после показа текста.
-    // knownRendered — индекс последнего, на который уже «вибрировали» (высчитывается
-    // как количество завершённых ответов на момент последней вибрации).
-    val lastResp = ui.snapshot?.messages?.indexOfLast { it.role == "assistant" && it.text.isNotBlank() && it.notice == null }
-    LaunchedEffect(lastResp) {
-        val idx = lastResp ?: return@LaunchedEffect
-        if (idx < 0) return@LaunchedEffect
-        if (idx <= knownRendered) return@LaunchedEffect // старый/уже обработанный ответ — не вибрируем
+    // knownRenderedKey — ключ последнего ответа, про который уже уведомили.
+    // Ключ, а не индекс: лента обрезается до MAX_SHOWN, и индекс последнего
+    // ответа после 120 сообщений перестаёт меняться.
+    val lastResp = ui.snapshot?.messages?.let(::lastAnswerOf)
+    LaunchedEffect(lastResp?.key) {
+        val resp = lastResp ?: return@LaunchedEffect
+        if (resp.key == knownRenderedKey) return@LaunchedEffect // уже уведомили про этот ответ
         // Ждём, пока этот элемент реально окажется в видимой области (скоррлировали).
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index == idx } }
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index == resp.index } }
             .filter { it }
             .first()
-        knownRendered = idx
+        knownRenderedKey = resp.key
         vibrate(context)
         playNotificationSound(context)
     }
@@ -1058,7 +1062,10 @@ fun ChatOverlay(
             poll = decision.state
             ui.noticeLatch = decision.latch
             knownMsgs = decision.knownMsgs
-            decision.baselineRendered?.let { knownRendered = it }
+            decision.baselineRendered?.let { idx ->
+                val atBaseline = decision.publish ?: ui.snapshot
+                knownRenderedKey = atBaseline?.messages?.getOrNull(idx)?.let(::typedKeyOf)
+            }
             decision.abort?.let { abort ->
                 android.util.Log.w(
                     "ChatOverlay",

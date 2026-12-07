@@ -105,9 +105,16 @@ private fun BodyText(
     style: TextStyle,
     highlight: Boolean,
 ) {
+    // Разбор markdown — регулярки по всему тексту. Без remember он повторялся
+    // на каждую рекомпозицию пузыря (а при стриминге их десятки в секунду),
+    // хотя вход не менялся.
+    val rendered =
+        remember(text, style.color, highlight) {
+            if (highlight) highlightMarkdown(text, style.color) else AnnotatedString(text)
+        }
     SelectionContainer {
         Text(
-            text = if (highlight) highlightMarkdown(text, style.color) else AnnotatedString(text),
+            text = rendered,
             color = style.color,
             fontFamily = style.fontFamily,
             fontSize = style.fontSize,

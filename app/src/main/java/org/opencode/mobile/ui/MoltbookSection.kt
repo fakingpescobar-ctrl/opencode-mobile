@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -122,16 +125,24 @@ internal fun moltbookSection() {
 @Composable
 private fun rememberMoltbookRefresh(context: Context): Int {
     var refresh by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(PANEL_REFRESH_MS)
-            refresh++
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // repeatOnLifecycle: пока секция раскрыта, но приложение в фоне, оба цикла
+    // просыпались и дёргали сеть/диск. В фоне обновлять нечего — снимок
+    // перечитается при возврате в RESUMED.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(PANEL_REFRESH_MS)
+                refresh++
+            }
         }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            MoltbookScanClient.requestScan(context)
-            delay(SCAN_EVERY_MS)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                MoltbookScanClient.requestScan(context)
+                delay(SCAN_EVERY_MS)
+            }
         }
     }
     return refresh

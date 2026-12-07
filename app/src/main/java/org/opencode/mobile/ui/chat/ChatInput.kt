@@ -68,8 +68,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.opencode.mobile.server.AskCard
 import org.opencode.mobile.ui.AskCardView
 
@@ -891,11 +896,17 @@ private fun readUiVariant(context: Context): String {
 private fun rememberUiVariant(): String {
     val context = LocalContext.current
     var variant by remember { mutableStateOf(readUiVariant(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            val next = readUiVariant(context)
-            if (next != variant) variant = next
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        // Файл-переключатель читаем на IO и только пока экран видим: раньше это
+        // был дисковый read раз в секунду прямо на главном потоке и без остановки
+        // в фоне — ровно там, где идёт ввод текста.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(1000)
+                val next = withContext(Dispatchers.IO) { readUiVariant(context) }
+                if (next != variant) variant = next
+            }
         }
     }
     return variant
