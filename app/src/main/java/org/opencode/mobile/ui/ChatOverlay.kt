@@ -697,7 +697,7 @@ fun ChatOverlay(
                             SpeechRecognizer.ERROR_NO_MATCH -> "не расслышал, попробуй ещё"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "слишком тихо"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "нет доступа к микрофону"
-                            SpeechRecognizer.ERROR_CLIENT -> "ошибка распознавания (5): клиент распознавания. Проверь, что голосовой ввод Google активен и не занят другим приложением."
+                            SpeechRecognizer.ERROR_CLIENT -> "ошибка (5): клиент распознавания занят, закрой другое приложение"
                             else -> "ошибка распознавания ($error)"
                         }
                 }
@@ -849,7 +849,8 @@ fun ChatOverlay(
                 whisperBusy = false
                 if (!text.isNullOrBlank() && !text.startsWith("ОШИБКА")) {
                     speechError = null
-                    val sttMeta = org.opencode.mobile.stt.SttRuntimeStatus.get()?.chatLine()
+                    val status = org.opencode.mobile.stt.SttRuntimeStatus.get()
+                    val sttMeta = status?.chatLine()
                     ui.draft = text
                     send(sttMeta = sttMeta)
                 } else {
@@ -1067,13 +1068,20 @@ fun ChatOverlay(
             }
             val publish = decision.publish
             if (publish != null) {
-                ui.snapshot = if (sttMetaCache.isEmpty()) publish else publish.copy(
-                    messages = publish.messages.map { m ->
-                        if (m.role == "user" && m.sttMeta.isNullOrBlank()) {
-                            sttMetaCache[m.text]?.let { m.copy(sttMeta = it) } ?: m
-                        } else m
+                ui.snapshot =
+                    if (sttMetaCache.isEmpty()) {
+                        publish
+                    } else {
+                        publish.copy(
+                            messages = publish.messages.map { m ->
+                                if (m.role == "user" && m.sttMeta.isNullOrBlank()) {
+                                    sttMetaCache[m.text]?.let { m.copy(sttMeta = it) } ?: m
+                                } else {
+                                    m
+                                }
+                            },
+                        )
                     }
-                )
                 // Озвучка: раскладываем растущий текст ответа на предложения.
                 // Все правила (первый снапшот не читает историю, смена сессии
                 // гасит речь, новый вопрос сбрасывает курсор, живое сообщение

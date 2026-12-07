@@ -152,8 +152,7 @@ private fun MemoryCoreChip(
                     keyboard?.hide()
                     focusManager.clearFocus()
                     onClick()
-                }
-                .padding(2.dp),
+                }.padding(2.dp),
     )
 }
 

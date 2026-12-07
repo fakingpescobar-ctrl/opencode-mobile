@@ -63,8 +63,11 @@ internal object GitHubActions {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
-    fun isoMillis(text: String): Long =
-        if (text.isBlank()) 0L else runCatching { ISO.parse(text)?.time ?: 0L }.getOrDefault(0L)
+    fun isoMillis(text: String): Long = if (text.isBlank()) {
+        0L
+    } else {
+        runCatching { ISO.parse(text)?.time ?: 0L }.getOrDefault(0L)
+    }
 
     /** Сколько шёл прогон; null — если время в ответе нечитаемо. */
     private fun durationOf(run: JSONObject): Long? {

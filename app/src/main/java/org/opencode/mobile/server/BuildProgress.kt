@@ -69,7 +69,8 @@ object BuildProgress {
     internal suspend fun active(context: Context): List<Run> =
         withContext(Dispatchers.IO) {
             val token = GitHubActions.token(context) ?: return@withContext emptyList()
-            WORKFLOWS.mapNotNull { (label, file) -> latest(context, token, label, file) }
+            WORKFLOWS
+                .mapNotNull { (label, file) -> latest(context, token, label, file) }
                 .filter { it.active }
         }
 
@@ -151,7 +152,11 @@ object BuildProgress {
         val fresh = cached > 0L && System.currentTimeMillis() - cachedAt < MEDIAN_TTL_MS
         val median = if (fresh) null else medianOf(GitHubActions.durations(token, workflow))
         if (median != null) {
-            prefs.edit().putLong(key, median).putLong("${key}_at", System.currentTimeMillis()).apply()
+            prefs
+                .edit()
+                .putLong(key, median)
+                .putLong("${key}_at", System.currentTimeMillis())
+                .apply()
         }
         return median ?: cached.takeIf { it > 0L }
     }
