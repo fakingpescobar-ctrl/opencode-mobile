@@ -15,6 +15,10 @@
   Свой пакет добавлен в packageNames 06.12: карточку «Ядро памяти» проверяет сам
   агент — открывает её мостом, нажимает L0/L1/карту и снимает кадр. Без этого
   служба видела только ru.yandex.music и нажать в собственном окне не могла.
+
+  canPerformGestures — 07.12: dispatchGesture без этого права молча отменяется,
+  и свайп для прокрутки карточки возвращал «жест не осел». Тап работал только
+  потому, что шёл через ACTION_CLICK на узле.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
@@ -22,6 +26,7 @@
     android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
+    android:canPerformGestures="true"
     android:notificationTimeout="100"
     android:packageNames="ru.yandex.music,org.opencode.mobile.debug,org.opencode.mobile"
     android:description="@string/media_ui_accessibility_description" />

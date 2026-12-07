@@ -63,6 +63,7 @@ import org.opencode.mobile.MemoryCoreCommand
 import org.opencode.mobile.server.ApiPaths
 import org.opencode.mobile.server.ApiShape
 import org.opencode.mobile.server.AskCard
+import org.opencode.mobile.server.BuildProgress
 import org.opencode.mobile.server.LocalOpenCodeClient
 import org.opencode.mobile.server.PendingAsk
 import org.opencode.mobile.stt.WhisperTranscribeService
@@ -1134,6 +1135,18 @@ fun ChatOverlay(
         }
     }
 
+    // Живой прогресс сборок: полоска в шапке, пока CI или Release идут.
+    // Частый опрос — только когда прогон активен: иначе это лишние запросы к
+    // GitHub ради «ничего не идёт», а новый запуск должен появиться сам.
+    var buildRuns by remember { mutableStateOf<List<BuildProgress.Run>>(emptyList()) }
+    LaunchedEffect(serverPort) {
+        while (lifecycleState.currentState == Lifecycle.State.RESUMED) {
+            val fresh = BuildProgress.active(context)
+            buildRuns = fresh
+            delay(if (fresh.isEmpty()) 60_000 else 20_000)
+        }
+    }
+
     Surface(
         modifier =
             modifier
@@ -1166,6 +1179,7 @@ fun ChatOverlay(
                         zenUsed = zenUsedState,
                         zenExact = zenExactState,
                         appearance = appearance,
+                        buildRuns = buildRuns,
                     ),
                 actions =
                     ChatHeaderActions(
