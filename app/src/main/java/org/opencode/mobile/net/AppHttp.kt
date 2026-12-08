@@ -31,10 +31,13 @@ object AppHttp {
     fun open(urlString: String, context: Context? = appContext): HttpURLConnection = open(URL(urlString), context)
 
     internal fun resolveProxy(url: URL, config: NetPrefs.ProxyConfig?): Proxy? {
-        val usable = config != null && config.enabled && config.isValid() && !NetPrefs.shouldBypass(url.host, config)
-        if (!usable) return null
         val safe = config ?: return null
-        val type = if (safe.type == NetPrefs.TYPE_SOCKS) Proxy.Type.SOCKS else Proxy.Type.HTTP
-        return Proxy(type, InetSocketAddress(safe.host.trim(), safe.port))
+        val usable = safe.enabled && safe.isValid() && !NetPrefs.shouldBypass(url.host, safe)
+        return if (usable) {
+            val type = if (safe.type == NetPrefs.TYPE_SOCKS) Proxy.Type.SOCKS else Proxy.Type.HTTP
+            Proxy(type, InetSocketAddress(safe.host.trim(), safe.port))
+        } else {
+            null
+        }
     }
 }
