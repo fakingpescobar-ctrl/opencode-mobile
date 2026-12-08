@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import org.opencode.mobile.net.AppHttp
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -311,7 +312,7 @@ object ApkInstaller {
             require(addresses.isNotEmpty() && addresses.none(::isLocalAddress)) {
                 "APK URL resolved to a local/private address"
             }
-            val connection = (uri.toURL().openConnection() as HttpURLConnection).apply {
+            val connection = AppHttp.open(uri.toURL()).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS

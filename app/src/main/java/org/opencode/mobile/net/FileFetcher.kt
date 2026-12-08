@@ -4,7 +4,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Скачивание одного файла с докачкой. Общая часть для всего, что приложение
@@ -40,7 +39,7 @@ internal object FileFetcher {
     ) {
         val part = File(target.parentFile, target.name + ".part")
         val already = if (part.isFile) part.length() else 0L
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = AppHttp.open(url).apply {
             connectTimeout = CONNECT_MS
             readTimeout = READ_MS
             if (already > 0) setRequestProperty("Range", "bytes=$already-")

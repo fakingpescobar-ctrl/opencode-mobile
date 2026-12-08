@@ -5,10 +5,10 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
 import org.json.JSONObject
+import org.opencode.mobile.net.AppHttp
 import org.opencode.mobile.server.OpencodeServerService
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -225,8 +225,8 @@ object FailureReporter {
     ): Boolean {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL("https://api.telegram.org/bot$token/sendMessage")
-            conn = url.openConnection() as HttpURLConnection
+            val url = "https://api.telegram.org/bot$token/sendMessage"
+            conn = AppHttp.open(url)
             conn.requestMethod = "POST"
             conn.connectTimeout = CONNECT_TIMEOUT_MS
             conn.readTimeout = READ_TIMEOUT_MS
