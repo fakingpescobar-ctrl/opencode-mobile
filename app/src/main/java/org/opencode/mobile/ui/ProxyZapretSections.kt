@@ -55,16 +55,36 @@ internal fun ProxySection(context: Context) {
         NetPrefs.save(context, next)
     }
 
-    InfoRow("Статус", if (cfg.enabled) "включён (${cfg.type} ${cfg.host}:${cfg.port})" else "выключен (напрямую)")
-    InfoRow("Зачем", "Направляет исходящие HTTP(S) запросы приложения через локальный прокси. Полезно когда GitHub/модели рвутся. localhost (opencode/memory/ynison) всегда идёт напрямую.")
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val status =
+        if (cfg.enabled) {
+            "включён (${cfg.type} ${cfg.host}:${cfg.port})"
+        } else {
+            "выключен (напрямую)"
+        }
+    InfoRow("Статус", status)
+    InfoRow(
+        "Зачем",
+        "Направляет исходящие HTTP(S) запросы приложения через локальный прокси. " +
+            "Полезно когда GitHub/модели рвутся. " +
+            "localhost (opencode/memory/ynison) всегда идёт напрямую.",
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ToggleChip("Выкл", !cfg.enabled) { save(cfg.copy(enabled = false)) }
         Spacer(Modifier.width(6.dp))
         ToggleChip("Вкл", cfg.enabled) { save(cfg.copy(enabled = true)) }
         Spacer(Modifier.width(10.dp))
-        ToggleChip("HTTP", type == NetPrefs.TYPE_HTTP) { type = NetPrefs.TYPE_HTTP; save(cfg.copy(type = type)) }
+        ToggleChip("HTTP", type == NetPrefs.TYPE_HTTP) {
+            type = NetPrefs.TYPE_HTTP
+            save(cfg.copy(type = type))
+        }
         Spacer(Modifier.width(6.dp))
-        ToggleChip("SOCKS", type == NetPrefs.TYPE_SOCKS) { type = NetPrefs.TYPE_SOCKS; save(cfg.copy(type = type)) }
+        ToggleChip("SOCKS", type == NetPrefs.TYPE_SOCKS) {
+            type = NetPrefs.TYPE_SOCKS
+            save(cfg.copy(type = type))
+        }
     }
     Spacer(Modifier.height(6.dp))
     SmallField("Хост (адрес прокси, напр. 127.0.0.1)", host) { host = it }
@@ -73,41 +93,69 @@ internal fun ProxySection(context: Context) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         downloadButton("Сохранить") {
             val p = port.toIntOrNull() ?: NetPrefs.DEFAULT_PORT
-            save(cfg.copy(host = host.trim().ifBlank { NetPrefs.DEFAULT_HOST }, port = p.coerceIn(1, 65535), noProxy = noProxy.trim(), type = type))
+            val nextHost = host.trim().ifBlank { NetPrefs.DEFAULT_HOST }
+            save(
+                cfg.copy(
+                    host = nextHost,
+                    port = p.coerceIn(1, 65535),
+                    noProxy = noProxy.trim(),
+                    type = type,
+                ),
+            )
             Toast.makeText(context, "Прокси сохранён", Toast.LENGTH_SHORT).show()
         }
     }
     downloadButton(if (checking) "Проверяю..." else "Проверить соединение (api.github.com)") {
         if (checking) return@downloadButton
         val p = port.toIntOrNull() ?: NetPrefs.DEFAULT_PORT
-        val testCfg = cfg.copy(enabled = true, host = host.trim().ifBlank { NetPrefs.DEFAULT_HOST }, port = p.coerceIn(1, 65535), noProxy = noProxy.trim(), type = type)
+        val testCfg =
+            cfg.copy(
+                enabled = true,
+                host = host.trim().ifBlank { NetPrefs.DEFAULT_HOST },
+                port = p.coerceIn(1, 65535),
+                noProxy = noProxy.trim(),
+                type = type,
+            )
         checking = true
         check = null
         scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runCatching {
-                    val conn = AppHttp.open("https://api.github.com", null).apply {
-                        connectTimeout = 7000
-                        readTimeout = 7000
-                        setRequestProperty("User-Agent", "OpenCodeMobile")
-                        // временно применяем тестовый конфиг через прямой Proxy
-                    }
-                    // для честной проверки используем явный proxy
-                    val proxy = AppHttp.resolveProxy(java.net.URL("https://api.github.com"), testCfg)
-                    val c = (if (proxy != null) java.net.URL("https://api.github.com").openConnection(proxy) else java.net.URL("https://api.github.com").openConnection()) as HttpURLConnection
-                    c.connectTimeout = 7000; c.readTimeout = 7000; c.setRequestProperty("User-Agent", "OpenCodeMobile")
-                    try {
-                        val code = c.responseCode
-                        "HTTP $code (${c.responseMessage ?: ""})"
-                    } finally { c.disconnect() }
-                }.getOrElse { "ошибка: ${it.javaClass.simpleName}: ${it.message}" }
-            }
+            val res =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val proxy = AppHttp.resolveProxy(java.net.URL("https://api.github.com"), testCfg)
+                        val c =
+                            (
+                                if (proxy != null) {
+                                    java.net.URL("https://api.github.com").openConnection(proxy)
+                                } else {
+                                    java.net.URL("https://api.github.com").openConnection()
+                                }
+                            ) as HttpURLConnection
+                        c.connectTimeout = 7000
+                        c.readTimeout = 7000
+                        c.setRequestProperty("User-Agent", "OpenCodeMobile")
+                        try {
+                            val code = c.responseCode
+                            "HTTP $code (${c.responseMessage ?: ""})"
+                        } finally {
+                            c.disconnect()
+                        }
+                    }.getOrElse { "ошибка: ${it.javaClass.simpleName}: ${it.message}" }
+                }
             check = res
             checking = false
         }
     }
-    if (check != null) InfoRow("Проверка", check ?: "", if ((check ?: "").startsWith("HTTP")) Color(0xFF80CBC4) else Color(0xFFFF6B6B))
-    InfoRow("Важно", "Это прокси приложения (скачивания/обновления/API). Прокси процесса opencode (Ipv4Proxy 127.0.0.1:3128) настраивается отдельно и уже используется для bun.", MoltIdle)
+    if (check != null) {
+        val ok = (check ?: "").startsWith("HTTP")
+        InfoRow("Проверка", check ?: "", if (ok) Color(0xFF80CBC4) else Color(0xFFFF6B6B))
+    }
+    InfoRow(
+        "Важно",
+        "Это прокси приложения (скачивания/обновления/API). " +
+            "Прокси процесса opencode (Ipv4Proxy 127.0.0.1:3128) настраивается отдельно.",
+        MoltIdle,
+    )
 }
 
 @Composable
@@ -119,54 +167,118 @@ internal fun Zapret2Section(context: Context) {
     var splitPos by remember { mutableStateOf(cfg.splitPos.toString()) }
     var ttl by remember { mutableStateOf(cfg.ttl.toString()) }
 
-    fun save(next: Zapret2Prefs.Config) { cfg = next; Zapret2Prefs.save(context, next) }
+    fun save(next: Zapret2Prefs.Config) {
+        cfg = next
+        Zapret2Prefs.save(context, next)
+    }
 
     InfoRow("Статус", if (cfg.enabled) "включён (режим ${cfg.mode})" else "выключен")
-    InfoRow("Что это", "Zapret2 — обход DPI (глубокой инспекции пакетов): помогает когда сайты/сервисы режутся по SNI/сигнатурам. На non-root Android полный NFQUEUE-режим невозможен; реальный движок будет встроен поэтапно (proxy/VPN).", MoltIdle)
-    InfoRow("Движок", "не встроен в эту сборку (каркас настроек готов). Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).", Color(0xFFFFC107))
+    InfoRow(
+        "Что это",
+        "Zapret2 — обход DPI (глубокой инспекции пакетов): помогает когда сайты/сервисы " +
+            "режутся по SNI/сигнатурам. На non-root Android полный NFQUEUE-режим невозможен; " +
+            "реальный движок будет встроен поэтапно (proxy/VPN).",
+        MoltIdle,
+    )
+    InfoRow(
+        "Движок",
+        "не встроен в эту сборку (каркас настроек готов). " +
+            "Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).",
+        Color(0xFFFFC107),
+    )
 
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleChip("Выкл", !cfg.enabled) { save(cfg.copy(enabled = false, mode = Zapret2Prefs.MODE_OFF)) }
         Spacer(Modifier.width(6.dp))
-        ToggleChip("PROXY", cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY) { save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_PROXY)) }
+        ToggleChip("PROXY", cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY) {
+            save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_PROXY))
+        }
         Spacer(Modifier.width(6.dp))
-        ToggleChip("VPN (позже)", cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN) { save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_VPN)) }
+        ToggleChip("VPN (позже)", cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN) {
+            save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_VPN))
+        }
     }
     Spacer(Modifier.height(6.dp))
-    InfoRow("Режим PROXY", "локальный десинк-прокси для трафика приложения. Работает без root; покрывает то, что идёт через прокси.", MoltIdle)
-    InfoRow("Режим VPN", "VpnService + локальный движок (системный охват). Нужен отдельный этап; конфликтует с другим VPN. Без root.", MoltIdle)
+    InfoRow(
+        "Режим PROXY",
+        "Локальный десинк-прокси для трафика приложения. Работает без root; покрывает то, что идёт через прокси.",
+        MoltIdle,
+    )
+    InfoRow(
+        "Режим VPN",
+        "VpnService + локальный движок (системный охват). Нужен отдельный этап; конфликтует с другим VPN. Без root.",
+        MoltIdle,
+    )
 
     Spacer(Modifier.height(4.dp))
-    ToggleRow("HTTP десинхронизация (split/fake для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }
-    ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) { save(cfg.copy(desyncHttps = it)) }
-    ToggleRow("QUIC/HTTP3 десинхронизация (эксперимент)", cfg.desyncQuic) { save(cfg.copy(desyncQuic = it)) }
-    ToggleRow("Автозапуск вместе с приложением (когда движок будет встроен)", cfg.autoStart) { save(cfg.copy(autoStart = it)) }
+    ToggleRow("HTTP десинхронизация (split/fake для порта 80)", cfg.desyncHttp) {
+        save(cfg.copy(desyncHttp = it))
+    }
+    ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) {
+        save(cfg.copy(desyncHttps = it))
+    }
+    ToggleRow("QUIC/HTTP3 десинхронизация (эксперимент)", cfg.desyncQuic) {
+        save(cfg.copy(desyncQuic = it))
+    }
+    ToggleRow("Автозапуск вместе с приложением (когда движок будет встроен)", cfg.autoStart) {
+        save(cfg.copy(autoStart = it))
+    }
     ToggleRow("Лог движка", cfg.logEnabled) { save(cfg.copy(logEnabled = it)) }
 
     SmallField("Порты (через запятую) — какие порты обрабатывать", ports) { ports = it }
-    SmallField("Split pos — позиция разреза пакета (байт), влияет на обход SNI-DPI", splitPos) { splitPos = it.filter { c -> c.isDigit() }.take(4) }
-    SmallField("TTL — лимит hops для fake-пакета (только где поддерживается)", ttl) { ttl = it.filter { c -> c.isDigit() }.take(3) }
+    SmallField("Split pos — позиция разреза пакета (байт), влияет на обход SNI-DPI", splitPos) {
+        splitPos = it.filter { c -> c.isDigit() }.take(4)
+    }
+    SmallField("TTL — лимит hops для fake-пакета (только где поддерживается)", ttl) {
+        ttl = it.filter { c -> c.isDigit() }.take(3)
+    }
     SmallField("Fake SNI/host (подмена SNI для фейка, опционально)", fakeSni) { fakeSni = it }
     SmallField("Hostlist (домены через запятую; пусто = по умолчанию)", hostlist) { hostlist = it }
 
     downloadButton("Сохранить настройки Zapret2") {
-        save(cfg.copy(ports = ports.trim(), splitPos = splitPos.toIntOrNull() ?: 2, ttl = ttl.toIntOrNull() ?: 5, fakeSni = fakeSni.trim(), hostlist = hostlist.trim()))
+        save(
+            cfg.copy(
+                ports = ports.trim(),
+                splitPos = splitPos.toIntOrNull() ?: 2,
+                ttl = ttl.toIntOrNull() ?: 5,
+                fakeSni = fakeSni.trim(),
+                hostlist = hostlist.trim(),
+            ),
+        )
         Toast.makeText(context, "Настройки Zapret2 сохранены", Toast.LENGTH_SHORT).show()
     }
-    InfoRow("Ограничения", "NFQUEUE/iptables без root недоступны. Fake/raw-пакеты ограничены. Профили могут устаревать под DPI провайдера. Включать осознанно.", MoltIdle)
+    InfoRow(
+        "Ограничения",
+        "NFQUEUE/iptables без root недоступны. Fake/raw-пакеты ограничены. " +
+            "Профили могут устаревать под DPI провайдера. Включать осознанно.",
+        MoltIdle,
+    )
 }
 
 @Composable
 private fun ToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
+    val bg = if (active) MoltAccent.copy(alpha = 0.2f) else MoltChipOff
     Box(
-        Modifier.background(if (active) MoltAccent.copy(alpha = 0.2f) else MoltChipOff, RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
-    ) { Text(label, color = if (active) MoltAccent else MoltIdle, fontSize = BODY, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal) }
+        Modifier
+            .background(bg, RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label,
+            color = if (active) MoltAccent else MoltIdle,
+            fontSize = BODY,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
 }
 
 @Composable
 private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, color = MoltValue, fontSize = SMALL, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         ToggleChip(if (value) "Вкл" else "Выкл", value) { onChange(!value) }
@@ -175,8 +287,25 @@ private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit
 
 @Composable
 private fun SmallField(label: String, value: String, onChange: (String) -> Unit) {
-    Text(label, color = MoltIdle, fontSize = TINY, lineHeight = TINY_LINE, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
-    Box(Modifier.fillMaxWidth().background(MoltChipOff, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 6.dp)) {
-        BasicTextField(value = value, onValueChange = onChange, singleLine = true, textStyle = TextStyle(color = MoltValue, fontSize = SMALL), modifier = Modifier.fillMaxWidth())
+    Text(
+        label,
+        color = MoltIdle,
+        fontSize = TINY,
+        lineHeight = TINY_LINE,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(MoltChipOff, RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(color = MoltValue, fontSize = SMALL),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
