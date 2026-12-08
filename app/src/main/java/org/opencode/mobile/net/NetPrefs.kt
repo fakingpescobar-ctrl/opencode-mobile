@@ -38,7 +38,8 @@ object NetPrefs {
         }
     }
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(context: Context): ProxyConfig {
         val p = prefs(context)
@@ -52,8 +53,12 @@ object NetPrefs {
         )
     }
 
-    fun save(context: Context, config: ProxyConfig) {
-        prefs(context).edit()
+    fun save(
+        context: Context,
+        config: ProxyConfig,
+    ) {
+        prefs(context)
+            .edit()
             .putBoolean(KEY_ENABLED, config.enabled)
             .putString(KEY_TYPE, config.type)
             .putString(KEY_HOST, config.host.trim())
@@ -62,18 +67,26 @@ object NetPrefs {
             .apply()
     }
 
-    fun shouldBypass(host: String?, config: ProxyConfig): Boolean {
+    fun shouldBypass(
+        host: String?,
+        config: ProxyConfig,
+    ): Boolean {
         val h = host?.lowercase()?.trim().orEmpty()
-        val tokens = config.noProxy.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val tokens =
+            config.noProxy
+                .split(',')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
         val local = h.isEmpty() || isLocalHost(h)
         return local || tokens.any { token -> matchesToken(h, token) }
     }
 
-    private fun isLocalHost(host: String): Boolean {
-        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0"
-    }
+    private fun isLocalHost(host: String): Boolean = host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0"
 
-    private fun matchesToken(host: String, token: String): Boolean {
+    private fun matchesToken(
+        host: String,
+        token: String,
+    ): Boolean {
         val wildcard = token.startsWith("*.") && host.endsWith(token.removePrefix("*"))
         return token == host || wildcard || host.endsWith(".$token")
     }
