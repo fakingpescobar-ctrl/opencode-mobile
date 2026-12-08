@@ -157,23 +157,49 @@ internal fun Zapret2Section(context: Context) {
     )
     ZapretFields(state)
     downloadButton("Сохранить настройки Zapret2") {
-        save(cfg.copy(ports = ports.trim(), splitPos = splitPos.toIntOrNull() ?: 2, ttl = ttl.toIntOrNull() ?: 5, fakeSni = fakeSni.trim(), hostlist = hostlist.trim()))
+        val next = cfg.copy(
+            ports = ports.trim(),
+            splitPos = splitPos.toIntOrNull() ?: 2,
+            ttl = ttl.toIntOrNull() ?: 5,
+            fakeSni = fakeSni.trim(),
+            hostlist = hostlist.trim(),
+        )
+        save(next)
         Toast.makeText(context, "Настройки Zapret2 сохранены", Toast.LENGTH_SHORT).show()
     }
-    InfoRow("Ограничения", "NFQUEUE/iptables без root недоступны. Fake/raw-пакеты ограничены. Профили могут устаревать под DPI провайдера. Включать осознанно.", MoltIdle)
+    InfoRow(
+        "Ограничения",
+        "NFQUEUE/iptables без root недоступны. Fake/raw-пакеты ограничены. " +
+            "Профили могут устаревать под DPI провайдера. Включать осознанно.",
+        MoltIdle,
+    )
 }
 
 @Composable
 private fun ZapretHeader(cfg: Zapret2Prefs.Config, save: (Zapret2Prefs.Config) -> Unit) {
     InfoRow("Статус", if (cfg.enabled) "включён (режим ${cfg.mode})" else "выключен")
-    InfoRow("Что это", "Zapret2 — обход DPI: помогает когда сайты режутся по SNI/сигнатурам. На non-root Android полный NFQUEUE невозможен; движок будет встроен поэтапно (proxy/VPN).", MoltIdle)
-    InfoRow("Движок", "не встроен в эту сборку (каркас настроек готов). Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).", Color(0xFFFFC107))
+    InfoRow(
+        "Что это",
+        "Zapret2 — обход DPI: помогает когда сайты режутся по SNI/сигнатурам. " +
+            "На non-root Android полный NFQUEUE невозможен; движок будет встроен поэтапно (proxy/VPN).",
+        MoltIdle,
+    )
+    InfoRow(
+        "Движок",
+        "не встроен в эту сборку (каркас настроек готов). " +
+            "Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).",
+        Color(0xFFFFC107),
+    )
     ZapretModeRow(cfg, onSave = save)
     Spacer(Modifier.height(4.dp))
     ToggleRow("HTTP десинхронизация (split/fake для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }
-    ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) { save(cfg.copy(desyncHttps = it)) }
+    ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) {
+        save(cfg.copy(desyncHttps = it))
+    }
     ToggleRow("QUIC/HTTP3 десинхронизация (эксперимент)", cfg.desyncQuic) { save(cfg.copy(desyncQuic = it)) }
-    ToggleRow("Автозапуск вместе с приложением (когда движок будет встроен)", cfg.autoStart) { save(cfg.copy(autoStart = it)) }
+    ToggleRow("Автозапуск вместе с приложением (когда движок будет встроен)", cfg.autoStart) {
+        save(cfg.copy(autoStart = it))
+    }
     ToggleRow("Лог движка", cfg.logEnabled) { save(cfg.copy(logEnabled = it)) }
 }
 
