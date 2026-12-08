@@ -108,7 +108,7 @@ object YandexDeviceClient {
         form: String,
         authorization: String? = null,
     ): FormResponse {
-        val connection = org.opencode.mobile.net.AppHttp.open(url) as HttpURLConnection
+        val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.doOutput = true

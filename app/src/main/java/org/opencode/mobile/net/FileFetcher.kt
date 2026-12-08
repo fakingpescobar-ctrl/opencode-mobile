@@ -40,7 +40,7 @@ internal object FileFetcher {
     ) {
         val part = File(target.parentFile, target.name + ".part")
         val already = if (part.isFile) part.length() else 0L
-        val conn = AppHttp.open(url).apply {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_MS
             readTimeout = READ_MS
             if (already > 0) setRequestProperty("Range", "bytes=$already-")

@@ -311,7 +311,7 @@ object ApkInstaller {
             require(addresses.isNotEmpty() && addresses.none(::isLocalAddress)) {
                 "APK URL resolved to a local/private address"
             }
-            val connection = org.opencode.mobile.net.AppHttp.open(uri.toURL()).apply {
+            val connection = (uri.toURL().openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS

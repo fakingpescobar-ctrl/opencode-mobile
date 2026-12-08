@@ -6,7 +6,6 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import org.json.JSONObject
 import org.opencode.mobile.BuildConfig
-import org.opencode.mobile.net.AppHttp
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -458,7 +457,7 @@ object CoreUpdater {
         }
 
     private fun readLatest(): Latest {
-        val conn = AppHttp.open(REGISTRY_LATEST).apply {
+        val conn = (URL(REGISTRY_LATEST).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_MS
             readTimeout = READ_MS
             setRequestProperty("Accept", "application/json")
@@ -494,7 +493,7 @@ object CoreUpdater {
         target: File,
         integrity: String,
     ): Boolean {
-        val conn = AppHttp.open(tarball).apply {
+        val conn = (URL(tarball).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_MS
             readTimeout = READ_MS
         }

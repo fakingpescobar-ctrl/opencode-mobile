@@ -277,7 +277,7 @@ object YandexCatalog {
     }
 
     private fun getJson(path: String): JSONObject {
-        val connection = org.opencode.mobile.net.AppHttp.open(API + path) as HttpURLConnection
+        val connection = URI.create(API + path).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
             connection.connectTimeout = CONNECT_TIMEOUT_MS

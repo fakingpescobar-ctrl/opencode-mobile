@@ -22,15 +22,24 @@ object AppHttp {
         appContext = context.applicationContext
     }
 
-    fun open(url: URL, context: Context? = appContext): HttpURLConnection {
+    fun open(
+        url: URL,
+        context: Context? = appContext,
+    ): HttpURLConnection {
         val cfg = context?.let { runCatching { NetPrefs.load(it) }.getOrNull() }
         val proxy = resolveProxy(url, cfg)
         return (if (proxy != null) url.openConnection(proxy) else url.openConnection()) as HttpURLConnection
     }
 
-    fun open(urlString: String, context: Context? = appContext): HttpURLConnection = open(URL(urlString), context)
+    fun open(
+        urlString: String,
+        context: Context? = appContext,
+    ): HttpURLConnection = open(URL(urlString), context)
 
-    internal fun resolveProxy(url: URL, config: NetPrefs.ProxyConfig?): Proxy? {
+    internal fun resolveProxy(
+        url: URL,
+        config: NetPrefs.ProxyConfig?,
+    ): Proxy? {
         val safe = config ?: return null
         val usable = safe.enabled && safe.isValid() && !NetPrefs.shouldBypass(url.host, safe)
         return if (usable) {
