@@ -1,9 +1,11 @@
 package org.opencode.mobile.server
 
 import android.content.Context
-import org.json.JSONObject
 import org.opencode.mobile.net.AppHttp
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -32,83 +34,52 @@ internal object GitHubActions {
         runCatching {
             val runs =
                 get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=$MEDIAN_SAMPLE&status=completed", token)
-                    .optJSONArray("workflow_runs") ?: return emptyList()
-            (0 until runs.length()).mapNotNull { index ->
-                durationMs(runs.optJSONObject(index)?.optString("created_at").orEmpty(), runs.optJSONObject(index)?.optString("updated_at").orEmpty())
-            }
+                    .optJSONArray("workflow_runs") ?: return@runCatching emptyList<Long>()
+            (0 until runs.length()).mapNotNull { i -> runs.optJSONObject(i)?.let(::durationOf) }
         }.getOrDefault(emptyList())
 
-    /** Первый активный прогон workflow, или null, если сейчас ничего не крутится. */
-    fun activeRun(
-        token: String,
-        workflow: String,
-    ): JSONObject? {
-        val runs = get("$API/repos/$REPO/actions/workflows/$workflow/runs?per_page=5", token).optJSONArray("workflow_runs") ?: return null
-        for (index in 0 until runs.length()) {
-            val run = runs.optJSONObject(index) ?: continue
-            val status = run.optString("status")
-            if (status == "in_progress" || status == "queued" || status == "waiting" || status == "pending") return run
-        }
-        return null
-    }
-
-    fun jobs(
-        token: String,
-        runId: Long,
-    ): List<JSONObject> {
-        val array = get("$API/repos/$REPO/actions/runs/$runId/jobs?per_page=20", token).optJSONArray("jobs") ?: return emptyList()
-        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-    }
-
-    fun readToken(context: Context): String? {
-        val external = File(context.getExternalFilesDir(null), ".ghtoken")
-        val internal = File(context.filesDir, ".ghtoken")
-        val raw = if (external.exists()) external else internal
-        if (!raw.exists()) return null
-        return raw.readText().trim().trim('"').trim('\'').takeIf { it.isNotBlank() }
-    }
-
-    fun median(values: List<Long>): Long? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        return sorted[sorted.size / 2]
-    }
-
-    fun durationMs(
-        createdAt: String,
-        updatedAt: String,
-    ): Long? {
-        val start = parseIso(createdAt) ?: return null
-        val end = parseIso(updatedAt) ?: return null
-        val delta = end - start
-        return delta.takeIf { it > 0 }
-    }
-
-    fun parseIso(value: String): Long? =
-        runCatching {
-            val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-            format.timeZone = TimeZone.getTimeZone("UTC")
-            format.parse(value)?.time
-        }.getOrNull()
-
-    private fun get(
+    fun get(
         url: String,
         token: String,
     ): JSONObject {
-        val conn = AppHttp.open(url)
-        conn.requestMethod = "GET"
-        conn.connectTimeout = CONNECT_MS
-        conn.readTimeout = READ_MS
-        conn.setRequestProperty("Authorization", "Bearer $token")
-        conn.setRequestProperty("Accept", "application/vnd.github+json")
-        conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+        val connection =
+            AppHttp.open(url).apply {
+                connectTimeout = CONNECT_MS
+                readTimeout = READ_MS
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
         try {
-            val code = conn.responseCode
-            val body = (if (code in HTTP_MIN..HTTP_MAX) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText().orEmpty()
-            if (code !in HTTP_MIN..HTTP_MAX) return JSONObject()
-            return runCatching { JSONObject(body) }.getOrDefault(JSONObject())
+            require(connection.responseCode in HTTP_MIN..HTTP_MAX) { "GitHub ответил ${connection.responseCode}" }
+            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         } finally {
-            conn.disconnect()
+            connection.disconnect()
         }
     }
+
+    fun token(context: Context): String? =
+        File(context.filesDir, ".ghtoken")
+            .takeIf { it.isFile }
+            ?.readText()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
+    fun isoMillis(text: String): Long =
+        if (text.isBlank()) {
+            0L
+        } else {
+            runCatching { ISO.parse(text)?.time ?: 0L }.getOrDefault(0L)
+        }
+
+    /** Сколько шёл прогон; null — если время в ответе нечитаемо. */
+    private fun durationOf(run: JSONObject): Long? {
+        val start = isoMillis(run.optString("created_at"))
+        val end = isoMillis(run.optString("updated_at"))
+        return if (start <= 0L || end <= start) null else end - start
+    }
+
+    private val ISO =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
 }
