@@ -111,19 +111,15 @@ jobs:
           grep -nE "versionCode|versionName" app/build.gradle.kts | head -5
           echo "APK_VERSION_CODE=${code}" >> "$GITHUB_ENV"
 
-      - name: Сборка APK
+      # Дистрибутив: dist (R8 + shrink + resource shrink, arm64-only).
+      # Проверен вживую на vc=191 (188 МБ vs 295 МБ debug), ставится поверх.
+      # minVerify остаётся контрольным замером (другой applicationId).
+      - name: Сборка APK (dist: R8 + shrink)
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug -PskipNativeBuild=true --no-daemon --console=plain
+          ./gradlew :app:assembleDist -PskipNativeBuild=true --no-daemon --console=plain
 
-      # Замер: сколько весит и как выглядит та же сборка с R8 и shrink.
-      #
-      # Дистрибутив сейчас собирается assembleDebug, поэтому ни минификации, ни
-      # вырезания ресурсов в установленных APK нет: 17 dex и ~75 МБ кода. Чтобы
-      # решать про переход на минифицированный дистрибутив не на глаз, кладём
-      # рядом minVerify (тот же release-пайплайн, свой applicationId, debug-ключ)
-      # и сравниваем размеры. continue-on-error: проба не должна ронять релиз.
-      - name: Пробная сборка minVerify (R8 + shrink)
+      - name: Пробная сборка minVerify (R8 + shrink, контроль)
         continue-on-error: true
         run: |
           chmod +x gradlew
@@ -139,21 +135,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # dist — кандидат в дистрибутив: тот же release-пайплайн (R8 + shrink),
-      # но applicationId и debug-ключ как у установленного приложения, поэтому
-      # его можно поставить ПОВЕРХ текущего APK и проверить вживую.
-      #
-      # Пока это только артефакт для проверки: публикуемый APK по-прежнему
-      # собирается assembleDebug выше. Переключение дистрибутива на dist —
-      # отдельное решение после того, как этот файл отработает на телефоне.
-      - name: Пробная сборка dist (R8-кандидат в дистрибутив)
-        continue-on-error: true
-        run: |
-          chmod +x gradlew
-          ./gradlew :app:assembleDist -PskipNativeBuild=true --no-daemon --console=plain
-          ls -l app/build/outputs/apk/dist/*.apk || true
-
-      - name: Upload dist-кандидата
+      - name: Upload dist APK (артефакт)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -165,7 +147,7 @@ jobs:
       - name: Проверка APK — ядро внутри
         run: |
           set -eu
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/dist/*.apk | head -1)
           echo "APK=$APK"
           ls -l "$APK"
           size=$(stat -c %s "$APK")
@@ -176,8 +158,10 @@ jobs:
             fi
             echo "ok lib/arm64-v8a/$lib"
           done
-          # Пустышка весит ~30 МБ, настоящая сборка — за 250 МБ.
-          if [ "$size" -lt 220000000 ]; then
+          # Пустышка весит ~30 МБ. Debug-дистрибутив был ~295 МБ, dist (R8+shrink,
+          # arm64-only) — ~180 МБ (проверено вживую vc=191). Порог 120 МБ ловит
+          # пустышку, но не режет R8-сборку.
+          if [ "$size" -lt 120000000 ]; then
             echo "::error::APK подозрительно мал ($size б) — ядро не попало в упаковку"
             exit 1
           fi
@@ -210,7 +194,7 @@ jobs:
           KS_FP: ${{ steps.key.outputs.fingerprint }}
         run: |
           set -eu
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/dist/*.apk | head -1)
           # keytool -printcert -jarfile читает только v1 (JAR) подпись, а AGP
           # подписывает v2/v3 — на выходе пусто, и проверка «подписан не тем
           # ключом» падала с пустым отпечатком (прогон #3, 16.11). apksigner
@@ -243,7 +227,7 @@ jobs:
 
       - name: Переименовать APK
         run: |
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/dist/*.apk | head -1)
           name="opencode-mobile-${APK_VERSION_CODE}-$(echo "${GITHUB_SHA}" | cut -c1-7).apk"
           cp "$APK" "dist-$name"
           echo "APK_NAME=$name" >> "$GITHUB_ENV"
