@@ -11,6 +11,8 @@ import android.content.Context
  */
 object Zapret2Prefs {
     private const val PREFS = "zapret2"
+    private const val DEFAULT_SPLIT_POS = 2
+    private const val DEFAULT_TTL = 5
 
     const val MODE_OFF = "OFF"
     const val MODE_PROXY = "PROXY" // локальный прокси/endpoint (MVP)
@@ -23,8 +25,8 @@ object Zapret2Prefs {
         val desyncHttp: Boolean = true,
         val desyncHttps: Boolean = true,
         val desyncQuic: Boolean = false,
-        val splitPos: Int = 2,
-        val ttl: Int = 5,
+        val splitPos: Int = DEFAULT_SPLIT_POS,
+        val ttl: Int = DEFAULT_TTL,
         val fakeSni: String = "",
         val hostlist: String = "",
         val ports: String = "80,443",
@@ -43,8 +45,8 @@ object Zapret2Prefs {
             desyncHttp = sp.getBoolean("desync_http", true),
             desyncHttps = sp.getBoolean("desync_https", true),
             desyncQuic = sp.getBoolean("desync_quic", false),
-            splitPos = sp.getInt("split_pos", 2),
-            ttl = sp.getInt("ttl", 5),
+            splitPos = sp.getInt("split_pos", DEFAULT_SPLIT_POS),
+            ttl = sp.getInt("ttl", DEFAULT_TTL),
             fakeSni = sp.getString("fake_sni", "") ?: "",
             hostlist = sp.getString("hostlist", "") ?: "",
             ports = sp.getString("ports", "80,443") ?: "80,443",

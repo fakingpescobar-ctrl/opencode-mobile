@@ -15,6 +15,8 @@ object NetPrefs {
     private const val KEY_HOST = "proxy_host"
     private const val KEY_PORT = "proxy_port"
     private const val KEY_NO_PROXY = "no_proxy" // csv: localhost,127.0.0.1,::1
+    private const val PORT_MIN = 1
+    private const val PORT_MAX = 65535
 
     const val TYPE_HTTP = "HTTP"
     const val TYPE_SOCKS = "SOCKS"
@@ -29,7 +31,11 @@ object NetPrefs {
         val port: Int = DEFAULT_PORT,
         val noProxy: String = DEFAULT_NO_PROXY,
     ) {
-        fun isValid(): Boolean = host.isNotBlank() && port in 1..65535 && (type == TYPE_HTTP || type == TYPE_SOCKS)
+        fun isValid(): Boolean {
+            val portOk = port in PORT_MIN..PORT_MAX
+            val typeOk = type == TYPE_HTTP || type == TYPE_SOCKS
+            return host.isNotBlank() && portOk && typeOk
+        }
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -59,10 +65,18 @@ object NetPrefs {
     fun shouldBypass(host: String?, config: ProxyConfig): Boolean {
         val h = host?.lowercase()?.trim().orEmpty()
         if (h.isEmpty()) return true
-        if (h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "0.0.0.0") return true
+        if (isLocalHost(h)) return true
         val tokens = config.noProxy.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        return tokens.any { token ->
-            token == h || (token.startsWith("*.") && h.endsWith(token.removePrefix("*"))) || h.endsWith(".$token")
-        }
+        return tokens.any { token -> matchesToken(h, token) }
+    }
+
+    private fun isLocalHost(host: String): Boolean {
+        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0"
+    }
+
+    private fun matchesToken(host: String, token: String): Boolean {
+        if (token == host) return true
+        if (token.startsWith("*.") && host.endsWith(token.removePrefix("*"))) return true
+        return host.endsWith(".$token")
     }
 }

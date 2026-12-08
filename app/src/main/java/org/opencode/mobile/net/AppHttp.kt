@@ -31,7 +31,8 @@ object AppHttp {
     fun open(urlString: String, context: Context? = appContext): HttpURLConnection = open(URL(urlString), context)
 
     internal fun resolveProxy(url: URL, config: NetPrefs.ProxyConfig?): Proxy? {
-        if (config == null || !config.enabled || !config.isValid()) return null
+        if (config == null) return null
+        if (!config.enabled || !config.isValid()) return null
         if (NetPrefs.shouldBypass(url.host, config)) return null
         val type = if (config.type == NetPrefs.TYPE_SOCKS) Proxy.Type.SOCKS else Proxy.Type.HTTP
         return Proxy(type, InetSocketAddress(config.host.trim(), config.port))
