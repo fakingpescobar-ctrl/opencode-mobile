@@ -2,6 +2,8 @@ package org.opencode.mobile.server
 
 import android.content.Context
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -41,7 +43,7 @@ internal object GitHubActions {
         token: String,
     ): JSONObject {
         val connection =
-            AppHttp.open(url).apply {
+            AppHttp.open(URL(url)).apply {
                 connectTimeout = CONNECT_MS
                 readTimeout = READ_MS
                 setRequestProperty("Authorization", "Bearer $token")

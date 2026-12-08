@@ -45,8 +45,7 @@ object Zapret2Prefs {
         val logEnabled: Boolean = false,
     )
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(context: Context): Config {
         val p = prefs(context)

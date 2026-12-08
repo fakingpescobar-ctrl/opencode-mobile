@@ -615,7 +615,7 @@ internal class MoltbookClient(
     ): String {
         Log.i(TAG, "$method $path: начинаю")
         val conn =
-            org.opencode.mobile.net.AppHttp.open(host + path).apply {
+            (URL(host + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
