@@ -96,7 +96,7 @@ internal object MoltbookScanClient {
             // `withContext`: иначе файл читался бы на потоке вызывающего.
             val token = MoltbookToken.read(context) ?: return@withContext refuse("токен плагина не запускался, токена нет")
             runCatching {
-                val connection = URL(endpoint(port)).openConnection() as HttpURLConnection
+                val connection = org.opencode.mobile.net.AppHttp.open(endpoint(port)) as HttpURLConnection
                 try {
                     connection.requestMethod = "POST"
                     connection.connectTimeout = CONNECT_TIMEOUT_MS

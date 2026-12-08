@@ -3,6 +3,7 @@ package org.opencode.mobile
 import android.app.Application
 import android.content.Context
 import org.opencode.mobile.installer.AppInstallBridge
+import org.opencode.mobile.net.AppHttp
 import org.opencode.mobile.server.CoreUpdater
 import org.opencode.mobile.server.OpencodeServerService
 import org.opencode.mobile.server.Workspace
@@ -25,6 +26,7 @@ import java.io.File
 class OpencodeApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        AppHttp.init(applicationContext)
         ServerConfig.init(applicationContext)
         AppInstallBridge.start(applicationContext)
         checkCoreUpdate()

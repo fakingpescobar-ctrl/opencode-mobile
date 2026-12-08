@@ -1,0 +1,68 @@
+package org.opencode.mobile.net
+
+import android.content.Context
+
+/**
+ * Настройки локального прокси для исходящих HTTP(S) запросов приложения.
+ *
+ * Храним в SharedPreferences (без секретов в логах). По умолчанию выключено,
+ * чтобы ничего не менялось для пользователей без прокси.
+ */
+object NetPrefs {
+    private const val PREFS = "network_proxy"
+    private const val KEY_ENABLED = "proxy_enabled"
+    private const val KEY_TYPE = "proxy_type" // HTTP | SOCKS
+    private const val KEY_HOST = "proxy_host"
+    private const val KEY_PORT = "proxy_port"
+    private const val KEY_NO_PROXY = "no_proxy" // csv: localhost,127.0.0.1,::1
+
+    const val TYPE_HTTP = "HTTP"
+    const val TYPE_SOCKS = "SOCKS"
+    const val DEFAULT_HOST = "127.0.0.1"
+    const val DEFAULT_PORT = 3128
+    const val DEFAULT_NO_PROXY = "localhost,127.0.0.1,::1"
+
+    data class ProxyConfig(
+        val enabled: Boolean = false,
+        val type: String = TYPE_HTTP,
+        val host: String = DEFAULT_HOST,
+        val port: Int = DEFAULT_PORT,
+        val noProxy: String = DEFAULT_NO_PROXY,
+    ) {
+        fun isValid(): Boolean = host.isNotBlank() && port in 1..65535 && (type == TYPE_HTTP || type == TYPE_SOCKS)
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(context: Context): ProxyConfig {
+        val p = prefs(context)
+        val port = p.getInt(KEY_PORT, DEFAULT_PORT)
+        return ProxyConfig(
+            enabled = p.getBoolean(KEY_ENABLED, false),
+            type = p.getString(KEY_TYPE, TYPE_HTTP) ?: TYPE_HTTP,
+            host = p.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST,
+            port = port,
+            noProxy = p.getString(KEY_NO_PROXY, DEFAULT_NO_PROXY) ?: DEFAULT_NO_PROXY,
+        )
+    }
+
+    fun save(context: Context, config: ProxyConfig) {
+        prefs(context).edit()
+            .putBoolean(KEY_ENABLED, config.enabled)
+            .putString(KEY_TYPE, config.type)
+            .putString(KEY_HOST, config.host.trim())
+            .putInt(KEY_PORT, config.port)
+            .putString(KEY_NO_PROXY, config.noProxy.trim())
+            .apply()
+    }
+
+    fun shouldBypass(host: String?, config: ProxyConfig): Boolean {
+        val h = host?.lowercase()?.trim().orEmpty()
+        if (h.isEmpty()) return true
+        if (h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "0.0.0.0") return true
+        val tokens = config.noProxy.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return tokens.any { token ->
+            token == h || (token.startsWith("*.") && h.endsWith(token.removePrefix("*"))) || h.endsWith(".$token")
+        }
+    }
+}

@@ -90,6 +90,9 @@ import org.opencode.mobile.installer.InstalledAppController
 import org.opencode.mobile.media.MediaUiAutomation
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
+import org.opencode.mobile.net.AppHttp
+import org.opencode.mobile.net.NetPrefs
+import org.opencode.mobile.net.Zapret2Prefs
 import org.opencode.mobile.server.CoreUpdater
 import org.opencode.mobile.server.OpencodeServerService
 import org.opencode.mobile.server.OpencodeServerService.ServerStatus
@@ -916,6 +919,14 @@ fun DiagnosticsScreen(
                             dismissButton = { TextButton(onClick = { shotConfirm = false }) { Text("Отмена") } },
                         )
                     }
+                }
+
+                DiagSection("Сеть / локальный прокси", if (NetPrefs.load(context).enabled) DiagTone.OK else DiagTone.IDLE) {
+                    ProxySection(context)
+                }
+
+                DiagSection("Zapret2 / обход DPI", if (Zapret2Prefs.load(context).enabled) DiagTone.WARN else DiagTone.IDLE) {
+                    Zapret2Section(context)
                 }
 
                 DiagSection("Движки распознавания и озвучки", enginesTone) {

@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import org.opencode.mobile.net.AppHttp
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
@@ -93,7 +94,7 @@ object ModelDownloader {
         }
     }
     private suspend fun downloadRawFile(url: String, dest: File, expected: Long, onProgress: (Long, Long) -> Unit) {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = AppHttp.open(url).apply {
             connectTimeout = 30_000; readTimeout = 60_000
             setRequestProperty("User-Agent", "opencode-mobile/1.0")
         }
@@ -284,7 +285,7 @@ object ModelDownloader {
         val expectedMin = if (mf.bytes > 0L) maxOf(1L, mf.bytes - 1024L) else 1L
         if (dest.exists() && dest.length() >= expectedMin) return dest.length()
         var startAt = if (tmp.exists()) tmp.length() else 0L
-        val conn = (URL(mf.url).openConnection() as HttpURLConnection).apply {
+        val conn = AppHttp.open(mf.url).apply {
             connectTimeout = 30_000
             readTimeout = 60_000
             setRequestProperty("User-Agent", "opencode-mobile/1.0")
@@ -551,7 +552,7 @@ object ModelDownloader {
         }
 
     private fun openGet(url: String, startAt: Long, etag: String?): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+        AppHttp.open(url).apply {
             connectTimeout = 30_000
             readTimeout = 60_000
             instanceFollowRedirects = true

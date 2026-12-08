@@ -272,7 +272,7 @@ object YandexAccountClient {
         form: String,
         accessToken: String? = null,
     ): String {
-        val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
+        val connection = org.opencode.mobile.net.AppHttp.open(url) as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.doOutput = true
@@ -399,7 +399,7 @@ object YandexAccountClient {
         accessToken: String,
         what: String,
     ): JSONObject {
-        val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
+        val connection = org.opencode.mobile.net.AppHttp.open(url) as HttpURLConnection
         try {
             connection.requestMethod = "GET"
             connection.connectTimeout = CONNECT_TIMEOUT_MS

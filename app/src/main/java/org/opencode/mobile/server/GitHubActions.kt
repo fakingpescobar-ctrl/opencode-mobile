@@ -1,6 +1,7 @@
 package org.opencode.mobile.server
 
 import android.content.Context
+import org.opencode.mobile.net.AppHttp
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -42,7 +43,7 @@ internal object GitHubActions {
         token: String,
     ): JSONObject {
         val connection =
-            (URL(url).openConnection() as HttpURLConnection).apply {
+            AppHttp.open(url).apply {
                 connectTimeout = CONNECT_MS
                 readTimeout = READ_MS
                 setRequestProperty("Authorization", "Bearer $token")

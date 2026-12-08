@@ -242,7 +242,7 @@ class ElevenLabsTts(
         // тоже: правило «в URL только закодированное» не должно зависеть от того,
         // кто именно подставил строку.
         val url = "$BASE_URL/${Uri.encode(voiceId)}?output_format=${Uri.encode(outputFormat)}"
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = org.opencode.mobile.net.AppHttp.open(url) as HttpURLConnection
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = CONNECT_TIMEOUT_MS

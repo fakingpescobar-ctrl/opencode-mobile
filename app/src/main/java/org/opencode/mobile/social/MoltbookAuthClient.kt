@@ -75,7 +75,7 @@ private fun requestAuthBlocking(
     body: String?,
     key: String?,
 ): String {
-    val conn = URL(HOST + path).openConnection() as HttpURLConnection
+    val conn = org.opencode.mobile.net.AppHttp.open(HOST + path) as HttpURLConnection
     try {
         conn.requestMethod = method
         conn.connectTimeout = CONNECT_MS

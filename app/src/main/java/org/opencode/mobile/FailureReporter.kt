@@ -226,7 +226,7 @@ object FailureReporter {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL("https://api.telegram.org/bot$token/sendMessage")
-            conn = url.openConnection() as HttpURLConnection
+            conn = org.opencode.mobile.net.AppHttp.open(url) as HttpURLConnection
             conn.requestMethod = "POST"
             conn.connectTimeout = CONNECT_TIMEOUT_MS
             conn.readTimeout = READ_TIMEOUT_MS
