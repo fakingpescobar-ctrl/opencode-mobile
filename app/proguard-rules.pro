@@ -37,3 +37,18 @@
 # (std::terminate → SIGABRT). Касается и TTS (sherpa_Tts.kt, sherpa_WaveReader.kt
 # — тот же пакет), и offline-распознавания (sherpa_OfflineRecognizer.kt).
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+
+# Keep для onnxruntime-android (com.microsoft.onnxruntime:onnxruntime-android).
+# Тот же класс бага, что у sherpa выше, только вырезаются не поля конфигов, а
+# сами классы: JNI-обвязка (libonnxruntime4j_jni.so, convertToTensorInfo →
+# convertOrtValueToONNXValue) достаёт типы Java-тензоров через FindClass и
+# GetMethodID — то есть по именам, которые Java-код не упоминает. R8 их не
+# видит ни одним обращением и вычищает.
+#
+# Проверено на установленном dist-APK 189: `OnnxTensorInfo` и `OnnxJavaType`
+# в classes.dex отсутствуют (0 вхождений), `OnnxTensor`/`OrtSession` остались.
+# Следствие на телефоне — не тихий фолбэк, а SIGABRT в потоке `tts-synth`
+# («JNI DETECTED ERROR IN APPLICATION: java_class == null»): RUAccent-препроцессор
+# (ударения, ё) зовёт OrtSession.run, и приложение закрывается при озвучивании
+# русского текста. Debug-сборка не воспроизводит: там нет минификации.
+-keep class ai.onnxruntime.** { *; }
