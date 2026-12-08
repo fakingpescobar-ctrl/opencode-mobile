@@ -32,10 +32,6 @@ import kotlinx.coroutines.withContext
 import org.opencode.mobile.net.AppHttp
 import org.opencode.mobile.net.NetPrefs
 import org.opencode.mobile.net.Zapret2Prefs
-import org.opencode.mobile.ui.theme.MoltAccent
-import org.opencode.mobile.ui.theme.MoltChipOff
-import org.opencode.mobile.ui.theme.MoltIdle
-import org.opencode.mobile.ui.theme.MoltValue
 import java.net.HttpURLConnection
 
 private const val PROBE_CONNECT_TIMEOUT_MS = 7000
