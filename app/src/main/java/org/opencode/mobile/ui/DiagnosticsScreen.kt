@@ -90,7 +90,6 @@ import org.opencode.mobile.installer.InstalledAppController
 import org.opencode.mobile.media.MediaUiAutomation
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
-import org.opencode.mobile.net.AppHttp
 import org.opencode.mobile.net.NetPrefs
 import org.opencode.mobile.net.Zapret2Prefs
 import org.opencode.mobile.server.CoreUpdater
