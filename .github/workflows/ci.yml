@@ -44,27 +44,34 @@ jobs:
           yes | sdkmanager "platforms;android-36" > /dev/null 2>&1 || echo "platform android-36 already present"
           yes | sdkmanager "build-tools;36.0.0" > /dev/null 2>&1 || echo "build-tools 36 already present"
 
-      # Пересборка ktlint-baseline (только workflow_dispatch, regen_baseline=true).
+      # Пересборка baseline'ов (только workflow_dispatch, regen_baseline=true).
       #
-      # Baseline привязан к (файл, правило, строка, колонка): любая правка выше
-      # записи сдвигает её и «будит» старый долг. Так CI уже падал на
+      # ktlint-baseline привязан к (файл, правило, строка, колонка): любая правка
+      # выше записи сдвигает её и «будит» старый долг. Так CI уже падал на
       # MemoryWire.kt:309 → 308, а теперь — на сдвиге PerformancePanel.kt.
-      # Локально `ktlintGenerateBaseline` есть только там, где есть Android SDK,
-      # а на телефоне его нет вообще: поэтому каноничный baseline генерирует
-      # раннер тем же ktlint, что и проверяет, и отдаёт файл артефактом.
-      - name: "Пересборка ktlint-baseline (ручной запуск)"
+      # detekt-baseline держится за сигнатуру сущности, но новый файл в нём
+      # отсутствует целиком, поэтому новые исходники без пересборки всё равно
+      # валят гейт.
+      # Локально `ktlintGenerateBaseline`/`detektBaseline` есть только там, где
+      # есть Android SDK, а на телефоне его нет вообще: поэтому каноничные
+      # baseline'ы генерирует раннер тем же линтером, что и проверяет, и отдаёт
+      # файлы артефактом.
+      - name: "Пересборка baseline'ов (ручной запуск)"
         if: ${{ inputs.regen_baseline }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:ktlintGenerateBaseline --no-daemon --console=plain -PskipNativeBuild=true
-          echo "записей в baseline: $(grep -c '<error' app/config/ktlint/ktlint-baseline.xml)"
+          ./gradlew :app:ktlintGenerateBaseline :app:detektBaseline --no-daemon --console=plain -PskipNativeBuild=true
+          echo "ktlint: $(grep -c '<error' app/config/ktlint/ktlint-baseline.xml) записей"
+          echo "detekt: $(grep -c '<ID>' app/config/detekt/detekt-baseline.xml) записей"
 
-      - name: "Upload ktlint-baseline"
+      - name: "Upload baselines"
         if: ${{ always() && inputs.regen_baseline }}
         uses: actions/upload-artifact@v4
         with:
-          name: ktlint-baseline
-          path: app/config/ktlint/ktlint-baseline.xml
+          name: lint-baselines
+          path: |
+            app/config/ktlint/ktlint-baseline.xml
+            app/config/detekt/detekt-baseline.xml
           retention-days: 14
 
       - name: "Build (Kotlin compile) + линт"
