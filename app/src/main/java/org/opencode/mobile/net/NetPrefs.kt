@@ -64,10 +64,9 @@ object NetPrefs {
 
     fun shouldBypass(host: String?, config: ProxyConfig): Boolean {
         val h = host?.lowercase()?.trim().orEmpty()
-        if (h.isEmpty()) return true
-        if (isLocalHost(h)) return true
         val tokens = config.noProxy.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        return tokens.any { token -> matchesToken(h, token) }
+        val local = h.isEmpty() || isLocalHost(h)
+        return local || tokens.any { token -> matchesToken(h, token) }
     }
 
     private fun isLocalHost(host: String): Boolean {
@@ -75,8 +74,7 @@ object NetPrefs {
     }
 
     private fun matchesToken(host: String, token: String): Boolean {
-        if (token == host) return true
-        if (token.startsWith("*.") && host.endsWith(token.removePrefix("*"))) return true
-        return host.endsWith(".$token")
+        val wildcard = token.startsWith("*.") && host.endsWith(token.removePrefix("*"))
+        return token == host || wildcard || host.endsWith(".$token")
     }
 }
