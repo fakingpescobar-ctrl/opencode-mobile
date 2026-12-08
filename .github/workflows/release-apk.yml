@@ -114,7 +114,7 @@ jobs:
       # Дистрибутив: dist (R8 + shrink + resource shrink, arm64-only).
       # Проверен вживую на vc=191 (188 МБ vs 295 МБ debug), ставится поверх.
       # minVerify остаётся контрольным замером (другой applicationId).
-      - name: Сборка APK (dist: R8 + shrink)
+      - name: "Сборка APK (dist: R8 + shrink)"
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDist -PskipNativeBuild=true --no-daemon --console=plain
