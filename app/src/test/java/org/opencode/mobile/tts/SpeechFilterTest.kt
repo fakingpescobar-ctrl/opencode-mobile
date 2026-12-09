@@ -1,9 +1,9 @@
 package org.opencode.mobile.tts
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -12,14 +12,23 @@ import org.junit.Test
  * Зачем тест: до 18.11 фраза с одним `бэктиком` выбрасывалась целиком, и агент,
  * который пишет «Проверил `sha256` — совпало», молчал всем предложением. Замер
  * по восьми реальным ответам (42 куска) дал 26% годных: 31 кусок терялся из-за
- * разметки. Эти четыре свойства — ровно то, что изменилось.
+ * разметки. 09.12 выяснилось, что и вырезание кода из фразы звучит как пропуск
+ * слова, поэтому тесты держат оба правила: бэктики читаются, фенсы и таблицы нет.
  */
 class SpeechFilterTest {
     @Test
-    fun `фраза с инлайн-кодом читается без кода`() {
+    fun `фраза с инлайн-кодом читается вместе с кодом`() {
         val spoken = SpeechFilter.speechableText("Проверил `sha256` — совпало.")
         assertNotNull(spoken)
-        assertEquals("Проверил — совпало.", spoken)
+        assertEquals("Проверил sha256 — совпало.", spoken)
+    }
+
+    @Test
+    fun `слово в бэктиках не выпадает из речи`() {
+        // Баг 09.12: «Прогоню логику `SentenceChunker` в симуляции» звучало без
+        // имени, потому что инлайн-код вырезался вместе с содержимым.
+        val spoken = SpeechFilter.speechableText("Прогоню боевую логику `SentenceChunker` в симуляции:")
+        assertEquals("Прогоню боевую логику SentenceChunker в симуляции:", spoken)
     }
 
     @Test
@@ -39,7 +48,7 @@ class SpeechFilterTest {
     }
 
     @Test
-    fun `строгий isSpeechable остался строгим`() {
-        assertFalse(SpeechFilter.isSpeechable("Проверил `sha256` — совпало."))
+    fun `одиночный бэктик не делает фразу нечитаемой`() {
+        assertTrue(SpeechFilter.isSpeechable("Проверил `sha256` — совпало."))
     }
 }
