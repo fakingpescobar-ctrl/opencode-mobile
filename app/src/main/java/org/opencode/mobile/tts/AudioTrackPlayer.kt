@@ -19,9 +19,6 @@ class AudioTrackPlayer(
     private var track: AudioTrack? = null
     private var volume: Float = 1.0f
 
-    /** Сколько фреймов записали в последний write() — нужно для ожидания конца. */
-    private var audioFramesLeftHint: Long = 0
-
     /** Гасит и останавливает трек с плавным спадом. */
     fun stop(fadeOutMs: Int = 0) {
         val t = track ?: return
@@ -64,7 +61,14 @@ class AudioTrackPlayer(
             // длинном ответе разрыв растёт сам и неукротимо: замечено 17с, 59с,
             // 70с за полминуты, а дальше упирается в память. Ни pending с
             // лимитом 16, ни audioQueue тут не спасали — ограничен был не тот.
-            val backlogSec = audioFramesLeftHint.toDouble() / audio.sampleRate
+            //
+            // Считаем именно НЕПРОИГРАННЫЙ остаток: последняя записанная позиция
+            // минус то, что реально прошло через динамик. Раньше здесь копилась
+            // сумма всего записанного за сеанс, и предохранитель срабатывал даже
+            // при нулевом отставании: через 20 секунд аудио он выбрасывал живую
+            // очередь, и человек слышал пропуски предложений (09.12.2026).
+            val backlogFrames = (playUntil.get() - playedFrames(t)).coerceAtLeast(0)
+            val backlogSec = backlogFrames.toDouble() / audio.sampleRate
             if (backlogSec > MAX_BACKLOG_SEC) {
                 // Накопленное выбрасываем целиком и продолжаем с текущей фразы.
                 // Догонять каждое накопленное слово нельзя — тогда озвучка
@@ -72,7 +76,6 @@ class AudioTrackPlayer(
                 t.pause()
                 t.flush()
                 playUntil.set(0)
-                audioFramesLeftHint = 0
                 Log.w(
                     TAG,
                     "отставание ${"%.1f".format(backlogSec)}с > ${MAX_BACKLOG_SEC}с, буфер сброшен",
@@ -87,12 +90,12 @@ class AudioTrackPlayer(
                 Log.w(TAG, "AudioTrack.write вернул $written")
                 return false
             }
-            audioFramesLeftHint += written.toLong()
             val until = headBefore + written
             playUntil.set(until)
             ensureMonitor(headBefore)
             writeDump(audio, written)
-            Log.d(TAG, "записано $written, в очереди трека $audioFramesLeftHint")
+            val queued = (until - playedFrames(t)).coerceAtLeast(0)
+            Log.d(TAG, "записано $written, в треке ${"%.2f".format(queued.toDouble() / audio.sampleRate)}с")
             true
         } catch (t: Throwable) {
             // Раньше try накрывал только write() и ловил IllegalStateException, а
