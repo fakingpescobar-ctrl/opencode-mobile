@@ -11,7 +11,7 @@ jobs:
   stt:
     name: GigaAM offline
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +44,9 @@ jobs:
               joiner="/tmp/model/joiner.onnx",
               num_threads=4,
               sample_rate=16000,
+              feature_dim=64,
               decoding_method="greedy_search",
+              model_type="nemo_transducer",
           )
           with wave.open("_stt_check/probe16k.wav", "rb") as w:
               rate = w.getframerate()
@@ -53,10 +55,27 @@ jobs:
           samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
           if channels > 1:
               samples = samples.reshape(-1, channels).mean(axis=1)
-          s = rec.create_stream()
-          s.accept_waveform(rate, samples)
-          rec.decode_stream(s)
+
+          # Модель училась на сегментах <= 30 c: длинное аудио режем сами.
+          step = 29 * rate
+          overlap = 1 * rate
+          parts = []
+          i = 0
+          idx = 0
+          while i < len(samples):
+              seg = samples[i : i + step]
+              if len(seg) < rate // 2:
+                  break
+              idx += 1
+              s = rec.create_stream()
+              s.accept_waveform(rate, seg)
+              rec.decode_stream(s)
+              parts.append(s.result.text)
+              print(f"--- chunk {idx}: {len(seg) / rate:.1f} c")
+              print(s.result.text)
+              i += step - overlap
           print("=== TRANSCRIPT START ===")
-          print(s.result.text)
+          print(" ".join(parts))
           print("=== TRANSCRIPT END ===")
+          print(f"=== CHUNKS {idx} ===")
           PY
