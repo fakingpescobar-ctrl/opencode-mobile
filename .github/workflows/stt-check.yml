@@ -1,0 +1,24 @@
+name: STT check
+
+# Ручная проверка озвучки: распознать WAV-ы из diagnostics/stt/wav моделью GigaAM
+# и напечатать транскрипт, чтобы сравнить «что ушло в синтез» с «что слышно».
+#
+# Это тонкий лаунчер: вся логика в diagnostics/stt/run-stt.sh, данные — в
+# diagnostics/stt/wav/. Здесь файл лежит потому, что GitHub Actions видит только
+# .github/workflows/*.yml и больше никаких путей не запускает. Прогон ручной
+# (workflow_dispatch), на push не реагирует, сборку APK не трогает.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  stt:
+    name: GigaAM offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Transcribe diagnostics/stt/wav
+        run: sh diagnostics/stt/run-stt.sh

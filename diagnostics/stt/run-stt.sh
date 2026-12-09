@@ -1,0 +1,79 @@
+#!/bin/sh
+# Распознаёт все WAV-ы из diagnostics/stt/wav моделью GigaAM v3 (sherpa-onnx).
+#
+# Запускается лаунчером .github/workflows/stt-check.yml на ubuntu-latest: там есть
+# python3 и сеть до huggingface.co. Локально на телефоне этот скрипт не нужен —
+# телефон снимает WAV, распознаёт CI.
+#
+# Почему nemo_transducer + feature_dim=64: модель выложена в формате sherpa-onnx как
+# NeMo Transducer, и без явного feature_dim загрузка падает
+# («'vocab_size' does not exist in the metadata» — проверено 09.12).
+set -eu
+
+MODEL_DIR=/tmp/model
+mkdir -p "$MODEL_DIR"
+
+python3 -m pip install --quiet --upgrade pip
+python3 -m pip install --quiet sherpa-onnx numpy
+
+for f in encoder.int8.onnx decoder.onnx joiner.onnx tokens.txt; do
+  curl -fL --retry 3 --retry-delay 2 -o "$MODEL_DIR/$f" \
+    "https://huggingface.co/Alexxerm/gigaam-v3-e2e-rnnt-sherpa-onnx/resolve/main/$f"
+done
+ls -l "$MODEL_DIR"
+
+python3 - <<'PY'
+import glob
+import wave
+
+import numpy as np
+import sherpa_onnx
+
+rec = sherpa_onnx.OfflineRecognizer.from_transducer(
+    tokens="/tmp/model/tokens.txt",
+    encoder="/tmp/model/encoder.int8.onnx",
+    decoder="/tmp/model/decoder.onnx",
+    joiner="/tmp/model/joiner.onnx",
+    num_threads=4,
+    sample_rate=16000,
+    feature_dim=64,
+    decoding_method="greedy_search",
+    model_type="nemo_transducer",
+)
+
+# Окно 29 с с перекрытием 1 с: длиннее модель не держит контекст, короче — теряет
+# границы фраз. Перекрытие даёт возможный повтор последней фразы на стыке, это
+# артефакт нарезки, а не дубль в речи.
+STEP_SEC = 29
+OVERLAP_SEC = 1
+
+
+def transcribe(path):
+    with wave.open(path, "rb") as w:
+        rate = w.getframerate()
+        frames = w.readframes(w.getnframes())
+        channels = w.getnchannels()
+    samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    step = STEP_SEC * rate
+    overlap = OVERLAP_SEC * rate
+    parts = []
+    i = 0
+    while i < len(samples):
+        seg = samples[i : i + step]
+        if len(seg) < rate // 2:
+            break
+        s = rec.create_stream()
+        s.accept_waveform(rate, seg)
+        rec.decode_stream(s)
+        parts.append(s.result.text)
+        i += step - overlap
+    return " ".join(parts)
+
+
+for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
+    print(f"=== FILE {path} ===")
+    print(transcribe(path))
+    print("=== END FILE ===")
+PY
