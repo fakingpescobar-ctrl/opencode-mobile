@@ -67,7 +67,7 @@ class AudioTrackPlayer(
             // сумма всего записанного за сеанс, и предохранитель срабатывал даже
             // при нулевом отставании: через 20 секунд аудио он выбрасывал живую
             // очередь, и человек слышал пропуски предложений (09.12.2026).
-            val backlogFrames = (playUntil.get() - playedFrames(t)).coerceAtLeast(0)
+            val backlogFrames = (playUntil.get() - playedFrames(t)).coerceAtLeast(0L)
             val backlogSec = backlogFrames.toDouble() / audio.sampleRate
             if (backlogSec > MAX_BACKLOG_SEC) {
                 // Накопленное выбрасываем целиком и продолжаем с текущей фразы.
@@ -94,7 +94,7 @@ class AudioTrackPlayer(
             playUntil.set(until)
             ensureMonitor(headBefore)
             writeDump(audio, written)
-            val queued = (until - playedFrames(t)).coerceAtLeast(0)
+            val queued = (until - playedFrames(t)).coerceAtLeast(0L)
             Log.d(TAG, "записано $written, в треке ${"%.2f".format(queued.toDouble() / audio.sampleRate)}с")
             true
         } catch (t: Throwable) {
