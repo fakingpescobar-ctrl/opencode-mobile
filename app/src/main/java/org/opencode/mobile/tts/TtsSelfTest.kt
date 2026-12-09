@@ -84,11 +84,24 @@ object TtsSelfTest {
         }
         // Гоняем тот же путь, что и живая озвучка: иначе самопроверка проверяла
         // бы не то, что слышит человек (RUAccent включается в TtsSpeaker).
+        //
+        // Чанкер и фильтр здесь не для красоты: живой Narrator режет ответ на
+        // куски и выбрасывает код/таблицы, а TtsSpeaker до синтеза переводит
+        // числа в русские слова ([RuNumbers]). Раньше самопроверка шла мимо
+        // этого, и «188 790 211 байт» синтезировалось цифрами, а фильтр не
+        // проверялся вовсе — то есть зелёный self-test ничего не говорил о том,
+        // что реально уходит в звук.
+        val chunks = SentenceChunker().let { it.push(text) + it.flush() }
+        val spoken = chunks.mapNotNull(SpeechFilter::speechableText)
+        val prepared = spoken.map { RuNumbers.convert(it) }
         val forSynth =
             runCatching {
                 RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
-                RuAccentPreprocessor.process(text)
-            }.getOrDefault(text)
+                RuAccentPreprocessor.process(prepared.joinToString(" "))
+            }.getOrDefault(prepared.joinToString(" "))
+        if (forSynth.isBlank()) {
+            return failure(cfg, resolved, "фильтр не оставил ни слова: ${chunks.size} кусков")
+        }
         val audio = synth.synthesize(forSynth, cfg.sid, cfg.speechRate)
         if (audio == null) {
             return failure(cfg, resolved, "синтез вернул null")
