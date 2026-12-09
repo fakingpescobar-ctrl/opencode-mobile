@@ -363,7 +363,7 @@ object RuNumbers {
         trimmed: String,
     ): Step {
         // «188 790 211» и «44 100» — одно число, а не три подряд.
-        val grouped = groupedEnd(input, end)
+        val grouped = if (canExtend(trimmed, end - at)) groupedEnd(input, end) else end
         val span = if (grouped > end) grouped - at else trimmed.length
         val word = if (grouped > end) trimmed + input.substring(end, grouped).filter { it.isDigit() } else trimmed
         val percentAt = at + span
@@ -373,6 +373,20 @@ object RuNumbers {
         val consumed = if (spoken != null && isPercent) percentAt + 1 - at else span
         return Step(spoken ?: input.substring(at, at + span), consumed)
     }
+
+    /**
+     * Можно ли приклеить группу цифр через пробел к только что прочитанному числу.
+     *
+     * Склеивать можно только число, которое целиком из цифр и не оборвалось знаком.
+     * Иначе «5, 188 790 211» (список) читалось как «пять миллиардов сто восемьдесят
+     * восемь миллионов…», а «0.36, 188 790 211» — как одна дробь с девятью знаками,
+     * из-за чего вся фраза уходила в синтез цифрами. Запятая и точка после числа —
+     * это граница, а не разряд.
+     */
+    private fun canExtend(
+        trimmed: String,
+        scanned: Int,
+    ): Boolean = trimmed.length == scanned && trimmed.all { it.isDigit() }
 
     /**
      * Конец числа, записанного с пробельными разделителями тысяч.
