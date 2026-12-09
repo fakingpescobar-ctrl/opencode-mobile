@@ -168,4 +168,26 @@ class RuNumbersTest {
     fun convert_negativeKeepsSignChar() {
         assertEquals("-сорок два", RuNumbers.convert("-42"))
     }
+
+    /**
+     * Пробел внутри цифр — разделитель тысяч, а не граница трёх чисел.
+     * Баг 09.12: «44 100 герц» звучало как «сорок четыре сто герц».
+     */
+    @Test
+    fun convert_spaceGroupedThousandsAreOneNumber() {
+        assertEquals(
+            "сто восемьдесят восемь миллионов семьсот девяносто тысяч двести одиннадцать байт",
+            RuNumbers.convert("188 790 211 байт"),
+        )
+        assertEquals("сорок четыре тысячи сто герц", RuNumbers.convert("44 100 герц"))
+        assertEquals("десять тысяч", RuNumbers.convert("10 000"))
+        assertEquals("две тысячи пятьсот", RuNumbers.convert("2\u00A0500"))
+    }
+
+    /** Список через пробел остаётся списком: группируются только тройки цифр. */
+    @Test
+    fun convert_shortNumbersInAListStaySeparate() {
+        assertEquals("шаг два из пяти", RuNumbers.convert("шаг 2 из 5"))
+        assertEquals("модель пятнадцать, пять ГБ", RuNumbers.convert("модель 15, 5 ГБ"))
+    }
 }

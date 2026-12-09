@@ -85,6 +85,12 @@ object RuNumbers {
     private const val PERCENT_SIGN = '%'
     private const val VERSION_SEPARATOR = " точка "
 
+    /** Пробельные разделители тысяч: обычный, неразрывный и узкий неразрывный. */
+    private val SPACES = charArrayOf(' ', '\u00A0', '\u202F')
+
+    /** В группе тысяч ровно три цифры: «1 000», но не «шаг 2 из 5». */
+    private const val GROUP_DIGITS = 3
+
     private val ONES = arrayOf(
         "",
         "один",
@@ -345,12 +351,56 @@ object RuNumbers {
         if (trimmed.isEmpty() || (end < input.length && input[end].isLetter())) {
             return Step(trimmed, trimmed.length)
         }
-        val percentAt = at + trimmed.length
+        // «188 790 211» и «44 100» — одно число, а не три подряд.
+        val grouped = groupedEnd(input, end)
+        val span = if (grouped > end) grouped - at else trimmed.length
+        val word = if (grouped > end) trimmed + input.substring(end, grouped).filter { it.isDigit() } else trimmed
+        val percentAt = at + span
         val isPercent = input.getOrNull(percentAt) == PERCENT_SIGN
-        val spoken = if (isPercent) withPercent(trimmed) else token(trimmed)
+        val spoken = if (isPercent) withPercent(word) else token(word)
+        if (spoken == null) return Step(input.substring(at, at + span), span)
         // пропускаем и сам знак «%», иначе он останется в тексте
-        val consumed = if (spoken != null && isPercent) percentAt + 1 - at else trimmed.length
-        return Step(spoken ?: trimmed, consumed)
+        val consumed = if (isPercent) percentAt + 1 - at else span
+        return Step(spoken, consumed)
+    }
+
+    /**
+     * Конец числа, записанного с пробельными разделителями тысяч.
+     *
+     * Без этого «188 790 211 байт» читалось как три числа подряд («сто восемьдесят
+     * восемь семьсот девяносто двести одиннадцать»), а «44 100 герц» — как «сорок
+     * четыре сто герц». Агент пишет так размеры, байты и частоты постоянно, и
+     * ошибка слышна сразу.
+     *
+     * Склеиваем только группы ровно по три цифры: «шаг 2 из 5» и «15, 5 ГБ»
+     * остаются списком, «2 500» становится одним числом.
+     */
+    private fun groupedEnd(
+        input: String,
+        from: Int,
+    ): Int {
+        var end = from
+        var next = groupAfter(input, end)
+        while (next > end) {
+            end = next
+            next = groupAfter(input, end)
+        }
+        return end
+    }
+
+    /** Конец трёхзначной группы за пробелом, либо [from], если её нет. */
+    private fun groupAfter(
+        input: String,
+        from: Int,
+    ): Int {
+        var gap = from
+        while (gap < input.length && input[gap] in SPACES) gap++
+        if (gap == from) return from
+        var digits = gap
+        while (digits < input.length && input[digits].isDigit()) digits++
+        if (digits - gap != GROUP_DIGITS) return from
+        if (digits < input.length && input[digits].isLetter()) return from
+        return digits
     }
 
     /** «85%» → «восемьдесят пять процентов», но «1%» → «один процент». */
