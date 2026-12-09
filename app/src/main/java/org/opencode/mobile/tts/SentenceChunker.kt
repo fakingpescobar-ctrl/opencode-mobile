@@ -18,10 +18,24 @@ class SentenceChunker(
     private var buffer = StringBuilder()
     private var firstChunkDone = false
 
+    /**
+     * Состояние «внутри код-блока», которое переживает отдельные [push].
+     *
+     * Вырезать фенсы одним `Regex` на каждом куске недостаточно: чанкер режет
+     * по 220 символам и переводам строк, и открывающий ``` с содержимым легко
+     * оказывались в РАЗНЫХ кусках. Куску с открывающим фенсом доставалась
+     * разметка, и [SpeechFilter] выбрасывал его целиком, а внутренности без
+     * разметки проходили как обычный текст — код читался вслух («kotlin val
+     * backlog = playUntil.get() - playedFrames(t)»), хотя должен молчать.
+     * Поэтому блок кода отсекается здесь, на входе, пока он ещё одно целое;
+     * [SpeechFilter] остаётся второй страховкой для готового куска.
+     */
+    private val fence = FenceSkipper()
+
     /** Добавляет новый текст, возвращает куски, готовые к синтезу. */
     fun push(text: String): List<String> {
         if (text.isEmpty()) return emptyList()
-        buffer.append(text)
+        buffer.append(fence.feed(text))
         return drain(force = false)
     }
 
@@ -31,6 +45,7 @@ class SentenceChunker(
     fun reset() {
         buffer = StringBuilder()
         firstChunkDone = false
+        fence.reset()
     }
 
     /**
@@ -87,5 +102,49 @@ class SentenceChunker(
         if (text.length <= limit) return null
         val idx = text.lastIndexOf(' ', limit - 1)
         return if (idx > 0) idx + 1 else limit
+    }
+}
+
+/**
+ * Вырезает из потока блоки кода, помня режим между вызовами.
+ *
+ * [feed] приходит обрывками по несколько символов, поэтому тройной бэктик может
+ * приехать как «`» + «``». Бэктики копятся в [ticks] до первого обычного
+ * символа: три и больше переключают режим, один-два — это инлайн-код, его
+ * возвращаем в текст как есть (символы снимает [SpeechFilter], а слово внутри
+ * читается — за это боролся фикс 09.12).
+ */
+private class FenceSkipper {
+    private var inFence = false
+    private var ticks = 0
+
+    fun feed(text: String): String {
+        val out = StringBuilder(text.length)
+        for (c in text) {
+            if (c == '`') {
+                ticks++
+                continue
+            }
+            if (ticks > 0) {
+                if (ticks >= FENCE_LEN) {
+                    inFence = !inFence
+                } else if (!inFence) {
+                    repeat(ticks) { out.append('`') }
+                }
+                ticks = 0
+            }
+            if (!inFence) out.append(c)
+        }
+        return out.toString()
+    }
+
+    fun reset() {
+        inFence = false
+        ticks = 0
+    }
+
+    private companion object {
+        /** Длина маркера код-блока в markdown. */
+        const val FENCE_LEN = 3
     }
 }
