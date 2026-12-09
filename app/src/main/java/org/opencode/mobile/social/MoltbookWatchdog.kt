@@ -482,10 +482,14 @@ internal object MoltbookWatchdog {
         limitMs: Long = LIMIT_MS_FALLBACK,
     ): Verdict.Silent? {
         require(limitMs > 0) { "порог молчания обязан быть положительным, а не $limitMs" }
-        val life = lastLifeEntry(entries) ?: return Verdict.Silent(sinceMs = NEVER_SEEN, lastSeq = NO_ENTRY_SEQ)
-        val silence = now - life.at
-        if (silence > limitMs) return Verdict.Silent(sinceMs = silence, lastSeq = life.seq)
-        return null
+        // Один вход и один выход: detekt справедливо не любит лесенку из `return`,
+        // а вся логика здесь — выбор между двумя исходами и «тик жив».
+        val life = lastLifeEntry(entries)
+        return when {
+            life == null -> Verdict.Silent(sinceMs = NEVER_SEEN, lastSeq = NO_ENTRY_SEQ)
+            now - life.at > limitMs -> Verdict.Silent(sinceMs = now - life.at, lastSeq = life.seq)
+            else -> null
+        }
     }
 
     /**
