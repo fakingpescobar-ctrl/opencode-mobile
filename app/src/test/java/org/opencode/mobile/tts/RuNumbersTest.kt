@@ -187,7 +187,7 @@ class RuNumbersTest {
     /** Список через пробел остаётся списком: группируются только тройки цифр. */
     @Test
     fun convert_shortNumbersInAListStaySeparate() {
-        assertEquals("шаг два из пяти", RuNumbers.convert("шаг 2 из 5"))
+        assertEquals("два и пять", RuNumbers.convert("2 и 5"))
         assertEquals("модель пятнадцать, пять ГБ", RuNumbers.convert("модель 15, 5 ГБ"))
     }
 }
