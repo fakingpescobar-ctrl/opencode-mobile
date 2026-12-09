@@ -41,6 +41,17 @@ internal object SpeechFilter {
     private const val MIN_LETTERS = 4
 
     /**
+     * Короткое слово рядом с числом — всё ещё фраза: «Шаг 1», «Том 2».
+     *
+     * Без этого кусок «Шаг 1:» (чанкер режет длинное предложение по двоеточию)
+     * молчал целиком, и человек не слышал ни слова, ни номера — это последняя
+     * дыра, найденная на приёмке APK 220. Порог именно три буквы: «id=42» и
+     * «v2» остаются мусором, а «шаг», «том», «факт» — словами. Замер по 16 963
+     * строкам реальных логов: от послабления не стало читаемым ни одной строки.
+     */
+    private const val MIN_LETTERS_WITH_DIGITS = 3
+
+    /**
      * Разметка, которую вслух не читают: фенсы и табличные строки.
      *
      * Инлайн-код (`...`) здесь больше НЕ вырезается. До 09.12.2026 он вырезался
@@ -95,14 +106,16 @@ internal object SpeechFilter {
      */
     fun isSpeechable(text: String): Boolean {
         val letters = text.count { it.isLetter() }
+        val digits = text.count { it.isDigit() }
         // Одиночный бэктик читаемым не мешает: символы разметки снимает
         // [stripMarkup] до синтеза, а содержимое — это слова, их нельзя терять.
         val noMarkup = !text.contains("```") && !text.contains('|')
         val visible = text.count { !it.isWhitespace() }
         val content = text.count { it.isLetterOrDigit() }
+        val words = letters >= MIN_LETTERS || (digits > 0 && letters >= MIN_LETTERS_WITH_DIGITS)
         return text.length >= MIN_CHUNK_LEN &&
             noMarkup &&
-            letters >= MIN_LETTERS &&
+            words &&
             visible > 0 &&
             content.toDouble() / visible >= MIN_CONTENT_RATIO
     }

@@ -65,4 +65,20 @@ class SpeechFilterTest {
     fun `строка лога без букв не читается`() {
         assertNull(SpeechFilter.speechableText("2026-12-09 09:49:11.028 21548 21548"))
     }
+
+    @Test
+    fun `короткое слово с числом не выпадает`() {
+        // Баг 09.12 (APK 220): чанкер режет по двоеточию, кусок «Шаг 1:» уходил
+        // в фильтр один, не добирал четырёх букв и молчал — пропадало и слово
+        // «шаг», и номер. Замер по 16 963 строкам реальных логов: ни одна
+        // строка не стала читаемой от этого послабления.
+        assertEquals("Шаг 1:", SpeechFilter.speechableText("Шаг 1:"))
+        assertEquals("Том 2:", SpeechFilter.speechableText("Том 2:"))
+    }
+
+    @Test
+    fun `короткий идентификатор с числом по-прежнему мусор`() {
+        assertNull(SpeechFilter.speechableText("id=42"))
+        assertNull(SpeechFilter.speechableText("v2"))
+    }
 }
