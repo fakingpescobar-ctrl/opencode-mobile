@@ -348,9 +348,20 @@ object RuNumbers {
         // хвостовые точки/запятые не входят в число
         val trimmed = input.substring(at, end).trimEnd(DOT, COMMA)
         // если сразу после цифр идёт буква — это идентификатор вроде utf8
-        if (trimmed.isEmpty() || (end < input.length && input[end].isLetter())) {
-            return Step(trimmed, trimmed.length)
+        return if (trimmed.isEmpty() || (end < input.length && input[end].isLetter())) {
+            Step(trimmed, trimmed.length)
+        } else {
+            spokenStep(input, at, end, trimmed)
         }
+    }
+
+    /** Из числа, включая пробельные группы тысяч, делает Step. */
+    private fun spokenStep(
+        input: String,
+        at: Int,
+        end: Int,
+        trimmed: String,
+    ): Step {
         // «188 790 211» и «44 100» — одно число, а не три подряд.
         val grouped = groupedEnd(input, end)
         val span = if (grouped > end) grouped - at else trimmed.length
@@ -358,10 +369,9 @@ object RuNumbers {
         val percentAt = at + span
         val isPercent = input.getOrNull(percentAt) == PERCENT_SIGN
         val spoken = if (isPercent) withPercent(word) else token(word)
-        if (spoken == null) return Step(input.substring(at, at + span), span)
         // пропускаем и сам знак «%», иначе он останется в тексте
-        val consumed = if (isPercent) percentAt + 1 - at else span
-        return Step(spoken, consumed)
+        val consumed = if (spoken != null && isPercent) percentAt + 1 - at else span
+        return Step(spoken ?: input.substring(at, at + span), consumed)
     }
 
     /**
@@ -395,12 +405,13 @@ object RuNumbers {
     ): Int {
         var gap = from
         while (gap < input.length && input[gap] in SPACES) gap++
-        if (gap == from) return from
         var digits = gap
         while (digits < input.length && input[digits].isDigit()) digits++
-        if (digits - gap != GROUP_DIGITS) return from
-        if (digits < input.length && input[digits].isLetter()) return from
-        return digits
+        val isGroup =
+            gap > from &&
+                digits - gap == GROUP_DIGITS &&
+                (digits >= input.length || !input[digits].isLetter())
+        return if (isGroup) digits else from
     }
 
     /** «85%» → «восемьдесят пять процентов», но «1%» → «один процент». */
