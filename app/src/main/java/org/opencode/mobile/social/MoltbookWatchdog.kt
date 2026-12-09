@@ -8,6 +8,7 @@ import android.os.Environment
 import android.os.SystemClock
 import android.util.Log
 import org.opencode.mobile.server.Workspace
+import org.opencode.mobile.server.keyFile
 import org.opencode.mobile.social.MoltbookWitness.Entry
 import java.io.File
 
@@ -152,10 +153,14 @@ internal object MoltbookWatchdog {
          *   [NEVER_SEEN], если записей не было ни одной.
          * @property lastSeq `seq` последней записи или [NO_ENTRY_SEQ], если
          *   записей не было.
+         * @property blocker почему тик не мог стартовать, если это известно по
+         *   состоянию, а не по журналу (например, нет ключа). `null` — причина
+         *   неизвестна, и тогда молчание читается как смерть тика.
          */
         data class Silent(
             val sinceMs: Long,
             val lastSeq: Long,
+            val blocker: String? = null,
         ) : Verdict
 
         /**
@@ -409,6 +414,23 @@ internal object MoltbookWatchdog {
     }
 
     /**
+     * Почему тик не может стартовать, если это видно по состоянию, а не по журналу.
+     *
+     * Сейчас причина одна — нет ключа `moltkey`: `MoltbookAlarmReceiver` без него
+     * откладывает будильник, и тик не начинается вовсе. Спрашивать надо тот же
+     * путь, что и будильник (`MoltbookPaths.keyFile`), а не `filesDir`: после
+     * переноса состояния наружу приватная копия остаётся, и проверка приватного
+     * пути отвечала бы «ключ есть» ровно в том случае, когда тик стоит.
+     *
+     * `null` означает «нечем объяснить» — тогда молчание обязано читаться как
+     * смерть тика, а не как «наверное, что-то настроено не так».
+     */
+    fun blocker(context: Context): String? {
+        val key = keyFile(context)
+        return if (key.isFile) null else "нет ключа ${key.absolutePath} — тику нечем стартовать"
+    }
+
+    /**
      * Молчит ли тик. Чистая функция: ни Context, ни файлов, только арифметика.
      *
      * Границы и края, каждый из которых стоит отдельного решения:
@@ -436,7 +458,17 @@ internal object MoltbookWatchdog {
      *    время, на которое часы стояли. Издержка принята осознанно: пока часы
      *    едут назад, порог отсчитывается заново.
      *
-     * @param head последняя запись журнала или `null`, если журнала нет.
+     * @param entries журнал целиком, как его отдаёт [MoltbookWitness.readAll].
+     *   Именно целиком, а не «голова»: молчание считается от последней записи о
+     *   ЖИЗНИ тика (см. [lastLifeEntry]), а не от последней строки журнала.
+     *   Разница не косметическая. `stale` и `tamper` пишет в тот же журнал сам
+     *   сторож, поэтому после первой же тревоги «последняя запись» — это его
+     *   собственный крик. Считая от крика, сторож каждый раз отвечал «молчит
+     *   3 ч 29 мин» вместо «нет ни одного свидетельства жизни» и не мог сказать
+     *   правду уже никогда: 09.12.2026 на телефоне было ровно три `stale` и ни
+     *   одного `wake`, а тревога звучала как отчёт о живой истории. Привязка к
+     *   списку, а не к строке, которую вызывающий подставляет как хочет, делает
+     *   эту ошибку невозможной по построению.
      * @param now текущее время мс — аргументом, а не из `System`, иначе
      *   функция перестаёт быть проверяемой.
      * @param limitMs сколько молчания терпим.
@@ -445,16 +477,27 @@ internal object MoltbookWatchdog {
      *   см. [inspectChain].
      */
     fun inspect(
-        head: Entry?,
+        entries: List<Entry>,
         now: Long,
         limitMs: Long = LIMIT_MS_FALLBACK,
-    ): Verdict? {
+    ): Verdict.Silent? {
         require(limitMs > 0) { "порог молчания обязан быть положительным, а не $limitMs" }
-        if (head == null) return Verdict.Silent(sinceMs = NEVER_SEEN, lastSeq = NO_ENTRY_SEQ)
-        val silence = now - head.at
-        if (silence > limitMs) return Verdict.Silent(sinceMs = silence, lastSeq = head.seq)
+        val life = lastLifeEntry(entries) ?: return Verdict.Silent(sinceMs = NEVER_SEEN, lastSeq = NO_ENTRY_SEQ)
+        val silence = now - life.at
+        if (silence > limitMs) return Verdict.Silent(sinceMs = silence, lastSeq = life.seq)
         return null
     }
+
+    /**
+     * Последняя запись, которая доказывает ЖИЗНЬ тика: `wake` или `effect`.
+     *
+     * Только эти два вида. `switch` — решение юзера, а не работа тика; `stale` и
+     * `tamper` — голос самого сторожа, то есть наблюдатель, а не наблюдаемое.
+     * Если смешать их с жизнью, сторож начнёт мерить молчание от собственных
+     * записей и будет вечно показывать «только что был жив».
+     */
+    fun lastLifeEntry(entries: List<Entry>): Entry? =
+        entries.lastOrNull { it.kind == MoltbookWitness.KIND_WAKE || it.kind == MoltbookWitness.KIND_EFFECT }
 
     /**
      * Полная проверка: сначала целостность цепочки, потом молчание.
@@ -481,7 +524,7 @@ internal object MoltbookWatchdog {
     ): Verdict? {
         val integrity = MoltbookWitness.verifyChain(entries)
         if (integrity.brokenAt != null) return Verdict.Broken(integrity.brokenAt, integrity.reason)
-        return inspect(entries.lastOrNull(), now, limitMs)
+        return inspect(entries, now, limitMs)
     }
 
     /**
@@ -571,13 +614,27 @@ internal object MoltbookWatchdog {
     fun describe(verdict: Verdict): String =
         when (verdict) {
             is Verdict.Silent ->
-                "Молтбук-сторож: тик молчит ${describeSilence(verdict.sinceMs)} (последний seq ${verdict.lastSeq})"
+                "Молтбук-сторож: тик молчит ${describeSilence(verdict.sinceMs)} (последний seq ${verdict.lastSeq})" +
+                    describeBlocker(verdict.blocker)
             is Verdict.Broken ->
                 "Молтбук-сторож: журнал порван на seq ${verdict.brokenAt ?: NO_ENTRY_SEQ}: ${detailOf(verdict.reason)}"
             is Verdict.Interrupted ->
                 "Молтбук-сторож: тик оборвался на середине и не дописал след (открыт ${describeSilence(verdict.ageMs)} назад). " +
                     "Публикации после этого момента недоказаны — не считай их сделанными."
         }
+
+    /**
+     * Причина, известная по состоянию, а не по журналу.
+     *
+     * Отдельной фразой, а не вместо вердикта: «молчит» и «нечем стартовать» —
+     * разные диагнозы с разным лечением (перезапустить тик против положить
+     * ключ), и склеивать их в одну строку нельзя. Но и молчать о причине нельзя:
+     * 09.12.2026 сторож час за часом кричал «тик молчит 3 ч 29 мин», хотя тик
+     * не стартовал ни разу из-за отсутствующего `moltkey`, — по такому тексту
+     * ищут мёртвый будильник вместо отсутствующего ключа.
+     */
+    private fun describeBlocker(blocker: String?): String =
+        if (blocker == null) "" else ". Причина не в тике: $blocker"
 
     /**
      * Молчание словами: «4 ч 12 мин» или «нет ни одного свидетельства жизни».

@@ -119,8 +119,13 @@ class MoltbookWatchdogReceiver : BroadcastReceiver() {
                 // тот, у кого после открытия не осталось ни одной записи.
                 val lastEntryAt = entries.lastOrNull()?.at ?: 0L
                 val openedAt = readOpenedTick(context)
+                // «Молчит» без причины выдаёт себя за смерть тика, а тик может
+                // просто не стартовать (нет ключа). Тогда причина едет вместе с
+                // вердиктом, чтобы человек не искал мёртвый будильник там, где
+                // дело в отсутствующем файле.
+                val silence = MoltbookWatchdog.inspect(entries, now, limitMs)
                 MoltbookWatchdog.interruptedTick(openedAt, lastEntryAt, now)
-                    ?: MoltbookWatchdog.inspect(entries.lastOrNull(), now, limitMs)
+                    ?: silence?.copy(blocker = MoltbookWatchdog.blocker(context))
             }
                 ?: run {
                     Log.i(TAG, "тик жив: seq ${entries.lastOrNull()?.seq ?: MoltbookWatchdog.NO_ENTRY_SEQ}, порог ${limitMs / 3600000} ч")

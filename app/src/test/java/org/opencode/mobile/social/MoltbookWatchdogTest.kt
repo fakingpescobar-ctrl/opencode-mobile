@@ -48,7 +48,7 @@ class MoltbookWatchdogTest {
     @Test
     fun `свежая голова — тик жив`() {
         val now = startedAt
-        assertNull(MoltbookWatchdog.inspect(head(now), now, limitMs))
+        assertNull(MoltbookWatchdog.inspect(listOf(head(now)), now, limitMs))
     }
 
     /** Запись двух часов назад при трёхчасовом пороге — ещё живой тик. */
@@ -56,7 +56,7 @@ class MoltbookWatchdogTest {
     fun `молчание меньше порога — тик жив`() {
         val now = startedAt
         val twoHoursAgo = now - 2 * 60 * 60 * 1000L
-        assertNull(MoltbookWatchdog.inspect(head(twoHoursAgo), now, limitMs))
+        assertNull(MoltbookWatchdog.inspect(listOf(head(twoHoursAgo)), now, limitMs))
     }
 
     /** Молчание под порогом = смерть тика, и в вердикте видно, КОГДА он замолчал. */
@@ -64,7 +64,7 @@ class MoltbookWatchdogTest {
     fun `молчание больше порога — вердикт Silent с точным sinceMs`() {
         val now = startedAt
         val silence = 4 * 60 * 60 * 1000L + 12 * 60 * 1000L
-        val verdict = MoltbookWatchdog.inspect(head(now - silence), now, limitMs) as Verdict.Silent
+        val verdict = MoltbookWatchdog.inspect(listOf(head(now - silence)), now, limitMs) as Verdict.Silent
         assertEquals(silence, verdict.sinceMs)
         assertEquals(137L, verdict.lastSeq)
     }
@@ -77,9 +77,60 @@ class MoltbookWatchdogTest {
      */
     @Test
     fun `нет журнала — молчание без единого свидетельства`() {
-        val verdict = MoltbookWatchdog.inspect(null, startedAt, limitMs) as Verdict.Silent
+        val verdict = MoltbookWatchdog.inspect(emptyList(), startedAt, limitMs) as Verdict.Silent
         assertEquals(Long.MAX_VALUE, verdict.sinceMs)
         assertEquals(MoltbookWatchdog.NO_ENTRY_SEQ, verdict.lastSeq)
+    }
+
+    /**
+     * Сторож не считает жизнью собственные тревоги.
+     *
+     * 09.12.2026 в журнале телефона было три `stale` и ни одного `wake`: сторож
+     * писал «молчит 3 ч 29 мин» и мерил это от своего же предыдущего крика, то
+     * есть собственная тревога подменяла собой наблюдаемое. Признак жизни —
+     * только `wake`/`effect`, поэтому три тревоги подряд обязаны давать ровно то
+     * же «нет ни одного свидетельства жизни», что и пустой журнал.
+     */
+    @Test
+    fun `собственные тревоги не считаются жизнью тика`() {
+        val now = startedAt
+        val onlyStale =
+            listOf(staleEntry(0L, now - 3 * 60 * 60 * 1000L), staleEntry(1L, now - 30 * 60 * 1000L))
+        val verdict = MoltbookWatchdog.inspect(onlyStale, now, limitMs) as Verdict.Silent
+        assertEquals(MoltbookWatchdog.NEVER_SEEN, verdict.sinceMs)
+        assertEquals(MoltbookWatchdog.NO_ENTRY_SEQ, verdict.lastSeq)
+    }
+
+    /** Живой тик, а потом тревоги сторожа: молчание считается от жизни, а не от крика. */
+    @Test
+    fun `молчание считается от последней записи о жизни`() {
+        val now = startedAt
+        val tenHours = 10 * 60 * 60 * 1000L
+        val entries = listOf(head(now - tenHours), staleEntry(1L, now - 30 * 60 * 1000L))
+        val verdict = MoltbookWatchdog.inspect(entries, now, limitMs) as Verdict.Silent
+        assertEquals(tenHours, verdict.sinceMs)
+        assertEquals(137L, verdict.lastSeq)
+    }
+
+    /** Решение юзера — не жизнь тика: `switch` тоже не отменяет молчание. */
+    @Test
+    fun `переключатель не считается жизнью тика`() {
+        val now = startedAt
+        val switch = staleEntry(0L, now - 60_000L).copy(kind = MoltbookWitness.KIND_SWITCH)
+        assertTrue(MoltbookWatchdog.inspect(listOf(switch), now, limitMs) is Verdict.Silent)
+        assertNull(MoltbookWatchdog.lastLifeEntry(listOf(switch)))
+    }
+
+    /**
+     * Причина, известная по состоянию, дописывается к вердикту, а не вместо него:
+     * «тик умер» и «тику нечем стартовать» лечатся по-разному, и человеку нужно
+     * видеть оба факта сразу.
+     */
+    @Test
+    fun `сообщение называет причину, по которой тик не стартовал`() {
+        val text = MoltbookWatchdog.describe(Verdict.Silent(MoltbookWatchdog.NEVER_SEEN, -1L, "нет ключа /tmp/moltkey"))
+        assertTrue(text, text.contains("нет ни одного свидетельства жизни"))
+        assertTrue(text, text.contains("Причина не в тике: нет ключа /tmp/moltkey"))
     }
 
     /**
@@ -88,14 +139,14 @@ class MoltbookWatchdogTest {
      */
     @Test
     fun `ровно на границе порога — ещё не молчание`() {
-        assertNull(MoltbookWatchdog.inspect(head(startedAt - limitMs), startedAt, limitMs))
+        assertNull(MoltbookWatchdog.inspect(listOf(head(startedAt - limitMs)), startedAt, limitMs))
     }
 
     /** На миллисекунду за порогом — уже молчание. Граница проходит здесь. */
     @Test
     fun `на миллисекунду за порогом — молчание`() {
         val verdict =
-            MoltbookWatchdog.inspect(head(startedAt - limitMs - 1L), startedAt, limitMs) as Verdict.Silent
+            MoltbookWatchdog.inspect(listOf(head(startedAt - limitMs - 1L)), startedAt, limitMs) as Verdict.Silent
         assertEquals(limitMs + 1L, verdict.sinceMs)
     }
 
@@ -108,7 +159,7 @@ class MoltbookWatchdogTest {
     fun `откат часов не даёт ложной тревоги`() {
         val now = startedAt
         val fiveHoursAhead = now + 5 * 60 * 60 * 1000L
-        assertNull(MoltbookWatchdog.inspect(head(fiveHoursAhead), now, limitMs))
+        assertNull(MoltbookWatchdog.inspect(listOf(head(fiveHoursAhead)), now, limitMs))
     }
 
     /** Порог задаётся снаружи: с маленьким порогом та же запись уже мертва. */
@@ -117,22 +168,22 @@ class MoltbookWatchdogTest {
         val now = startedAt
         val hourAgo = now - 60 * 60 * 1000L
         val small = 30 * 60 * 1000L
-        assertTrue(MoltbookWatchdog.inspect(head(hourAgo), now, small) is Verdict.Silent)
-        assertNull(MoltbookWatchdog.inspect(head(hourAgo), now, limitMs))
+        assertTrue(MoltbookWatchdog.inspect(listOf(head(hourAgo)), now, small) is Verdict.Silent)
+        assertNull(MoltbookWatchdog.inspect(listOf(head(hourAgo)), now, limitMs))
     }
 
     /** Дефолт порога — константа проекта: на её границе тик ещё жив, за ней мёртв. */
     @Test
     fun `порог по умолчанию равен константе`() {
         val now = startedAt
-        assertNull(MoltbookWatchdog.inspect(head(now - limitMs), now))
-        assertTrue(MoltbookWatchdog.inspect(head(now - limitMs - 1L), now) is Verdict.Silent)
+        assertNull(MoltbookWatchdog.inspect(listOf(head(now - limitMs)), now))
+        assertTrue(MoltbookWatchdog.inspect(listOf(head(now - limitMs - 1L)), now) is Verdict.Silent)
     }
 
     /** Нулевой порог — это ошибка вызова, а не «молчит всегда». Молча не глотаем. */
     @Test(expected = IllegalArgumentException::class)
     fun `неположительный порог падает сразу`() {
-        MoltbookWatchdog.inspect(head(startedAt), startedAt, 0L)
+        MoltbookWatchdog.inspect(listOf(head(startedAt)), startedAt, 0L)
     }
 
     /** Целая цепочка и свежая голова — наружу не выходит ничего. */
@@ -184,7 +235,7 @@ class MoltbookWatchdogTest {
         val now = startedAt
         val broken = chain(now - 1000L).toMutableList().apply { this[0] = this[0].copy(payload = "подменено") }
         // Голова читается как обычная свежая запись: целостность цепочки в ней не видна.
-        assertNull(MoltbookWatchdog.inspect(broken.last(), now, limitMs))
+        assertNull(MoltbookWatchdog.inspect(broken, now, limitMs))
         assertTrue(MoltbookWatchdog.inspectChain(broken, now, limitMs) is Verdict.Broken)
     }
 
