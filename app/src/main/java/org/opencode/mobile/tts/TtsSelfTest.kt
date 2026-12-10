@@ -92,7 +92,11 @@ object TtsSelfTest {
         // проверялся вовсе — то есть зелёный self-test ничего не говорил о том,
         // что реально уходит в звук.
         val chunks = SentenceChunker().let { it.push(text) + it.flush() }
-        val spoken = chunks.mapNotNull(SpeechFilter::speechableText)
+        val spoken =
+            chunks
+                .mapNotNull(SpeechFilter::speechableText)
+                .map(SpeechSanitizer::sanitize)
+                .filter { it.isNotEmpty() }
         val prepared = spoken.map { RuNumbers.convert(it) }
         val forSynth =
             runCatching {

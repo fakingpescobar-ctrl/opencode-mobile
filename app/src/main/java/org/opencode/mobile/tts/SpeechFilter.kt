@@ -33,12 +33,16 @@ internal object SpeechFilter {
     private const val MIN_CHUNK_LEN = 2
 
     /**
-     * Меньше четырёх букв — осколки вроде «2.» или «Ищу.», а не фраза. На реальных
-     * данных правило срабатывало в основном на номерах списков; полноценных
-     * коротких ответов («Да.», «Нет.») в выборке не встретилось, поэтому порог
-     * оставлен как есть.
+     * Меньше трёх букв — осколки вроде «2.», а не фраза. До 10.12 порог был
+     * четыре, и короткие ответы агента («Да.», «Нет.», «Ок.») молчали целиком:
+     * человек задавал вопрос, получал «Да.» в чате и тишину в наушниках.
+     * Понижение до трёх плюс [shortCyrillic] закрывает двухбуквенные ответы,
+     * не возвращая в эфир «id=42» и «v2» — там латиница и цифры.
      */
-    private const val MIN_LETTERS = 4
+    private const val MIN_LETTERS = 3
+
+    /** Целое короткое слово из двух-трёх кириллических букв с пунктуацией. */
+    private val shortCyrillic = Regex("^[А-Яа-яЁё]{2,3}[.!?]*$")
 
     /**
      * Короткое слово рядом с числом — всё ещё фраза: «Шаг 1», «Том 2».
@@ -117,7 +121,10 @@ internal object SpeechFilter {
         val noMarkup = !text.contains("```") && !text.contains('|')
         val visible = text.count { !it.isWhitespace() }
         val content = text.count { it.isLetterOrDigit() }
-        val words = letters >= MIN_LETTERS || (digits > 0 && letters >= MIN_LETTERS_WITH_DIGITS)
+        val words =
+            letters >= MIN_LETTERS ||
+                (digits > 0 && letters >= MIN_LETTERS_WITH_DIGITS) ||
+                shortCyrillic.matches(text.trim())
         return text.length >= MIN_CHUNK_LEN &&
             noMarkup &&
             words &&

@@ -1,0 +1,258 @@
+package org.opencode.mobile.tts
+
+/**
+ * Подготовка текста к синтезу: убрать то, чего в словаре голоса нет.
+ *
+ * Зачем это вообще нужно. 09–10.12 на приёмке APK 219–221 человек слышал не
+ * пропуски, а кашу: «слова будто задом наперёд», латиница и пути читались
+ * бессвязным набором звуков. Причина нашлась в `unicode_indexer.bin` модели
+ * Supertonic (65 536 int32, значение −1 = символа нет в словаре): на `—`, `–`,
+ * `…`, типографских кавычках, `№`, `₽`, `#`, `_`, `|`, `[`, `]`, `@`, `\` и `≤`
+ * индекс равен −1, и декодер вместо символа берёт случайный эмбеддинг — он
+ * портит не только себя, но и соседние слова. Проверено минимальными парами на
+ * двух распознавателях: «Дом номер пять, цена сто рублей» чисто у обоих, та же
+ * фраза как «Дом № 5, цена 100 ₽» — каша у обоих.
+ *
+ * Что здесь делается:
+ *
+ * 1. Символы, которые модель ЗНАЕТ, но которые несут смысл, заменяются словами
+ *    (`№` → «номер», `₽` → «рублей»).
+ * 2. Символы, которых в словаре нет и которые смысла в речи не несут (тире,
+ *    многоточие, типографские кавычки), заменяются паузой или точкой.
+ * 3. Пути с латиницей вырезаются целиком: `diagnostics/stt/wav/` в словаре
+ *    разложен по буквам, но на слух это не путь, а мусор.
+ * 4. Латиница переводится в русские звуки: сначала словарь частых терминов
+ *    (WAV, README, CI, GitHub), потом аббревиатуры по буквам, остальное —
+ *    транслитерацией. Модель латиницу формально знает, но читает её как
+ *    английские буквы внутри русской фразы, и получается «Ритме» вместо
+ *    «README».
+ * 5. Всё, что осталось вне словаря (эмодзи, стрелки, математика), вырезается
+ *    пробелом — лучше пауза, чем порча соседних слов.
+ *
+ * Порядок важен: словарные замены идут до транслитерации, иначе «WAV» станет
+ * «вав», а вырезание путей — до неё же, иначе путь превратится в длинную
+ * бессмыслицу вместо тишины.
+ *
+ * Сознательно НЕ трогаем `ё` и `й`: в словаре их нет как отдельных кодпойнтов
+ * (U+0451/U+0439 = −1), но есть диакритика U+0308/U+0306, и на слух они
+ * читаются верно — проверено вручную.
+ */
+internal object SpeechSanitizer {
+    /** Неразрывные и «тонкие» пробелы: синтезу они не нужны. */
+    private val spaces = Regex("[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]")
+
+    /** Дефисы и тире всех видов: в словаре их нет (U+2010..U+2015 = −1). */
+    private val dashes = Regex("[\\u2010-\\u2015]")
+
+    /** Многоточие одним символом: U+2026 = −1. */
+    private val ellipsis = Regex("\\u2026")
+
+    /** Типографские кавычки и апострофы: U+2018..U+201F = −1. */
+    private val typographicQuotes = Regex("[\\u2018\\u2019\\u201A\\u201B\\u201C\\u201D\\u201E\\u201F]")
+
+    /** Путь/URL: всё, где есть слэш, и в токене есть латиница. */
+    private val pathLike = Regex("[A-Za-z0-9_.@~$%+:/-]*[/\\\\][A-Za-z0-9_.@~$%+:/-]*")
+
+    /** Латиница с цифрами: `sha256`, `MP3`, `OpenCode`. */
+    private val latinToken = Regex("[A-Za-z][A-Za-z0-9]*")
+
+    /** Латинское слово с русским окончанием: `WAV-ами`, `GitHub-ом`. */
+    private val latinWithSuffix = Regex("[A-Za-z][A-Za-z0-9]*-[А-Яа-яЁё]{1,4}")
+
+    private val multiSpace = Regex("[ \\t\\n\\r]+")
+    private val spaceBeforePunct = Regex("\\s+([.,;:!?)»])")
+    private val danglingComma = Regex(",\\s*([.!?;:])")
+    private val repeatedComma = Regex(",\\s*,")
+    private val repeatedDot = Regex("\\.{2,}")
+
+    /** Предлог, оставшийся без слова после вырезанного пути: «лежит в .» */
+    private val danglingPreposition = Regex("\\s[вВ]\\s*([.])")
+
+    /**
+     * Что можно отправить в синтез как есть.
+     *
+     * Список собран не «на глаз», а из словаря модели: буквы, цифры, пробелы и
+     * эта пунктуация имеют индекс ≥ 0. Отсутствуют (индекс −1) `#`, `_`, `|`,
+     * `[`, `]`, `@`, `\`, `№`, `₽`, `—`, `–`, `…`, типографские кавычки, `≤`,
+     * `≥`, `→` — они либо заменяются словами выше, либо вырезаются.
+     */
+    private const val SAFE_PUNCT = " .,;:!?()\"'-/«»~^*%$&+=<>"
+
+    /** Смысловые символы, которые модель не знает: говорим словом. */
+    private val symbolWords =
+        listOf(
+            "№" to " номер ",
+            "₽" to " рублей ",
+            "≤" to " не больше ",
+            "≥" to " не меньше ",
+            "≈" to " примерно ",
+            "×" to " на ",
+            "→" to ", ",
+        )
+
+    /**
+     * Термины, которые по-русски звучат не так, как их читает транслитерация.
+     *
+     * Ключ — в нижнем регистре, значение — как это произносится. Список короткий
+     * намеренно: всё остальное разбирает транслитерация, а она на неизвестных
+     * словах даёт понятный, хотя и смешной, результат — это лучше случайных
+     * эмбеддингов.
+     */
+    private val dictionary =
+        mapOf(
+            "readme" to "ридми",
+            "wav" to "вейв",
+            "wave" to "вейв",
+            "json" to "джейсон",
+            "yaml" to "ямл",
+            "github" to "гитхаб",
+            "git" to "гит",
+            "kotlin" to "котлин",
+            "gradle" to "грэдл",
+            "android" to "андроид",
+            "opencode" to "опенкод",
+            "api" to "апи",
+            "apk" to "апк",
+            "ci" to "си ай",
+            "stt" to "эс ти ти",
+            "tts" to "ти ти эс",
+            "asr" to "эй эс ар",
+            "llm" to "эл эл эм",
+            "mcp" to "эм си пи",
+            "sdk" to "эс ди кей",
+            "jsonl" to "джейсон эл",
+            "sha" to "ша",
+            "ok" to "окей",
+            "id" to "ай ди",
+            "url" to "ю ар эл",
+            "http" to "эйч ти ти пи",
+            "https" to "эйч ти ти пи эс",
+            "adb" to "эй ди би",
+            "cpu" to "си пи ю",
+            "gpu" to "джи пи ю",
+            "ram" to "рам",
+            "js" to "джей эс",
+            "kt" to "кей ти",
+        )
+
+    /** Как называются латинские буквы, когда аббревиатуру читают по буквам. */
+    private val letterNames =
+        mapOf(
+            'A' to "эй",
+            'B' to "би",
+            'C' to "си",
+            'D' to "ди",
+            'E' to "и",
+            'F' to "эф",
+            'G' to "джи",
+            'H' to "эйч",
+            'I' to "ай",
+            'J' to "джей",
+            'K' to "кей",
+            'L' to "эл",
+            'M' to "эм",
+            'N' to "эн",
+            'O' to "оу",
+            'P' to "пи",
+            'Q' to "кью",
+            'R' to "ар",
+            'S' to "эс",
+            'T' to "ти",
+            'U' to "ю",
+            'V' to "ви",
+            'W' to "дабл ю",
+            'X' to "экс",
+            'Y' to "уай",
+            'Z' to "зет",
+        )
+
+    /** Транслитерация: читаем латиницу русскими буквами. */
+    private val translit =
+        mapOf(
+            'a' to "а",
+            'b' to "б",
+            'c' to "к",
+            'd' to "д",
+            'e' to "е",
+            'f' to "ф",
+            'g' to "г",
+            'h' to "х",
+            'i' to "и",
+            'j' to "дж",
+            'k' to "к",
+            'l' to "л",
+            'm' to "м",
+            'n' to "н",
+            'o' to "о",
+            'p' to "п",
+            'q' to "к",
+            'r' to "р",
+            's' to "с",
+            't' to "т",
+            'u' to "у",
+            'v' to "в",
+            'w' to "в",
+            'x' to "кс",
+            'y' to "и",
+            'z' to "з",
+        )
+
+    /**
+     * Текст каким его можно отдать в синтез. Пустая строка значит «читать нечего».
+     */
+    fun sanitize(text: String): String {
+        var out = spaces.replace(text, " ")
+        out = dashes.replace(out, ", ")
+        out = ellipsis.replace(out, ".")
+        out = typographicQuotes.replace(out, " ")
+        symbolWords.forEach { (from, to) -> out = out.replace(from, to) }
+
+        // Пути вырезаем целиком, но только с латиницей: «и/или» и «12/03» —
+        // это текст, а не файл.
+        out = pathLike.replace(out) { m -> if (m.value.any { it in 'A'..'Z' || it in 'a'..'z' }) " " else m.value }
+
+        out = latinWithSuffix.replace(out) { m ->
+            val parts = m.value.split('-', limit = 2)
+            spokenLatin(parts[0]) + parts[1]
+        }
+        out = latinToken.replace(out) { m -> spokenLatin(m.value) }
+
+        out =
+            out
+                .map { if (isSupported(it)) it else ' ' }
+                .joinToString("")
+        out = multiSpace.replace(out, " ")
+        out = spaceBeforePunct.replace(out, "$1")
+        out = repeatedComma.replace(out, ",")
+        out = danglingComma.replace(out, "$1")
+        out = repeatedDot.replace(out, ".")
+        out = danglingPreposition.replace(out, "$1")
+        val trimmed = out.trim()
+        // Без единой буквы или цифры читать нечего: «— … | @» после чистки
+        // превращается в точку, и синтез получил бы предложение из пунктуации.
+        return trimmed.takeIf { it.any { ch -> ch.isLetterOrDigit() } } ?: ""
+    }
+
+    private fun isSupported(ch: Char): Boolean =
+        ch.isLetterOrDigit() || ch.isWhitespace() || SAFE_PUNCT.indexOf(ch) >= 0
+
+    /** Как произнести один латинский токен. */
+    private fun spokenLatin(token: String): String {
+        dictionary[token.lowercase()]?.let { return it }
+        val letters = token.filter { it.isLetter() }
+        // Аббревиатуру читаем по буквам, слово — транслитерацией. Порог в пять
+        // букв: «HTTP» ещё аббревиатура, «Gradle» — уже слово (и оно в словаре).
+        if (letters.isNotEmpty() && letters.length <= 5 && letters.all { it.isUpperCase() }) {
+            return token.map { ch -> if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString() }
+                .joinToString(" ")
+        }
+        val sb = StringBuilder()
+        token.forEach { ch ->
+            when {
+                ch.isDigit() -> sb.append(ch)
+                else -> sb.append(translit[ch.lowercaseChar()] ?: ch)
+            }
+        }
+        return sb.toString()
+    }
+}

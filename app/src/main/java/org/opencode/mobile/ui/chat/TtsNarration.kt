@@ -59,58 +59,94 @@ internal class TtsNarration {
     private val spoken = LinkedHashSet<String>()
 
     fun onSnapshot(input: NarrationInput): NarrationPlan {
-        var stop = false
-        if (sessionId != input.sessionId) {
-            // Первая сессия после запуска: гасить нечего, но и читать историю нельзя.
-            stop = sessionId != null
-            sessionId = input.sessionId
-            questionId = input.lastUserId
-            armed = false
-            resetCursor()
-        } else if (input.lastUserId != null && input.lastUserId != questionId) {
-            questionId = input.lastUserId
-            armed = true
-            stop = true
-            resetCursor()
-            skippedId = input.assistants.lastOrNull()?.id
-        } else if (!armed && input.thinking) {
-            armed = true
-            resetCursor()
-            skippedId = input.assistants.lastOrNull()?.id
+        val stop = advanceSession(input)
+        val last = input.assistants.lastOrNull()
+        return when {
+            !armed -> NarrationPlan(stop = stop)
+            last == null -> NarrationPlan(stop = stop, speak = true)
+            liveId == null -> beginLive(input, last, stop)
+            liveId != last.id -> switchLive(input, last, stop)
+            else -> planFor(last, input.thinking, stop)
         }
-        if (!armed) return NarrationPlan(stop = stop)
+    }
 
-        val last = input.assistants.lastOrNull() ?: return NarrationPlan(stop = stop, speak = true)
-        var finishPrevious = false
-        val finalMessages = mutableListOf<String>()
+    /** Смена сессии или вопроса; `true` значит «погасить текущую речь». */
+    private fun advanceSession(input: NarrationInput): Boolean =
         when {
-            liveId == null -> {
-                // Ждём первую реплику после пропущенной.
-                if (last.id == skippedId || last.id in spoken) {
-                    return NarrationPlan(stop = stop, speak = true)
-                }
-                liveId = last.id
-                finishPrevious = skippedId != null
-                finalMessages += collectBetween(input.assistants, skippedId, last.id)
-            }
-            last.id != liveId -> {
-                // Окно откатилось назад: «последней» стала уже сказанная реплика.
-                if (last.id in spoken) return NarrationPlan(stop = stop, speak = true)
-                finishPrevious = true
-                finalMessages += collectBetween(input.assistants, liveId, last.id)
-                spoken += checkNotNull(liveId)
-                liveId = last.id
-            }
+            sessionId != input.sessionId -> startSession(input)
+            input.lastUserId != null && input.lastUserId != questionId -> startQuestion(input)
+            !armed && input.thinking -> armOnThinking(input)
+            else -> false
         }
-        return NarrationPlan(
+
+    private fun startSession(input: NarrationInput): Boolean {
+        // Первая сессия после запуска: гасить нечего, но и читать историю нельзя.
+        val stop = sessionId != null
+        sessionId = input.sessionId
+        questionId = input.lastUserId
+        armed = false
+        resetCursor()
+        return stop
+    }
+
+    private fun startQuestion(input: NarrationInput): Boolean {
+        questionId = input.lastUserId
+        armed = true
+        resetCursor()
+        skippedId = input.assistants.lastOrNull()?.id
+        return true
+    }
+
+    private fun armOnThinking(input: NarrationInput): Boolean {
+        armed = true
+        resetCursor()
+        skippedId = input.assistants.lastOrNull()?.id
+        return false
+    }
+
+    /** Первая реплика после вооружения: её читаем, всё до неё — нет. */
+    private fun beginLive(
+        input: NarrationInput,
+        last: NarrationLine,
+        stop: Boolean,
+    ): NarrationPlan {
+        // Ждём первую реплику после пропущенной.
+        if (last.id == skippedId || last.id in spoken) return NarrationPlan(stop = stop, speak = true)
+        liveId = last.id
+        val finals = collectBetween(input.assistants, skippedId, last.id)
+        return planFor(last, input.thinking, stop, finishPrevious = skippedId != null, finals = finals)
+    }
+
+    /** Живая реплика сменилась: доигрываем предыдущую и переключаемся. */
+    private fun switchLive(
+        input: NarrationInput,
+        last: NarrationLine,
+        stop: Boolean,
+    ): NarrationPlan {
+        // Окно откатилось назад: «последней» стала уже сказанная реплика.
+        if (last.id in spoken) return NarrationPlan(stop = stop, speak = true)
+        val finals = collectBetween(input.assistants, liveId, last.id)
+        spoken += checkNotNull(liveId)
+        liveId = last.id
+        return planFor(last, input.thinking, stop, finishPrevious = true, finals = finals)
+    }
+
+    /** План для растущей реплики: её текст идёт в `liveText` на каждом тике. */
+    private fun planFor(
+        last: NarrationLine,
+        thinking: Boolean,
+        stop: Boolean,
+        finishPrevious: Boolean = false,
+        finals: List<String> = emptyList(),
+    ): NarrationPlan =
+        NarrationPlan(
             stop = stop,
             speak = true,
             finishPrevious = finishPrevious,
-            finalMessages = finalMessages,
+            finalMessages = finals,
             liveText = last.text,
-            liveIsFinal = !input.thinking,
+            liveIsFinal = !thinking,
         )
-    }
 
     /**
      * Реплики между [fromId] и [toId], ещё не отданные, по порядку.
@@ -130,8 +166,8 @@ internal class TtsNarration {
         for (i in start + 1 until lines.size) {
             val line = lines[i]
             if (line.id == toId) break
-            if (!spoken.add(line.id)) continue
-            if (line.text.isNotBlank()) out += line.text
+            val fresh = spoken.add(line.id)
+            if (fresh && line.text.isNotBlank()) out += line.text
         }
         return out
     }

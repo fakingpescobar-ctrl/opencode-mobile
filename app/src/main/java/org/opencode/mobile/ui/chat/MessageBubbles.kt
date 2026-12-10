@@ -132,29 +132,14 @@ internal fun MessageRow(
     onTyped: (() -> Unit)? = null,
 ) {
     val isModel = m.role == "assistant"
-    val roleColor =
-        when (m.role) {
-            "user" -> Color(0xFF8AB4F8)
-            "assistant" -> Color(0xFF9C27B0)
-            "error" -> Color(ERROR_ROLE_ARGB)
-            else -> Color(0xFFB0B0B0)
-        }
-    val roleLabel =
-        when (m.role) {
-            "user" -> "Ты"
-            "assistant" -> modelName
-            // Отдельная роль, а не «Система»: ход, у которого осталась только
-            // причина отказа, показываем как отказ, иначе он читается как
-            // служебная реплика приложения.
-            "error" -> "Ошибка"
-            else -> "Система"
-        }
+    val roleColor = roleColorOf(m.role)
+    val roleLabel = roleLabelOf(m.role, modelName)
     Column(Modifier.fillMaxWidth()) {
         // Пустой шаг модели (одни вызовы инструментов) не рисует даже имя:
         // раньше строка «модель» появлялась и исчезала на каждом tool-шаге,
         // и лента дёргалась вверх-вниз (замечено 10.12). Читать и показывать
         // в такой реплике нечего.
-        if (m.text.isNotBlank() || m.notice != null) {
+        if (showsHeader(m)) {
             Text(
                 roleLabel,
                 color = roleColor,
@@ -183,7 +168,7 @@ internal fun MessageRow(
                 )
             }
         }
-        if (m.role == "user" && !m.sttMeta.isNullOrBlank()) {
+        if (hasSttMeta(m)) {
             SelectionContainer {
                 Text(
                     m.sttMeta,
@@ -197,6 +182,36 @@ internal fun MessageRow(
         }
     }
 }
+
+/** Цвет имени роли в пузыре; вынесен, чтобы не раздувать сложность `MessageRow`. */
+private fun roleColorOf(role: String): Color =
+    when (role) {
+        "user" -> Color(0xFF8AB4F8)
+        "assistant" -> Color(0xFF9C27B0)
+        "error" -> Color(ERROR_ROLE_ARGB)
+        else -> Color(0xFFB0B0B0)
+    }
+
+/** Подпись роли: у модели вместо слова — её имя. */
+private fun roleLabelOf(
+    role: String,
+    modelName: String,
+): String =
+    when (role) {
+        "user" -> "Ты"
+        "assistant" -> modelName
+        // Отдельная роль, а не «Система»: ход, у которого осталась только
+        // причина отказа, показываем как отказ, иначе он читается как
+        // служебная реплика приложения.
+        "error" -> "Ошибка"
+        else -> "Система"
+    }
+
+/** Есть ли что подписывать: пустая реплика модели — это только tool-шаги. */
+private fun showsHeader(m: ChatMsg): Boolean = m.text.isNotBlank() || m.notice != null
+
+/** Расшифровка STT показывается только у своего голосового сообщения. */
+private fun hasSttMeta(m: ChatMsg): Boolean = m.role == "user" && !m.sttMeta.isNullOrBlank()
 
 /**
  * Ключ реплики для анимации печати.

@@ -81,4 +81,18 @@ class SpeechFilterTest {
         assertNull(SpeechFilter.speechableText("id=42"))
         assertNull(SpeechFilter.speechableText("v2"))
     }
+
+    @Test
+    fun `двухбуквенный ответ больше не молчит`() {
+        // Порог в четыре буквы глушил именно такие ответы: агент пишет «Да.»,
+        // а в наушниках тишина.
+        assertEquals("Да.", SpeechFilter.speechableText("Да."))
+        assertEquals("Нет.", SpeechFilter.speechableText("Нет."))
+        assertEquals("Ок", SpeechFilter.speechableText("Ок"))
+    }
+
+    @Test
+    fun `латинский огрызок по-прежнему не читается`() {
+        assertNull(SpeechFilter.speechableText("ok"))
+    }
 }
