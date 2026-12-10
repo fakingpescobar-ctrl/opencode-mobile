@@ -14,7 +14,11 @@ MODEL_DIR=/tmp/model
 mkdir -p "$MODEL_DIR"
 
 python3 -m pip install --quiet --upgrade pip
-python3 -m pip install --quiet sherpa-onnx numpy
+# sherpa-onnx + GigaAM — основной распознаватель. faster-whisper — второй,
+# независимый: GigaAM только русская и на латинском куске внутри фразы срывается
+# сама, поэтому её вывод нельзя считать приговором синтезу. Whisper многоязычный
+# и такие фразы держит.
+python3 -m pip install --quiet sherpa-onnx numpy faster-whisper
 
 for f in encoder.int8.onnx decoder.onnx joiner.onnx tokens.txt; do
   curl -fL --retry 3 --retry-delay 2 -o "$MODEL_DIR/$f" \
@@ -76,4 +80,23 @@ for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
     print(f"=== FILE {path} ===")
     print(transcribe(path))
     print("=== END FILE ===")
+PY
+
+# Второй распознаватель, независимый от GigaAM. Нужен именно для смешанных
+# фраз: GigaAM русская и на латинском токене внутри предложения срывается, а
+# Whisper многоязычный и такой текст держит. Без второго мнения нельзя понять,
+# «движок сказал кашу» или «наша мера не расслышала».
+python3 - <<'PY'
+import glob
+
+from faster_whisper import WhisperModel
+
+model = WhisperModel("small", device="cpu", compute_type="int8")
+
+for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
+    segments, _ = model.transcribe(path, language="ru", beam_size=1, vad_filter=False)
+    text = " ".join(s.text.strip() for s in segments).strip()
+    print(f"=== WHISPER {path} ===")
+    print(text)
+    print("=== END WHISPER ===")
 PY
