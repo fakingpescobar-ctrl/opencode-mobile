@@ -94,6 +94,7 @@ import org.opencode.mobile.ui.chat.McpPanel
 
 import org.opencode.mobile.ui.chat.ModelColorPanel
 import org.opencode.mobile.ui.chat.NarrationInput
+import org.opencode.mobile.ui.chat.NarrationLine
 import org.opencode.mobile.ui.chat.PANEL_COLOR
 import org.opencode.mobile.ui.chat.PANEL_FONT
 import org.opencode.mobile.ui.chat.PANEL_MCP
@@ -1101,22 +1102,34 @@ fun ChatOverlay(
                 // Все правила (первый снапшот не читает историю, смена сессии
                 // гасит речь, новый вопрос сбрасывает курсор, живое сообщение
                 // уходит на каждом снапшоте) живут в TtsNarration, где их держит
-                // тест. Здесь только применяем решение: реплики — текущий оборот,
-                // срез после последнего вопроса, пустые отброшены.
-                val lastUserIdx = publish.messages.indexOfLast { it.role == "user" }
+                // тест. Здесь только применяем решение.
+                //
+                // Оборот определяется не срезом «после последнего вопроса»:
+                // сервер отдаёт последние 50 реплик, окно ползёт, и вопрос
+                // вылетает из него на длинном ответе. Передаём весь список
+                // assistant-реплик с их id — по ним курсор и держится.
+                val lastUserId =
+                    publish.messages
+                        .lastOrNull { it.role == "user" }
+                        ?.id
+                        ?.takeIf { it.isNotBlank() }
                 val plan =
                     ttsNarration.onSnapshot(
                         NarrationInput(
                             sessionId = publish.activeId,
-                            userCount = publish.messages.count { it.role == "user" },
+                            lastUserId = lastUserId,
                             thinking = publish.thinking,
-                            assistants = publish.messages
-                                .drop(lastUserIdx + 1)
-                                .filter { it.role == "assistant" }
-                                // Картинка вслух не читается, но её подпись — да:
-                                // иначе озвучка говорила бы «путь, путь, путь».
-                                .map { speechText(it.text) }
-                                .filter { it.isNotEmpty() },
+                            assistants =
+                                publish.messages
+                                    .filter { it.role == "assistant" }
+                                    .map {
+                                        NarrationLine(
+                                            // Картинка вслух не читается, но её подпись — да:
+                                            // иначе озвучка говорила бы «путь, путь, путь».
+                                            id = it.id.ifBlank { "text:${it.text}" },
+                                            text = speechText(it.text),
+                                        )
+                                    },
                         ),
                     )
                 if (plan.stop) TtsNarrator.stop()

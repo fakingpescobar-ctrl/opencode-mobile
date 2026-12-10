@@ -11,14 +11,15 @@ import org.junit.Test
  *
  * Все они проверялись только ушами на телефоне: приложение читало вслух историю на
  * старте, теряло первый ответ при смене сессии, глотало предыдущее сообщение оборота
- * (регрессия a2e85b9) и гасило речь на каждом шаге thinking.
+ * (регрессия a2e85b9), гасило речь на каждом шаге thinking и — 10.12 — заново
+ * читало оборот, когда из окна последних 50 реплик вылетал вопрос.
  */
 class TtsNarrationTest {
     private val tts = TtsNarration()
 
     @Test
     fun `первый снапшот не читает историю`() {
-        val plan = tts.onSnapshot(input(userCount = 3, assistants = listOf("старый ответ")))
+        val plan = tts.onSnapshot(input(lastUserId = "u1", assistants = listOf(line("a1", "старый ответ"))))
 
         assertFalse(plan.speak)
         assertFalse(plan.stop)
@@ -26,9 +27,9 @@ class TtsNarrationTest {
 
     @Test
     fun `новый вопрос вооружает и гасит старую речь`() {
-        tts.onSnapshot(input(userCount = 3, assistants = listOf("старый ответ")))
+        tts.onSnapshot(input(lastUserId = "u1", assistants = listOf(line("a1", "старый ответ"))))
 
-        val plan = tts.onSnapshot(input(userCount = 4))
+        val plan = tts.onSnapshot(input(lastUserId = "u2"))
 
         assertTrue(plan.speak)
         assertTrue(plan.stop)
@@ -36,34 +37,50 @@ class TtsNarrationTest {
 
     @Test
     fun `смена сессии гасит речь и не вооружает`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
-        tts.onSnapshot(input(userCount = 4, assistants = listOf("ответ")))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "ответ"))))
 
-        val plan = tts.onSnapshot(input(session = "B", userCount = 1, assistants = listOf("чужой ответ")))
+        val plan = tts.onSnapshot(input(session = "B", lastUserId = "q1", assistants = listOf(line("b1", "чужой ответ"))))
 
         assertTrue(plan.stop)
         assertFalse(plan.speak)
     }
 
     @Test
-    fun `после смены сессии первый ответ вооружается по thinking`() {
-        tts.onSnapshot(input(userCount = 3))
-        // Смена сессии и новый вопрос приходят одним снапшотом: счётчик уже включает
-        // вопрос, поэтому ветка «новый вопрос» его не увидит.
-        tts.onSnapshot(input(session = "B", userCount = 1, thinking = true))
+    fun `после смены сессии середина ответа не читается, а следующее сообщение — да`() {
+        tts.onSnapshot(input(lastUserId = "u1"))
+        // Смена сессии и новый вопрос приходят одним снапшотом: id вопроса уже
+        // новый, но это тот же оборот.
+        tts.onSnapshot(input(session = "B", lastUserId = "q1", thinking = true))
 
-        val plan = tts.onSnapshot(input(session = "B", userCount = 1, thinking = true))
+        // Середина чужого ответа уже шла до нас: читать её с начала — повтор.
+        val midTurn =
+            tts.onSnapshot(
+                input(session = "B", lastUserId = "q1", thinking = true, assistants = listOf(line("b1", "начало"))),
+            )
+        // Следующая реплика оборота — уже наше «новое».
+        val next =
+            tts.onSnapshot(
+                input(
+                    session = "B",
+                    lastUserId = "q1",
+                    thinking = true,
+                    assistants = listOf(line("b1", "начало"), line("b2", "продолжение")),
+                ),
+            )
 
-        assertTrue(plan.speak)
+        assertTrue(midTurn.speak)
+        assertNull(midTurn.liveText)
+        assertEquals("продолжение", next.liveText)
     }
 
     @Test
     fun `первое сообщение оборота озвучивается целиком`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
 
-        val plan = tts.onSnapshot(input(userCount = 4, assistants = listOf("раз")))
+        val plan = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
 
         assertFalse(plan.finishPrevious)
         assertTrue(plan.finalMessages.isEmpty())
@@ -72,11 +89,11 @@ class TtsNarrationTest {
 
     @Test
     fun `новое сообщение доигрывает предыдущее`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
-        tts.onSnapshot(input(userCount = 4, assistants = listOf("раз")))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
 
-        val plan = tts.onSnapshot(input(userCount = 4, assistants = listOf("раз", "два")))
+        val plan = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"), line("a2", "два"))))
 
         assertTrue(plan.finishPrevious)
         assertTrue(plan.finalMessages.isEmpty())
@@ -85,13 +102,19 @@ class TtsNarrationTest {
 
     @Test
     fun `пропущенное сообщение отдаётся как final`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
-        tts.onSnapshot(input(userCount = 4, assistants = listOf("раз")))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
 
         // Два новых сообщения за один снапшот: предыдущее доигрываем, пропущенное
         // отдаём целиком, последнее — как растущее.
-        val plan = tts.onSnapshot(input(userCount = 4, assistants = listOf("раз", "два", "три")))
+        val plan =
+            tts.onSnapshot(
+                input(
+                    lastUserId = "u2",
+                    assistants = listOf(line("a1", "раз"), line("a2", "два"), line("a3", "три")),
+                ),
+            )
 
         assertTrue(plan.finishPrevious)
         assertEquals(listOf("два"), plan.finalMessages)
@@ -100,12 +123,12 @@ class TtsNarrationTest {
 
     @Test
     fun `растущее сообщение уходит на каждом снапшоте`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
-        tts.onSnapshot(input(userCount = 4, assistants = listOf("раз")))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
 
-        val same = tts.onSnapshot(input(userCount = 4, assistants = listOf("раз")))
-        val grown = tts.onSnapshot(input(userCount = 4, assistants = listOf("раз и два")))
+        val same = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
+        val grown = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз и два"))))
 
         assertEquals("раз", same.liveText)
         assertFalse(same.finishPrevious)
@@ -115,10 +138,10 @@ class TtsNarrationTest {
 
     @Test
     fun `thinking не объявляет ответ финальным`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
 
-        val plan = tts.onSnapshot(input(userCount = 4, thinking = true, assistants = listOf("половина")))
+        val plan = tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "половина"))))
 
         assertEquals("половина", plan.liveText)
         assertFalse(plan.liveIsFinal)
@@ -126,34 +149,124 @@ class TtsNarrationTest {
 
     @Test
     fun `завершённый ход объявляет ответ финальным`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
 
-        val plan = tts.onSnapshot(input(userCount = 4, assistants = listOf("ответ")))
+        val plan = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "ответ"))))
 
         assertTrue(plan.liveIsFinal)
     }
 
     @Test
     fun `пустой оборот ничего не отдаёт нарратору`() {
-        tts.onSnapshot(input(userCount = 3))
-        tts.onSnapshot(input(userCount = 4))
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
 
-        val plan = tts.onSnapshot(input(userCount = 4))
+        val plan = tts.onSnapshot(input(lastUserId = "u2"))
 
         assertTrue(plan.speak)
         assertNull(plan.liveText)
         assertTrue(plan.finalMessages.isEmpty())
     }
 
+    @Test
+    fun `вылет вопроса из окна реплик не сбрасывает оборот`() {
+        // Регрессия 10.12: сервер отдаёт только последние 50 реплик, и на длинном
+        // ответе user-сообщение вылетает из окна. Со счётчиком это выглядело как
+        // новый вопрос: речь гасла и весь оборот читался заново.
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"), line("a2", "два"))))
+
+        val plan = tts.onSnapshot(input(lastUserId = null, assistants = listOf(line("a1", "раз"), line("a2", "два"))))
+
+        assertFalse(plan.stop)
+        assertFalse(plan.finishPrevious)
+        assertEquals("два", plan.liveText)
+    }
+
+    @Test
+    fun `сдвиг окна реплик не режет новый текст`() {
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"), line("a2", "два"))))
+
+        val plan =
+            tts.onSnapshot(
+                input(lastUserId = null, assistants = listOf(line("a1", "раз"), line("a2", "два"), line("a3", "три"))),
+            )
+
+        assertFalse(plan.stop)
+        assertTrue(plan.finishPrevious)
+        assertEquals("три", plan.liveText)
+    }
+
+    @Test
+    fun `окно откатилось на уже сказанную реплику — молчим`() {
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"), line("a2", "два"))))
+
+        // Новая реплика пропала из ленты: последней снова стала сказанная.
+        val plan = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "раз"))))
+
+        assertNull(plan.liveText)
+        assertFalse(plan.finishPrevious)
+        assertTrue(plan.finalMessages.isEmpty())
+    }
+
+    @Test
+    fun `после нового вопроса прошлый ответ не читается`() {
+        tts.onSnapshot(input(lastUserId = "u1", assistants = listOf(line("a1", "старый ответ"))))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
+
+        val stillOld =
+            tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "старый ответ"))))
+        val firstNew =
+            tts.onSnapshot(
+                input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "старый ответ"), line("a2", "новый"))),
+            )
+
+        assertNull(stillOld.liveText)
+        assertTrue(firstNew.finishPrevious)
+        assertTrue(firstNew.finalMessages.isEmpty())
+        assertEquals("новый", firstNew.liveText)
+    }
+
+    @Test
+    fun `пустая реплика не сбивает курсор`() {
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "раз"))))
+
+        // Новый tool-шаг: реплика есть, текста ещё нет.
+        val blank = tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "раз"), line("a2", ""))))
+        // Тот же id, текст доехал.
+        val filled =
+            tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "раз"), line("a2", "два"))))
+
+        assertTrue(blank.finishPrevious)
+        assertEquals("", blank.liveText)
+        assertFalse(filled.finishPrevious)
+        assertEquals("два", filled.liveText)
+    }
+
+    private fun line(
+        id: String,
+        text: String,
+    ) = NarrationLine(id, text)
+
     private fun input(
         session: String? = "A",
-        userCount: Int,
+        lastUserId: String?,
         thinking: Boolean = false,
-        assistants: List<String> = emptyList(),
+        assistants: List<NarrationLine> = emptyList(),
     ) = NarrationInput(
         sessionId = session,
-        userCount = userCount,
+        lastUserId = lastUserId,
         thinking = thinking,
         assistants = assistants,
     )

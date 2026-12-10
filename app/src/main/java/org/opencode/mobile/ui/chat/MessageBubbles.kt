@@ -150,12 +150,18 @@ internal fun MessageRow(
             else -> "Система"
         }
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            roleLabel,
-            color = roleColor,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        // Пустой шаг модели (одни вызовы инструментов) не рисует даже имя:
+        // раньше строка «модель» появлялась и исчезала на каждом tool-шаге,
+        // и лента дёргалась вверх-вниз (замечено 10.12). Читать и показывать
+        // в такой реплике нечего.
+        if (m.text.isNotBlank() || m.notice != null) {
+            Text(
+                roleLabel,
+                color = roleColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
         if (m.text.isNotBlank()) {
             MessageText(
                 m = m,

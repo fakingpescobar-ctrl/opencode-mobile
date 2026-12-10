@@ -7,43 +7,56 @@ package org.opencode.mobile.ui.chat
  * `if/else` на каждый снапшот. Правила здесь такие, что проверяются только ушами
  * на телефоне, поэтому каждое закреплено тестом:
  *
- * 1. Первый снапшот после запуска НЕ читает историю — только запоминает счётчик
- *    вопросов. Иначе приложение на старте читает вслух последний ответ из ленты.
- * 2. Смена сессии — жёсткая граница: речь гаснет, курсор сбрасывается, вооружения
- *    нет. У новой сессии своя история, читать её без запроса нельзя.
+ * 1. Первый снапшот после запуска НЕ читает историю — только запоминает сессию
+ *    и вопрос. Иначе приложение на старте читает вслух последний ответ из ленты.
+ * 2. Смена сессии — жёсткая граница: речь гаснет, курсор сбрасывается. У новой
+ *    сессии своя история, читать её без запроса нельзя.
  * 3. Новый вопрос — жёсткий сброс: очередь чистим, речь гасим, вооружаемся.
+ *    Новый вопрос — это СМЕНА id последнего user-сообщения, а не счётчик.
  * 4. Смена сессии и новый вопрос могут прийти ОДНИМ снапшотом (человек успевает
- *    отправить сообщение до следующего тика поллинга). Тогда счётчик уже включает
- *    новый вопрос, правило 3 его не видит — и первый ответ молча пропал бы.
- *    Ориентир: у живой переписки `thinking=true`, у истории он снят.
+ *    отправить сообщение до следующего тика поллинга). Тогда id вопроса уже
+ *    новый, но это тот же оборот: ориентир — живая переписка `thinking=true`.
+ *
+ * Почему id, а не счётчик сообщений. Сервер отдаёт только последние 50 реплик,
+ * окно ползёт, и старая реплика вопроса вылетает из него на длинном ответе.
+ * Со счётчиком («сколько user-сообщений в окне») это выглядело как новый
+ * вопрос: речь гасилась, курсор откатывался на -1, и озвучка заново читала
+ * весь текущий оборот — до десятков реплик. Замер 10.12: `users=2 → 3 → 2 → 1`
+ * за один оборот, каждое изменение — полный повтор. Плюс своё сообщение
+ * мелькает в ленте без id (оптимистичная отрисовка) и счётчик дёргается ещё
+ * и на отправке. id последнего вопроса от обрезки окна не зависит.
  *
  * Что и почему попадает в озвучку:
  *
- * - Пустой текст — это начало thinking или tool call, а не откат ответа. Отдать
- *   его нарратору значит принять снапшот короче уже озвученного: тот сбросит
- *   чанкер и погасит речь на каждом таком шаге (в логе 6 сбросов на 6 шагов).
- * - Берутся ВСЕ assistant-сообщения оборота, а не только последнее: агент часто
- *   пишет несколько предложений подряд (рассуждение -> tool call -> новый текст),
- *   и `lastOrNull` молча ронял предыдущие. Каждое новое доигрывает остаток
- *   предыдущего, а не гасит его.
- * - Последнее (растущее) сообщение отдаётся на КАЖДОМ снапшоте — по нему нарратор
- *   считает дельту. Пока `thinking=true`, оно уходит с `isFinal=false`, и чанкер
- *   держит текст до конца предложения; без повторной передачи этот текст никогда
- *   не доигран (регрессия a2e85b9 — озвучка молчала целиком).
- * - Срез ТОЛЬКО текущего оборота: сообщения после последнего вопроса. Фильтр по
- *   всей ленте читал историю заново на каждом вопросе, а при переключении сессий —
- *   прочитанное из чужой переписки.
- * - Список НЕ фильтруется по наличию диагностики. Причина отказа лежит в отдельном
- *   поле `notice`, в тексте её нет, читать нечего. А фильтр сдвигал бы индексы на
- *   ходу: пока ход стримится, ошибки в нём ещё нет и сообщение в список попадает,
- *   а после провала исчезает — хвост отъезжал назад, и последнее предложение
- *   начинало читаться заново с предыдущей реплики.
+ * - Пустой текст — это начало thinking или tool call, а не откат ответа.
+ * - Последнее (растущее) сообщение отдаётся на КАЖДОМ снапшоте — по нему
+ *   нарратор считает дельту; без повторной передачи текст никогда не доигран.
+ * - Если за один тик появилось несколько реплик, пропущенные отдаются целиком,
+ *   иначе они молчат навсегда.
+ * - Реплика, которую читали ДО нового вопроса, не читается: она уже сказана.
+ *   Это же правило спасает, когда окно откатывается назад и «последней» снова
+ *   становится старая реплика.
  */
 internal class TtsNarration {
-    private var seenUserMsgs = -1
-    private var saidAssistants = -1
     private var sessionId: String? = null
+
+    /** id последнего user-сообщения, на который уже настроен оборот. */
+    private var questionId: String? = null
+
     private var armed = false
+
+    /** Реплика, которую читаем сейчас: её текст растёт по мере стрима. */
+    private var liveId: String? = null
+
+    /**
+     * Реплика, которую намеренно НЕ читаем: последний ответ до нового вопроса
+     * или до момента включения озвучки. Без неё после вооружения читался бы
+     * ответ предыдущего оборота.
+     */
+    private var skippedId: String? = null
+
+    /** id уже отданных реплик — защита от повторного чтения после сдвига окна. */
+    private val spoken = LinkedHashSet<String>()
 
     fun onSnapshot(input: NarrationInput): NarrationPlan {
         var stop = false
@@ -51,55 +64,103 @@ internal class TtsNarration {
             // Первая сессия после запуска: гасить нечего, но и читать историю нельзя.
             stop = sessionId != null
             sessionId = input.sessionId
+            questionId = input.lastUserId
             armed = false
-            seenUserMsgs = input.userCount
-            saidAssistants = -1
-        } else if (seenUserMsgs < 0) {
-            seenUserMsgs = input.userCount
-        } else if (input.userCount != seenUserMsgs) {
-            seenUserMsgs = input.userCount
+            resetCursor()
+        } else if (input.lastUserId != null && input.lastUserId != questionId) {
+            questionId = input.lastUserId
             armed = true
-            saidAssistants = -1
             stop = true
+            resetCursor()
+            skippedId = input.assistants.lastOrNull()?.id
         } else if (!armed && input.thinking) {
             armed = true
-            saidAssistants = -1
+            resetCursor()
+            skippedId = input.assistants.lastOrNull()?.id
         }
         if (!armed) return NarrationPlan(stop = stop)
 
-        val assistants = input.assistants
-        val lastIdx = assistants.size - 1
+        val last = input.assistants.lastOrNull() ?: return NarrationPlan(stop = stop, speak = true)
         var finishPrevious = false
         val finalMessages = mutableListOf<String>()
-        if (lastIdx > saidAssistants) {
-            // Сообщение на позиции saidAssistants уже пошло в озвучку и расти больше
-            // не будет: доигрываем его остаток. -1 означает «ещё ни одного не
-            // начато», тогда доигрывать нечего, а все новые (включая первое, индекс
-            // 0) озвучиваются целиком.
-            finishPrevious = saidAssistants >= 0
-            for (i in maxOf(saidAssistants + 1, 0) until lastIdx) {
-                finalMessages += assistants[i]
+        when {
+            liveId == null -> {
+                // Ждём первую реплику после пропущенной.
+                if (last.id == skippedId || last.id in spoken) {
+                    return NarrationPlan(stop = stop, speak = true)
+                }
+                liveId = last.id
+                finishPrevious = skippedId != null
+                finalMessages += collectBetween(input.assistants, skippedId, last.id)
             }
-            saidAssistants = lastIdx
+            last.id != liveId -> {
+                // Окно откатилось назад: «последней» стала уже сказанная реплика.
+                if (last.id in spoken) return NarrationPlan(stop = stop, speak = true)
+                finishPrevious = true
+                finalMessages += collectBetween(input.assistants, liveId, last.id)
+                spoken += checkNotNull(liveId)
+                liveId = last.id
+            }
         }
         return NarrationPlan(
             stop = stop,
             speak = true,
             finishPrevious = finishPrevious,
             finalMessages = finalMessages,
-            liveText = assistants.lastOrNull(),
+            liveText = last.text,
             liveIsFinal = !input.thinking,
         )
     }
+
+    /**
+     * Реплики между [fromId] и [toId], ещё не отданные, по порядку.
+     *
+     * Если [fromId] выпал из окна, что было пропущено — неизвестно; тогда молчим.
+     * Лучше потерять кусок, чем перечитать уже сказанное.
+     */
+    private fun collectBetween(
+        lines: List<NarrationLine>,
+        fromId: String?,
+        toId: String,
+    ): List<String> {
+        if (fromId == null) return emptyList()
+        val start = lines.indexOfFirst { it.id == fromId }
+        if (start < 0) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in start + 1 until lines.size) {
+            val line = lines[i]
+            if (line.id == toId) break
+            if (!spoken.add(line.id)) continue
+            if (line.text.isNotBlank()) out += line.text
+        }
+        return out
+    }
+
+    private fun resetCursor() {
+        liveId = null
+        skippedId = null
+        spoken.clear()
+    }
 }
+
+/** Одна assistant-реплика ленты: устойчивый id и текст для озвучки. */
+internal data class NarrationLine(
+    val id: String,
+    val text: String,
+)
 
 /** Всё, что нужно курсору из одного снапшота. */
 internal data class NarrationInput(
     val sessionId: String?,
-    val userCount: Int,
+    /**
+     * id последнего user-сообщения в окне ленты. `null` — вопроса в окне нет
+     * (например, длинный ответ вытеснил его из последних 50 реплик); это НЕ
+     * повод считать оборот новым или сбрасывать курсор.
+     */
+    val lastUserId: String?,
     val thinking: Boolean,
-    /** Реплики assistant текущего оборота, пустые отброшены. */
-    val assistants: List<String>,
+    /** Все assistant-реплики окна по порядку; текст может быть пустым. */
+    val assistants: List<NarrationLine>,
 )
 
 /** Что сделать с нарратором по этому снапшоту. */

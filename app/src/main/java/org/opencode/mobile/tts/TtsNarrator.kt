@@ -23,9 +23,6 @@ object TtsNarrator {
     /** Сколько символов очередного куска попадает в лог для разбора. */
     private const val LOG_PREVIEW_CHARS = 40
 
-    /** Откат текста: глухое начало, чтобы не было щелчка на стыке предложений. */
-    private const val ROLLBACK_FADE_MS = 60
-
     /** Явная остановка: пользователь нажал «стоп», гасим мягче отката. */
     private const val STOP_FADE_MS = 120
 
@@ -160,12 +157,13 @@ object TtsNarrator {
 
         val delta = SpeechFilter.delta(text, consumedPrefix)
         if (delta is SpeechFilter.Delta.Rollback) {
-            // Текст стал короче осмотренного: это новый ответ или правка, сбрасываем
-            // чанкер целиком.
-            Log.i(TAG, "текст откатился, сбрасываю чанкер")
-            chunker.reset()
-            sp.stop(fadeOutMs = ROLLBACK_FADE_MS)
-            sp.start(cfg.sid, cfg.speechRate)
+            // Снапшот короче уже сказанного — это не новый ответ, а сдвиг окна
+            // (сервер отдаёт последние 50 реплик) или мигнувшая пустая реплика.
+            // Раньше здесь гасилась речь и сбрасывался чанкер, то есть сказанное
+            // читалось заново с начала. Новый ответ всегда приходит через stop()
+            // или onNewAssistantMessage(), поэтому просто ждём следующий текст.
+            Log.i(TAG, "снапшот короче сказанного — пропускаю, курсор не двигаю")
+            return
         }
         if (delta is SpeechFilter.Delta.Rewritten) {
             Log.i(TAG, "текст перезаписан, беру хвост с позиции ${delta.from}")
