@@ -22,7 +22,10 @@ python3 -m pip install --quiet --upgrade pip
 # независимый: GigaAM только русская и на латинском куске внутри фразы срывается
 # сама, поэтому её вывод нельзя считать приговором синтезу. Whisper многоязычный
 # и такие фразы держит.
-python3 -m pip install --quiet sherpa-onnx numpy faster-whisper
+# soxr — ресемплинг 44,1 кГц → 16 кГц для Whisper: движок речи на телефоне
+# пишет 44,1 кГц, а faster-whisper ждёт 16 кГц. Простое прореживание без
+# фильтра заворачивает верхние частоты в речь, поэтому берём soxr.
+python3 -m pip install --quiet sherpa-onnx numpy faster-whisper soxr
 
 for f in encoder.int8.onnx decoder.onnx joiner.onnx tokens.txt; do
   curl -fL --retry 3 --retry-delay 2 -o "$MODEL_DIR/$f" \
@@ -118,7 +121,11 @@ def read16k(path):
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
     if rate != 16000:
-        raise SystemExit(f"{path}: ожидался 16 кГц, а там {rate}")
+        # Ресемплим, а не падаем: телефонный движок пишет 44,1 кГц, и такой WAV
+        # для приёмки так же легитимен, как 16 кГц из диктофона.
+        import soxr
+
+        samples = soxr.resample(samples, rate, 16000)
     return samples
 
 
