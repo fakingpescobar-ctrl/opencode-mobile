@@ -88,13 +88,32 @@ PY
 # «движок сказал кашу» или «наша мера не расслышала».
 python3 - <<'PY'
 import glob
+import wave
 
+import numpy as np
 from faster_whisper import WhisperModel
 
 model = WhisperModel("small", device="cpu", compute_type="int8")
 
+
+def read16k(path):
+    # Читаем WAV сами: тогда faster-whisper не трогает PyAV, а именно его
+    # несовместимая версия роняла прогон 10.12
+    # (`open() got an unexpected keyword argument 'metadata_errors'`).
+    with wave.open(path, "rb") as w:
+        rate = w.getframerate()
+        raw = w.readframes(w.getnframes())
+        channels = w.getnchannels()
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if rate != 16000:
+        raise SystemExit(f"{path}: ожидался 16 кГц, а там {rate}")
+    return samples
+
+
 for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
-    segments, _ = model.transcribe(path, language="ru", beam_size=1, vad_filter=False)
+    segments, _ = model.transcribe(read16k(path), language="ru", beam_size=1, vad_filter=False)
     text = " ".join(s.text.strip() for s in segments).strip()
     print(f"=== WHISPER {path} ===")
     print(text)
