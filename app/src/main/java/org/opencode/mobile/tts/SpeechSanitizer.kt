@@ -267,10 +267,14 @@ internal object SpeechSanitizer {
             known != null -> known
             knownWord != null -> "$knownWord $digits"
             !spelled -> transliterate(token)
-            else ->
-                token.joinToString(" ") { ch ->
-                    if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString()
+            else -> {
+                val sb = StringBuilder()
+                token.forEachIndexed { i, ch ->
+                    if (i > 0) sb.append(' ')
+                    sb.append(if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString())
                 }
+                sb.toString()
+            }
         }
     }
 
