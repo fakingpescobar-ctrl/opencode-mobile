@@ -159,9 +159,8 @@ internal class TtsNarration {
         fromId: String?,
         toId: String,
     ): List<String> {
-        if (fromId == null) return emptyList()
         val start = lines.indexOfFirst { it.id == fromId }
-        if (start < 0) return emptyList()
+        if (fromId == null || start < 0) return emptyList()
         val out = mutableListOf<String>()
         for (i in start + 1 until lines.size) {
             val line = lines[i]

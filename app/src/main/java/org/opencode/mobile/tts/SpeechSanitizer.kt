@@ -78,6 +78,9 @@ internal object SpeechSanitizer {
      */
     private const val SAFE_PUNCT = " .,;:!?()\"'-/«»~^*%$&+=<>"
 
+    /** До этой длины слово капсом считаем аббревиатурой и читаем по буквам. */
+    private const val ABBREVIATION_MAX_LETTERS = 5
+
     /** Смысловые символы, которые модель не знает: говорим словом. */
     private val symbolWords =
         listOf(
@@ -242,10 +245,19 @@ internal object SpeechSanitizer {
         val letters = token.filter { it.isLetter() }
         // Аббревиатуру читаем по буквам, слово — транслитерацией. Порог в пять
         // букв: «HTTP» ещё аббревиатура, «Gradle» — уже слово (и оно в словаре).
-        if (letters.isNotEmpty() && letters.length <= 5 && letters.all { it.isUpperCase() }) {
-            return token.map { ch -> if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString() }
+        return if (letters.isNotEmpty() &&
+            letters.length <= ABBREVIATION_MAX_LETTERS &&
+            letters.all { it.isUpperCase() }
+        ) {
+            token.map { ch -> if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString() }
                 .joinToString(" ")
+        } else {
+            transliterate(token)
         }
+    }
+
+    /** Латинский токен русскими буквами: `hello` → «хелло». */
+    private fun transliterate(token: String): String {
         val sb = StringBuilder()
         token.forEach { ch ->
             when {

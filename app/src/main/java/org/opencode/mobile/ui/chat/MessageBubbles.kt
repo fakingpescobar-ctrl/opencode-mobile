@@ -186,11 +186,15 @@ internal fun MessageRow(
 /** Цвет имени роли в пузыре; вынесен, чтобы не раздувать сложность `MessageRow`. */
 private fun roleColorOf(role: String): Color =
     when (role) {
-        "user" -> Color(0xFF8AB4F8)
-        "assistant" -> Color(0xFF9C27B0)
+        "user" -> Color(USER_ROLE_ARGB)
+        "assistant" -> Color(MODEL_ROLE_ARGB)
         "error" -> Color(ERROR_ROLE_ARGB)
-        else -> Color(0xFFB0B0B0)
+        else -> Color(SYSTEM_ROLE_ARGB)
     }
+
+private const val USER_ROLE_ARGB = 0xFF8AB4F8
+private const val MODEL_ROLE_ARGB = 0xFF9C27B0
+private const val SYSTEM_ROLE_ARGB = 0xFFB0B0B0
 
 /** Подпись роли: у модели вместо слова — её имя. */
 private fun roleLabelOf(
