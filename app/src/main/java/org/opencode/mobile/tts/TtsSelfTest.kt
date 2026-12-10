@@ -104,7 +104,7 @@ object TtsSelfTest {
                 RuAccentPreprocessor.process(prepared.joinToString(" "))
             }.getOrDefault(prepared.joinToString(" "))
         if (forSynth.isBlank()) {
-            return failure(cfg, resolved, "фильтр не оставил ни слова: ${chunks.size} кусков")
+            return failure(cfg, resolved, "фильтр и санитайзер не оставили ни слова: ${chunks.size} кусков")
         }
         val audio = synth.synthesize(forSynth, cfg.sid, cfg.speechRate)
         if (audio == null) {

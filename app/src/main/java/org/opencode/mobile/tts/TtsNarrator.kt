@@ -263,7 +263,10 @@ object TtsNarrator {
      * пользователь слышит результат сразу, не дожидаясь ответа ассистента.
      * Текущую очередь очищаем, чтобы превью не смешивалось с речью.
      */
-    fun speakPreview(context: Context, text: String) {
+    fun speakPreview(
+        context: Context,
+        text: String,
+    ) {
         val cfg = TtsConfig.read(context)
         if (!cfg.isEnabled || text.isBlank()) return
         stop()

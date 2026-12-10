@@ -236,8 +236,7 @@ internal object SpeechSanitizer {
         return trimmed.takeIf { it.any { ch -> ch.isLetterOrDigit() } } ?: ""
     }
 
-    private fun isSupported(ch: Char): Boolean =
-        ch.isLetterOrDigit() || ch.isWhitespace() || SAFE_PUNCT.indexOf(ch) >= 0
+    private fun isSupported(ch: Char): Boolean = ch.isLetterOrDigit() || ch.isWhitespace() || SAFE_PUNCT.indexOf(ch) >= 0
 
     /** Как произнести один латинский токен. */
     private fun spokenLatin(token: String): String {
@@ -249,8 +248,12 @@ internal object SpeechSanitizer {
             letters.length <= ABBREVIATION_MAX_LETTERS &&
             letters.all { it.isUpperCase() }
         ) {
-            token.map { ch -> if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString() }
-                .joinToString(" ")
+            val sb = StringBuilder()
+            token.forEachIndexed { i, ch ->
+                if (i > 0) sb.append(' ')
+                sb.append(if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString())
+            }
+            sb.toString()
         } else {
             transliterate(token)
         }
