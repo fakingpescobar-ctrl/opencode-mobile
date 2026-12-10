@@ -220,8 +220,8 @@ internal fun lastAnswerOf(messages: List<ChatMsg>): LastAnswer? {
 /**
  * Индекс реплики, которую лента ещё может печатать, или -1.
  *
- * Это последний непустой ответ ассистента, если после него не пришло новой
- * реплики пользователя. Сравнение с `lastIndex` не годится: пока ответ жив,
+ * Это последний непустой ответ ассистента, если после него нет ничего, кроме
+ * пустых live-шагов. Сравнение с `lastIndex` не годится: пока ответ жив,
  * сервер держит в ленте пустой шаг с вызовами инструментов, и от такого
  * условия печать гасла на середине, а когда шаг исчезал — начиналась заново
  * (найдено аудитом 10.12).
@@ -229,6 +229,9 @@ internal fun lastAnswerOf(messages: List<ChatMsg>): LastAnswer? {
 internal fun printableAnswerIndex(messages: List<ChatMsg>): Int {
     val answer = messages.indexOfLast { it.role == "assistant" && it.text.isNotBlank() }
     if (answer < 0) return -1
-    val lastUser = messages.indexOfLast { it.role == "user" }
-    return if (lastUser > answer) -1 else answer
+    // После ответа допустимы только пустые live-шаги. Своя реплика или ошибка
+    // сервера отменяют печать: иначе при открытии чата с историей последний
+    // ответ начинал печататься заново.
+    val onlyEmptySteps = messages.drop(answer + 1).all { it.role == "assistant" && it.text.isBlank() }
+    return if (onlyEmptySteps) answer else -1
 }

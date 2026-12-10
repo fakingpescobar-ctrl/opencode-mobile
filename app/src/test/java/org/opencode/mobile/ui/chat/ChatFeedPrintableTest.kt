@@ -34,6 +34,16 @@ class ChatFeedPrintableTest {
     }
 
     @Test
+    fun `ошибка сервера после ответа не перепечатывает его`() {
+        val msgs =
+            listOf(
+                ChatMsg("assistant", "ответ"),
+                ChatMsg("error", "превышена квота"),
+            )
+        assertEquals(-1, printableAnswerIndex(msgs))
+    }
+
+    @Test
     fun `печатается только последний непустой ответ`() {
         val msgs =
             listOf(
