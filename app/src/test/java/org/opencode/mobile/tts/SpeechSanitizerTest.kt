@@ -111,9 +111,9 @@ class SpeechSanitizerTest {
         assertEquals("ай пи ви 6", SpeechSanitizer.sanitize("IPv6"))
         assertEquals("кс 86", SpeechSanitizer.sanitize("x86"))
         assertEquals("ша 256", SpeechSanitizer.sanitize("sha256"))
-        // Длинная буквенная часть остаётся транслитерацией, но цифры всё равно
-        // отдельно: «аарч 64», а не «аарч64».
-        assertEquals("аарч 64", SpeechSanitizer.sanitize("AArch64"))
+        // Длинная буквенная часть остаётся транслитерацией (c→к, h→х), но цифры
+        // всё равно отдельно: «ааркх 64», а не «ааркх64».
+        assertEquals("ааркх 64", SpeechSanitizer.sanitize("AArch64"))
     }
 
     @Test
