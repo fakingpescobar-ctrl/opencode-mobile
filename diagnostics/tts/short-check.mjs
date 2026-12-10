@@ -12,7 +12,10 @@ const next = (t) => {
   const digits = [...t].filter((c) => /\p{N}/u.test(c)).length;
   const visible = [...t].filter((c) => !/\s/.test(c)).length;
   const content = [...t].filter(isAlnum).length;
-  const words = letters >= 4 || (digits > 0 && letters >= 3);
+  // Состояние на 10.12: порог 3 буквы, числа рядом с 3 буквами и короткий
+  // двухбуквенный ответ («Да.») — см. SpeechFilter.MIN_LETTERS / shortCyrillic.
+  const short = /^[А-Яа-яЁё]{2,3}[.!?]*$/.test(t.trim());
+  const words = letters >= 3 || (digits > 0 && letters >= 3) || short;
   return t.length >= 2 && !t.includes("```") && !t.includes("|") && words && visible > 0 && content / visible >= 0.5;
 };
 for (const path of process.argv.slice(2)) {
