@@ -168,10 +168,11 @@ internal fun MessageRow(
                 )
             }
         }
-        if (hasSttMeta(m)) {
+        val sttMeta = m.sttMeta
+        if (m.role == "user" && !sttMeta.isNullOrBlank()) {
             SelectionContainer {
                 Text(
-                    m.sttMeta,
+                    sttMeta,
                     color = Color(0xFFB388FF),
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
@@ -213,9 +214,6 @@ private fun roleLabelOf(
 
 /** Есть ли что подписывать: пустая реплика модели — это только tool-шаги. */
 private fun showsHeader(m: ChatMsg): Boolean = m.text.isNotBlank() || m.notice != null
-
-/** Расшифровка STT показывается только у своего голосового сообщения. */
-private fun hasSttMeta(m: ChatMsg): Boolean = m.role == "user" && !m.sttMeta.isNullOrBlank()
 
 /**
  * Ключ реплики для анимации печати.
