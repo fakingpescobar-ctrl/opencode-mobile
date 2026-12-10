@@ -323,7 +323,9 @@ object RuNumbers {
      * не «восемьдесят пять процент».
      */
     fun convert(input: String): String {
-        if (input.none { it.isDigit() }) return input
+        // Слэш тоже повод зайти: «и/или» без цифр раньше уходил как есть, и
+        // движок читал «или», съедая союз.
+        if (input.none { it.isDigit() || it == SLASH }) return input
         val out = StringBuilder(input.length + OUTPUT_SLACK)
         var i = 0
         while (i < input.length) {

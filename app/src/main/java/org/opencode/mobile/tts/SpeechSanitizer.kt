@@ -247,33 +247,30 @@ internal object SpeechSanitizer {
 
     /** Как произнести один латинский токен. */
     private fun spokenLatin(token: String): String {
-        dictionary[token.lowercase()]?.let { return it }
         val letters = token.filter { it.isLetter() }
+        val digits = token.filter { it.isDigit() }
         // «sha256» — это «ша» плюс число: словарь знает слово, а цифры RuNumbers
         // прочитает сам, если они отделены пробелом.
-        if (token.any { it.isDigit() }) {
-            dictionary[letters.lowercase()]?.let { known ->
-                return "$known ${token.filter { it.isDigit() }}"
-            }
-        }
+        val known = dictionary[token.lowercase()]
+        val knownWord = dictionary[letters.lowercase()]?.takeIf { digits.isNotEmpty() }
         // Аббревиатуру читаем по буквам, слово — транслитерацией. Порог в пять
         // букв: «HTTP» ещё аббревиатура, «Gradle» — уже слово (и оно в словаре).
         // Смешанный регистр с цифрой — тоже аббревиатура: «IPv6» — это «ай пи ви
         // шесть», а не «ипв6», которое движок читает кашей.
-        val spelled =
-            letters.all { it.isUpperCase() } ||
-                (letters.length <= DIGIT_PREFIX_MAX_LETTERS &&
-                    token.any { it.isDigit() } &&
-                    letters.any { it.isUpperCase() })
-        return if (letters.isNotEmpty() && letters.length <= ABBREVIATION_MAX_LETTERS && spelled) {
-            val sb = StringBuilder()
-            token.forEachIndexed { i, ch ->
-                if (i > 0) sb.append(' ')
-                sb.append(if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString())
-            }
-            sb.toString()
-        } else {
-            transliterate(token)
+        val upper = letters.all { it.isUpperCase() }
+        val mixedWithDigits =
+            letters.length <= DIGIT_PREFIX_MAX_LETTERS &&
+                digits.isNotEmpty() &&
+                letters.any { it.isUpperCase() }
+        val spelled = letters.isNotEmpty() && letters.length <= ABBREVIATION_MAX_LETTERS && (upper || mixedWithDigits)
+        return when {
+            known != null -> known
+            knownWord != null -> "$knownWord $digits"
+            !spelled -> transliterate(token)
+            else ->
+                token.joinToString(" ") { ch ->
+                    if (ch.isLetter()) letterNames[ch.uppercaseChar()] ?: ch.toString() else ch.toString()
+                }
         }
     }
 
