@@ -1,19 +1,27 @@
 name: STT check
 
 # Ручная проверка озвучки: распознать WAV-ы из diagnostics/stt/wav моделью GigaAM
-# и напечатать транскрипт, чтобы сравнить «что ушло в синтез» с «что слышно».
+# и вторым, независимым распознавателем (Whisper), напечатать оба транскрипта.
 #
 # Это тонкий лаунчер: вся логика в diagnostics/stt/run-stt.sh, данные — в
 # diagnostics/stt/wav/. Здесь файл лежит потому, что GitHub Actions видит только
 # .github/workflows/*.yml и больше никаких путей не запускает. Прогон ручной
 # (workflow_dispatch), на push не реагирует, сборку APK не трогает.
+#
+# glob: маска файлов. Пусто/по умолчанию — все WAV-ы; `diagnostics/stt/wav/ch_*.wav`
+# прогоняет только один набор и экономит минуты.
 
 on:
   workflow_dispatch:
+    inputs:
+      glob:
+        description: "Маска WAV-ов"
+        required: false
+        default: "diagnostics/stt/wav/*.wav"
 
 jobs:
   stt:
-    name: GigaAM offline
+    name: GigaAM + Whisper offline
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -21,4 +29,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Transcribe diagnostics/stt/wav
+        env:
+          STT_GLOB: ${{ inputs.glob }}
         run: sh diagnostics/stt/run-stt.sh

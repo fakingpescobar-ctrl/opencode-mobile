@@ -10,6 +10,10 @@
 # («'vocab_size' does not exist in the metadata» — проверено 09.12).
 set -eu
 
+# Маска WAV-ов. По умолчанию — все; отдельный набор гонять быстрее:
+#   STT_GLOB='diagnostics/stt/wav/ch_*.wav' sh diagnostics/stt/run-stt.sh
+export STT_GLOB="${STT_GLOB:-diagnostics/stt/wav/*.wav}"
+
 MODEL_DIR=/tmp/model
 mkdir -p "$MODEL_DIR"
 
@@ -28,10 +32,13 @@ ls -l "$MODEL_DIR"
 
 python3 - <<'PY'
 import glob
+import os
 import wave
 
 import numpy as np
 import sherpa_onnx
+
+GLOB = os.environ.get("STT_GLOB", "diagnostics/stt/wav/*.wav")
 
 rec = sherpa_onnx.OfflineRecognizer.from_transducer(
     tokens="/tmp/model/tokens.txt",
@@ -76,7 +83,7 @@ def transcribe(path):
     return " ".join(parts)
 
 
-for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
+for path in sorted(glob.glob(GLOB)):
     print(f"=== FILE {path} ===")
     print(transcribe(path))
     print("=== END FILE ===")
@@ -88,10 +95,13 @@ PY
 # «движок сказал кашу» или «наша мера не расслышала».
 python3 - <<'PY'
 import glob
+import os
 import wave
 
 import numpy as np
 from faster_whisper import WhisperModel
+
+GLOB = os.environ.get("STT_GLOB", "diagnostics/stt/wav/*.wav")
 
 model = WhisperModel("small", device="cpu", compute_type="int8")
 
@@ -112,7 +122,7 @@ def read16k(path):
     return samples
 
 
-for path in sorted(glob.glob("diagnostics/stt/wav/*.wav")):
+for path in sorted(glob.glob(GLOB)):
     segments, _ = model.transcribe(read16k(path), language="ru", beam_size=1, vad_filter=False)
     text = " ".join(s.text.strip() for s in segments).strip()
     print(f"=== WHISPER {path} ===")
