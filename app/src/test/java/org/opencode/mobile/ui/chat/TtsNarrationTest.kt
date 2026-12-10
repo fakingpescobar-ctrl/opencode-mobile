@@ -254,6 +254,28 @@ class TtsNarrationTest {
         assertEquals("два", filled.liveText)
     }
 
+    @Test
+    fun `пропущенная реплика не возвращается после исчезновения пустого шага`() {
+        // Регрессия 10.12: новый вопрос пропускает старый ответ a1; начался
+        // пустой tool-шаг a2, и он же выпал из ленты (пустой завершённый шаг
+        // не хранится). Последней снова стала a1 — и читалась целиком заново.
+        tts.onSnapshot(input(lastUserId = "u1", assistants = listOf(line("a1", "старый ответ"))))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
+        val blank =
+            tts.onSnapshot(
+                input(
+                    lastUserId = "u2",
+                    thinking = true,
+                    assistants = listOf(line("a1", "старый ответ"), line("a2", "")),
+                ),
+            )
+        val back = tts.onSnapshot(input(lastUserId = "u2", thinking = true, assistants = listOf(line("a1", "старый ответ"))))
+
+        assertTrue(blank.finishPrevious)
+        assertNull(back.liveText)
+        assertFalse(back.finishPrevious)
+    }
+
     private fun line(
         id: String,
         text: String,

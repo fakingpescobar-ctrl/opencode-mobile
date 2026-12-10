@@ -81,6 +81,13 @@ internal object SpeechSanitizer {
     /** До этой длины слово капсом считаем аббревиатурой и читаем по буквам. */
     private const val ABBREVIATION_MAX_LETTERS = 5
 
+    /**
+     * Латиница с цифрой (`IPv6`, `MP3`): буквенная часть короче — читаем по
+     * буквам. «AArch64» (пять букв) остаётся транслитерацией, иначе звучало бы
+     * «эй эй ар си эйч шестьдесят четыре».
+     */
+    private const val DIGIT_PREFIX_MAX_LETTERS = 3
+
     /** Смысловые символы, которые модель не знает: говорим словом. */
     private val symbolWords =
         listOf(
@@ -242,12 +249,23 @@ internal object SpeechSanitizer {
     private fun spokenLatin(token: String): String {
         dictionary[token.lowercase()]?.let { return it }
         val letters = token.filter { it.isLetter() }
+        // «sha256» — это «ша» плюс число: словарь знает слово, а цифры RuNumbers
+        // прочитает сам, если они отделены пробелом.
+        if (token.any { it.isDigit() }) {
+            dictionary[letters.lowercase()]?.let { known ->
+                return "$known ${token.filter { it.isDigit() }}"
+            }
+        }
         // Аббревиатуру читаем по буквам, слово — транслитерацией. Порог в пять
         // букв: «HTTP» ещё аббревиатура, «Gradle» — уже слово (и оно в словаре).
-        return if (letters.isNotEmpty() &&
-            letters.length <= ABBREVIATION_MAX_LETTERS &&
-            letters.all { it.isUpperCase() }
-        ) {
+        // Смешанный регистр с цифрой — тоже аббревиатура: «IPv6» — это «ай пи ви
+        // шесть», а не «ипв6», которое движок читает кашей.
+        val spelled =
+            letters.all { it.isUpperCase() } ||
+                (letters.length <= DIGIT_PREFIX_MAX_LETTERS &&
+                    token.any { it.isDigit() } &&
+                    letters.any { it.isUpperCase() })
+        return if (letters.isNotEmpty() && letters.length <= ABBREVIATION_MAX_LETTERS && spelled) {
             val sb = StringBuilder()
             token.forEachIndexed { i, ch ->
                 if (i > 0) sb.append(' ')
@@ -259,14 +277,21 @@ internal object SpeechSanitizer {
         }
     }
 
-    /** Латинский токен русскими буквами: `hello` → «хелло». */
+    /**
+     * Латинский токен русскими буквами: `hello` → «хелло», `utf8` → «утф 8».
+     *
+     * Стык буквы и цифры — граница слова. Без пробела RuNumbers видит цифры
+     * приклеенными к «слову» и считает их частью идентификатора: «IPv6» звучало
+     * как «ипв6» (каша у обеих ASR), «sha256» — как одна бессмысленная строка.
+     */
     private fun transliterate(token: String): String {
         val sb = StringBuilder()
+        var digits = false
         token.forEach { ch ->
-            when {
-                ch.isDigit() -> sb.append(ch)
-                else -> sb.append(translit[ch.lowercaseChar()] ?: ch)
-            }
+            val isDigit = ch.isDigit()
+            if (isDigit != digits && sb.isNotEmpty()) sb.append(' ')
+            digits = isDigit
+            sb.append(if (isDigit) ch else translit[ch.lowercaseChar()] ?: ch)
         }
         return sb.toString()
     }

@@ -95,4 +95,25 @@ class SpeechFilterTest {
     fun `латинский огрызок по-прежнему не читается`() {
         assertNull(SpeechFilter.speechableText("ok"))
     }
+
+    @Test
+    fun `после остановки та же реплика не читается с начала`() {
+        // Жалоба 10.12: жмёшь стоп, следующий поллинг отдаёт ту же реплику
+        // целиком — и озвучка начинает с первого слова. Метка снятого текста
+        // заставляет дочитать только хвост.
+        val said = "Готово: прогон зелёный, APK собран."
+        val same = SpeechFilter.resumePrefix(said, said)
+        assertEquals(said, same)
+        assertEquals("", SpeechFilter.delta(said, same).text)
+
+        val grown = said + " И ещё абзац."
+        val resumed = SpeechFilter.resumePrefix(grown, said)
+        assertEquals(" И ещё абзац.", SpeechFilter.delta(grown, resumed).text)
+    }
+
+    @Test
+    fun `после остановки другой ответ читается целиком`() {
+        // Новый ответ короче снятого не должен попасть в Rollback и замолчать.
+        assertEquals("", SpeechFilter.resumePrefix("Совсем другой ответ.", "Готово: прогон зелёный."))
+    }
 }

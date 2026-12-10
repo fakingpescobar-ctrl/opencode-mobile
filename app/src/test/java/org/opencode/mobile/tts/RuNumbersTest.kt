@@ -125,6 +125,29 @@ class RuNumbersTest {
         assertEquals("восемьдесят пять процентов", RuNumbers.convert("85%"))
     }
 
+    /**
+     * Пробел перед знаком не отменяет процент. Проба 10.12: «15 %» и «100 %»
+     * звучали как просто числа, слово «процентов» терялось.
+     */
+    @Test
+    fun convert_percentWithSpaceInflects() {
+        assertEquals("пятнадцать процентов", RuNumbers.convert("15 %"))
+        assertEquals("сто процентов", RuNumbers.convert("100 %"))
+        assertEquals("один процент", RuNumbers.convert("1 %"))
+        assertEquals("два целых пять десятых процента", RuNumbers.convert("2,5 %"))
+    }
+
+    /**
+     * Слэш между числами — «на»: «работает 24/7» звучало как «двадцать четыре
+     * семь». Между словами — пауза: «и/или» терял союз и звучал «или».
+     */
+    @Test
+    fun convert_slashIsSpoken() {
+        assertEquals("двадцать четыре на семь", RuNumbers.convert("24/7"))
+        assertEquals("работает двадцать четыре на семь", RuNumbers.convert("работает 24/7"))
+        assertEquals("и или", RuNumbers.convert("и/или"))
+    }
+
     /** Версии читаются поразрядно, без «целых» и без молчаливого пропуска. */
     @Test
     fun convert_versionIsReadDigitwise() {

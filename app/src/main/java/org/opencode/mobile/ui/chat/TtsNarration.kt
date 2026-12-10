@@ -123,8 +123,11 @@ internal class TtsNarration {
         last: NarrationLine,
         stop: Boolean,
     ): NarrationPlan {
-        // Окно откатилось назад: «последней» стала уже сказанная реплика.
-        if (last.id in spoken) return NarrationPlan(stop = stop, speak = true)
+        // Окно откатилось назад: «последней» стала уже сказанная реплика или та,
+        // которую мы намеренно пропустили (ответ до нового вопроса). Раньше
+        // проверялся только `spoken`, и пропущенная a1 возвращалась после того,
+        // как пустой tool-шаг a2 выпал из ленты, — она читалась второй раз.
+        if (last.id == skippedId || last.id in spoken) return NarrationPlan(stop = stop, speak = true)
         val finals = collectBetween(input.assistants, liveId, last.id)
         spoken += checkNotNull(liveId)
         liveId = last.id

@@ -121,6 +121,17 @@ class ChatSnapshotDeltaTest {
         assertFalse(snapshotChanged(before, after, null, null))
     }
 
+    @Test
+    fun `смена сессии применяется даже при одинаковой ленте`() {
+        // Две пустые сессии с одинаковым именем и моделью: ни лента, ни шапка не
+        // меняются, но это разные чаты. Без сравнения activeId снапшот не
+        // применился бы, и `send()` взял бы id прошлой сессии.
+        val before = snap().copy(activeId = "ses_a")
+        val after = snap().copy(activeId = "ses_b")
+
+        assertTrue(snapshotChanged(before, after, null, null))
+    }
+
     private fun snap(): ChatSnapshot =
         ChatSnapshot(
             messages = emptyList(),

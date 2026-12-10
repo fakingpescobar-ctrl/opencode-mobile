@@ -102,4 +102,23 @@ class SpeechSanitizerTest {
         // их в диакритику и читает верно — руками портить нельзя.
         assertEquals("щёлкнул йод", SpeechSanitizer.sanitize("щёлкнул йод"))
     }
+
+    @Test
+    fun `цифра после латиницы отделяется пробелом`() {
+        // Раньше «IPv6» уходило в RuNumbers как «ипв6»: цифры приклеены к
+        // «слову», значит идентификатор, значит не читаем. На слух — каша у обеих
+        // ASR. Теперь буквенная часть читается по буквам, цифра — числом.
+        assertEquals("ай пи ви 6", SpeechSanitizer.sanitize("IPv6"))
+        assertEquals("кс 86", SpeechSanitizer.sanitize("x86"))
+        assertEquals("ша 256", SpeechSanitizer.sanitize("sha256"))
+        // Длинная буквенная часть остаётся транслитерацией, но цифры всё равно
+        // отдельно: «аарч 64», а не «аарч64».
+        assertEquals("аарч 64", SpeechSanitizer.sanitize("AArch64"))
+    }
+
+    @Test
+    fun `версия с латинской приставкой не склеивается`() {
+        // v2.6.1: без пробела RuNumbers видел «в2» и бросал всё число сырым.
+        assertEquals("в 2.6.1", SpeechSanitizer.sanitize("v2.6.1"))
+    }
 }

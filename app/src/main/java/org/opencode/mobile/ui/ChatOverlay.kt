@@ -989,7 +989,16 @@ fun ChatOverlay(
             ?.messages
             ?.lastOrNull()
             ?.let(::typedKeyOf)
-    LaunchedEffect(lastMsgKey, ui.snapshot?.thinking, ui.snapshot?.liveTool) {
+    // Длина хвоста — часть ключа эффекта: ответ растёт на каждом тике, а ключ из
+    // одного id не менялся, и лента стояла, пока текст дорисовывался ниже
+    // видимой области. Пустые tool-шаги в длину не идут — их текст не растёт.
+    val lastMsgLen =
+        ui.snapshot
+            ?.messages
+            ?.lastOrNull { it.text.isNotBlank() }
+            ?.text
+            ?.length ?: 0
+    LaunchedEffect(lastMsgKey, lastMsgLen, ui.snapshot?.thinking, ui.snapshot?.liveTool) {
         delay(90) // дождаться рекомпозиции LazyColumn — здесь новый ответ УЖЕ отрисован
         val snap = ui.snapshot ?: return@LaunchedEffect
         val n = snap.messages.size

@@ -83,6 +83,7 @@ object RuNumbers {
     private const val DOT = '.'
     private const val COMMA = ','
     private const val PERCENT_SIGN = '%'
+    private const val SLASH = '/'
     private const val VERSION_SEPARATOR = " точка "
 
     /** Пробельные разделители тысяч: обычный, неразрывный и узкий неразрывный. */
@@ -337,7 +338,26 @@ object RuNumbers {
     private fun step(
         input: String,
         at: Int,
-    ): Step = if (input[at].isDigit() && !gluedToLetters(input, at)) numericStep(input, at) else Step(input[at].toString(), 1)
+    ): Step =
+        when {
+            input[at] == SLASH -> slashStep(input, at)
+            input[at].isDigit() && !gluedToLetters(input, at) -> numericStep(input, at)
+            else -> Step(input[at].toString(), 1)
+        }
+
+    /**
+     * Слэш между числами — «на» («24/7» → «двадцать четыре на семь»), между
+     * словами — пауза («и/или» → «и или»). Раньше знак оставался в тексте, и
+     * движок читал «двадцать четыре семь», а «и/или» терял союз.
+     */
+    private fun slashStep(
+        input: String,
+        at: Int,
+    ): Step {
+        val digitBefore = input.getOrNull(at - 1)?.isDigit() == true
+        val digitAfter = input.getOrNull(at + 1)?.isDigit() == true
+        return Step(if (digitBefore && digitAfter) " на " else " ", 1)
+    }
 
     private fun numericStep(
         input: String,
@@ -366,12 +386,24 @@ object RuNumbers {
         val grouped = if (canExtend(trimmed, end - at)) groupedEnd(input, end) else end
         val span = if (grouped > end) grouped - at else trimmed.length
         val word = if (grouped > end) trimmed + input.substring(end, grouped).filter { it.isDigit() } else trimmed
-        val percentAt = at + span
+        // «15 %» — тот же процент, что «15%»: пробел между числом и знаком не
+        // отменяет смысл, а раньше он оставался в тексте и звучал мусором.
+        val percentAt = skipSpaces(input, at + span)
         val isPercent = input.getOrNull(percentAt) == PERCENT_SIGN
         val spoken = if (isPercent) withPercent(word) else token(word)
-        // пропускаем и сам знак «%», иначе он останется в тексте
+        // пропускаем и пробелы, и сам знак «%», иначе он останется в тексте
         val consumed = if (spoken != null && isPercent) percentAt + 1 - at else span
         return Step(spoken ?: input.substring(at, at + span), consumed)
+    }
+
+    /** Следующий непробельный символ — с позиции [from]. */
+    private fun skipSpaces(
+        input: String,
+        from: Int,
+    ): Int {
+        var i = from
+        while (i < input.length && input[i].isWhitespace()) i++
+        return i
     }
 
     /**

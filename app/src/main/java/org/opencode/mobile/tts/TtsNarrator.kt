@@ -29,6 +29,14 @@ object TtsNarrator {
     private var speaker: TtsSpeaker? = null
     private var chunker = SentenceChunker()
     private var consumedPrefix = ""
+
+    /**
+     * Текст реплики, снятой [stop]. Держим до первого нового текста: следующий
+     * снапшот той же реплики обязан дочитать только хвост, а не всё с начала.
+     * Сбрасывается в [release], чтобы чужая сессия не наследовала старый префикс.
+     */
+    private var stoppedPrefix: String? = null
+
     private var loadedFor = ""
 
     /**
@@ -155,6 +163,14 @@ object TtsNarrator {
     ) {
         sp.start(cfg.sid, cfg.speechRate)
 
+        // Возобновление после stop(): курсор озвучки продолжает отдавать ту же
+        // реплику целиком, и без этой метки она читалась бы с начала. Если текст
+        // другой — это новый ответ, и его читаем полностью.
+        stoppedPrefix?.let { stopped ->
+            consumedPrefix = SpeechFilter.resumePrefix(text, stopped)
+            stoppedPrefix = null
+        }
+
         val delta = SpeechFilter.delta(text, consumedPrefix)
         if (delta is SpeechFilter.Delta.Rollback) {
             // Снапшот короче уже сказанного — это не новый ответ, а сдвиг окна
@@ -207,6 +223,7 @@ object TtsNarrator {
         }
         chunker.reset()
         consumedPrefix = ""
+        stoppedPrefix = null
     }
 
     /**
@@ -218,6 +235,11 @@ object TtsNarrator {
      * делает состояние очереди однозначным.
      */
     fun stop() {
+        // Текст снятой реплики запоминаем: курсор озвучки продолжит отдавать её
+        // на каждом поллинге, и без метки уже услышанное читалось бы заново.
+        // Повторный stop() (кнопка, потом поллинг) метку не затирает: нового
+        // текста с прошлой остановки нет.
+        stoppedPrefix = consumedPrefix.takeIf { it.isNotEmpty() } ?: stoppedPrefix
         consumedPrefix = ""
         chunker.reset()
         deferred = null
@@ -283,6 +305,7 @@ object TtsNarrator {
 
     fun release() {
         stop()
+        stoppedPrefix = null
         speaker?.release()
         speaker = null
         loadedFor = ""
