@@ -17,6 +17,15 @@ export STT_GLOB="${STT_GLOB:-diagnostics/stt/wav/*.wav}"
 MODEL_DIR=/tmp/model
 mkdir -p "$MODEL_DIR"
 
+# Пустой набор — это ошибка измерения, а не «всё чисто». Раньше glob не совпал,
+# цикл сделал ноль итераций, и прогон заканчивался зелёным без транскриптов.
+FILES=$(ls $STT_GLOB 2>/dev/null || true)
+if [ -z "$FILES" ]; then
+  echo "STT: под маску '$STT_GLOB' не подошёл ни один WAV" >&2
+  exit 1
+fi
+echo "STT: файлов под маску — $(printf '%s\n' "$FILES" | wc -l | tr -d ' ')"
+
 python3 -m pip install --quiet --upgrade pip
 # sherpa-onnx + GigaAM — основной распознаватель. faster-whisper — второй,
 # независимый: GigaAM только русская и на латинском куске внутри фразы срывается
@@ -33,7 +42,12 @@ for f in encoder.int8.onnx decoder.onnx joiner.onnx tokens.txt; do
 done
 ls -l "$MODEL_DIR"
 
-python3 - <<'PY'
+# Два распознавателя независимы: падение одного не отменяет второй. Итоговый
+# код — 1, если хоть один не смог обработать набор: раньше первый упавший
+# python под `set -e` убивал прогон, и второго мнения не появлялось вовсе.
+status=0
+
+python3 - <<'PY' || status=1
 import glob
 import os
 import wave
@@ -76,8 +90,10 @@ def transcribe(path):
     i = 0
     while i < len(samples):
         seg = samples[i : i + step]
-        if len(seg) < rate // 2:
+        if len(seg) == 0:
             break
+        # Хвост короче полсекунды раньше молча выбрасывался — вместе с последней
+        # фразой. Пусть лучше модель распознает его хуже, чем не услышит вовсе.
         s = rec.create_stream()
         s.accept_waveform(rate, seg)
         rec.decode_stream(s)
@@ -86,17 +102,27 @@ def transcribe(path):
     return " ".join(parts)
 
 
+failed = False
 for path in sorted(glob.glob(GLOB)):
     print(f"=== FILE {path} ===")
-    print(transcribe(path))
+    try:
+        print(transcribe(path))
+    except Exception as error:  # noqa: BLE001
+        # Один битый WAV не должен ронять весь набор: помечаем файл и идём
+        # дальше, но прогон в целом — неуспешный (иначе дефект снова молчит).
+        print(f"!!! ERROR {type(error).__name__}: {error}")
+        failed = True
     print("=== END FILE ===")
+
+if failed:
+    raise SystemExit(1)
 PY
 
 # Второй распознаватель, независимый от GigaAM. Нужен именно для смешанных
 # фраз: GigaAM русская и на латинском токене внутри предложения срывается, а
 # Whisper многоязычный и такой текст держит. Без второго мнения нельзя понять,
 # «движок сказал кашу» или «наша мера не расслышала».
-python3 - <<'PY'
+python3 - <<'PY' || status=1
 import glob
 import os
 import wave
@@ -129,10 +155,20 @@ def read16k(path):
     return samples
 
 
+failed = False
 for path in sorted(glob.glob(GLOB)):
-    segments, _ = model.transcribe(read16k(path), language="ru", beam_size=1, vad_filter=False)
-    text = " ".join(s.text.strip() for s in segments).strip()
     print(f"=== WHISPER {path} ===")
-    print(text)
+    try:
+        segments, _ = model.transcribe(read16k(path), language="ru", beam_size=1, vad_filter=False)
+        text = " ".join(s.text.strip() for s in segments).strip()
+        print(text)
+    except Exception as error:  # noqa: BLE001
+        print(f"!!! ERROR {type(error).__name__}: {error}")
+        failed = True
     print("=== END WHISPER ===")
+
+if failed:
+    raise SystemExit(1)
 PY
+
+exit $status

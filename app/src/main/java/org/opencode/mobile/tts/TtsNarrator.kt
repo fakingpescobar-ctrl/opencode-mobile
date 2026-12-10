@@ -40,6 +40,18 @@ object TtsNarrator {
     private var loadedFor = ""
 
     /**
+     * Ключ движка, который грузится прямо сейчас.
+     *
+     * Отдельно от [loadedFor], потому что ключ ставится до фоновой сборки. Раньше
+     * `if (key == loadedFor) return speaker` отдавал СТАРЫЙ спикер, пока новый
+     * движок ещё собирался: часть ответа уходила в прежний голос (а при смене
+     * движка — в движок, который вот-вот освободят). Теперь совпадение с
+     * [loadedFor] значит «собран и готов», а [loadingFor] — «идёт загрузка, текст
+     * откладываем».
+     */
+    private var loadingFor = ""
+
+    /**
      * Почему поднятый движок отличается от выбранного.
      *
      * Поток, а не поле по двум причинам. Первая: движок грузится лениво на первом
@@ -116,6 +128,7 @@ object TtsNarrator {
             .onFailure { Log.w(TAG, "ruaccent reload: ${it.message}") }
         val cfg = TtsConfig.read(context)
         loadedFor = ""
+        loadingFor = ""
         deferred = null
         ensureSpeaker(context, cfg)
     }
@@ -309,6 +322,7 @@ object TtsNarrator {
         speaker?.release()
         speaker = null
         loadedFor = ""
+        loadingFor = ""
         // Резидентный musl-процесс держит ~600 МБ модели. При выходе из чата
         // его надо отпустить, иначе память не вернётся до убийства приложения.
         Qwen3G4Tts.stop()
@@ -330,10 +344,15 @@ object TtsNarrator {
         val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.elevenVoice}:" +
             "${cfg.elevenModel}:${ElevenLabsSecret.revision(context)}:${context.filesDir}"
         if (key == loadedFor) return speaker
+        // Загрузка этого же ключа уже идёт: второй раз не запускаем, а текст
+        // откладываем. Отдавать текущий `speaker` нельзя — он поднят под другой
+        // ключ (или ещё не поднят вовсе).
+        if (key == loadingFor) return null
         // Ключ ставим ДО фоновой загрузки, чтобы два быстрые вызова подряд
-        // не запустили две загрузки модели. Но если загрузка провалилась,
-        // ключ снимаем — иначе движок больше не попробует подняться.
-        loadedFor = key
+        // не запустили две загрузки модели. Готовым он станет только после
+        // успешной сборки (loadedFor); если загрузка провалилась, ключ снимаем —
+        // иначе движок больше не попробует подняться.
+        loadingFor = key
         // Причину отката здесь НЕ сбрасываем. Раньше сбрасывали, и при
         // неудачной загрузке (нет модели) ключ снимался, следующий вызов
         // начинал новую попытку — и плашка с причиной гасла на пару секунд,
@@ -354,21 +373,32 @@ object TtsNarrator {
                 if (cfg.engine != TtsEngine.Qwen3G4) Qwen3G4Tts.stop()
                 val resolved = SpeechFactory.build(context, cfg)
                 val synth = resolved.synth
-                // Пока грузились (~2 с на Supertonic), юзер мог сменить движок, и ключ
-                // уехал вперёд. Тогда причина отката уже не про текущий движок, и в UI
-                // её показывать нельзя - следующая загрузка запишет свою.
-                if (loadedFor == key) fallback.value = resolved.reason
+                // Сборка шла под key. Если за это время юзер сменил движок,
+                // loadingFor уже вперёд: результат про прошлый ключ, и ключи
+                // трогать нельзя — иначе следующий ensureSpeaker решит, что новый
+                // движок уже собран, и не станет его грузить.
+                val stillCurrent = loadingFor == key
+                if (stillCurrent) fallback.value = resolved.reason
                 if (synth == null) {
                     Log.w(TAG, "движок ${cfg.engine.label} недоступен, озвучка выключена")
                     // Снимаем ключ: следующий вызов попробует снова (пользователь мог
                     // переключить движок обратно или скачать модель).
-                    if (loadedFor == key) loadedFor = ""
+                    if (stillCurrent) {
+                        loadedFor = ""
+                        loadingFor = ""
+                    }
                     return@execute
                 }
                 Log.i(TAG, "движок готов: ${resolved.effective.label}")
                 speaker?.release()
                 speaker = TtsSpeaker(synth)
                 applyDumpPref(context)
+                // Готовым движок считается только здесь: с этого момента
+                // ensureSpeaker отдаёт его, а не откладывает текст.
+                if (stillCurrent) {
+                    loadedFor = key
+                    loadingFor = ""
+                }
 
                 // Текст, пришедший во время загрузки, озвучиваем сразу — иначе первый
                 // ответ после включения озвучки пропадал бы молча.
@@ -382,9 +412,10 @@ object TtsNarrator {
                 }
             }.onFailure { failure ->
                 Log.e(TAG, "движок ${cfg.engine.label} упал при загрузке", failure)
-                if (loadedFor == key) {
+                if (loadingFor == key) {
                     fallback.value = "движок ${cfg.engine.label} упал: ${failure.javaClass.simpleName}"
                     loadedFor = ""
+                    loadingFor = ""
                 }
             }
         }

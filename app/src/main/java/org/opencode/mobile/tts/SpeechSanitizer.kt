@@ -50,8 +50,14 @@ internal object SpeechSanitizer {
     /** Типографские кавычки и апострофы: U+2018..U+201F = −1. */
     private val typographicQuotes = Regex("[\\u2018\\u2019\\u201A\\u201B\\u201C\\u201D\\u201E\\u201F]")
 
-    /** Путь/URL: всё, где есть слэш, и в токене есть латиница. */
-    private val pathLike = Regex("[A-Za-z0-9_.@~$%+:/-]*[/\\\\][A-Za-z0-9_.@~$%+:/-]*")
+    /**
+     * Путь/URL: всё, где есть слэш, и в токене есть латиница.
+     *
+     * Внутрь токена пускаем и типографские дефисы (U+2010..U+2015): иначе путь
+     * с таким дефисом не совпадает целиком, и от него остаётся кусок.
+     */
+    private val pathLike =
+        Regex("[\\u2010-\\u2015A-Za-z0-9_.@~$%+:/-]*[/\\\\][\\u2010-\\u2015A-Za-z0-9_.@~$%+:/-]*")
 
     /** Латиница с цифрами: `sha256`, `MP3`, `OpenCode`. */
     private val latinToken = Regex("[A-Za-z][A-Za-z0-9]*")
@@ -212,14 +218,18 @@ internal object SpeechSanitizer {
      */
     fun sanitize(text: String): String {
         var out = spaces.replace(text, " ")
-        out = dashes.replace(out, ", ")
         out = ellipsis.replace(out, ".")
         out = typographicQuotes.replace(out, " ")
         symbolWords.forEach { (from, to) -> out = out.replace(from, to) }
 
         // Пути вырезаем целиком, но только с латиницей: «и/или» и «12/03» —
-        // это текст, а не файл.
+        // это текст, а не файл. Порядок важен: дефис внутри пути (в том числе
+        // типографский) обязан дожить до этой замены, иначе «node-js/foo»
+        // превращается в «node, js/foo» и вырезается только хвост — «node»
+        // остаётся и произносится (найдено аудитом 10.12).
         out = pathLike.replace(out) { m -> if (m.value.any { it in 'A'..'Z' || it in 'a'..'z' }) " " else m.value }
+
+        out = dashes.replace(out, ", ")
 
         out = latinWithSuffix.replace(out) { m ->
             val parts = m.value.split('-', limit = 2)
@@ -243,7 +253,20 @@ internal object SpeechSanitizer {
         return trimmed.takeIf { it.any { ch -> ch.isLetterOrDigit() } } ?: ""
     }
 
-    private fun isSupported(ch: Char): Boolean = ch.isLetterOrDigit() || ch.isWhitespace() || SAFE_PUNCT.indexOf(ch) >= 0
+    private fun isSupported(ch: Char): Boolean = isKnownLetter(ch) || ch in '0'..'9' || ch.isWhitespace() || SAFE_PUNCT.indexOf(ch) >= 0
+
+    /**
+     * Буква, которую модель знает: кириллица и базовая латиница.
+     *
+     * `ch.isLetterOrDigit()` пропускал любые алфавиты: `café`, `Größe`, греческий,
+     * китайский и арабский доходили до синтеза, а в словаре модели их нет — тот же
+     * случайный эмбеддинг, что у `—` и `№`, только с другой стороны. Латинские
+     * буквы к этому моменту уже переведены в русские звуки, но односимвольный
+     * остаток мог дожить — поэтому латиница разрешена явно, а не «как получится».
+     */
+    private fun isKnownLetter(ch: Char): Boolean =
+        ch in 'а'..'я' || ch in 'А'..'Я' || ch == 'ё' || ch == 'Ё' ||
+            ch in 'a'..'z' || ch in 'A'..'Z'
 
     /** Как произнести один латинский токен. */
     private fun spokenLatin(token: String): String {
