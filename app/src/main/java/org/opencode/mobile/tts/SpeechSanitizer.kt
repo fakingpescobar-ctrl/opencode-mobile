@@ -265,8 +265,12 @@ internal object SpeechSanitizer {
      * остаток мог дожить — поэтому латиница разрешена явно, а не «как получится».
      */
     private fun isKnownLetter(ch: Char): Boolean =
-        ch in 'а'..'я' || ch in 'А'..'Я' || ch == 'ё' || ch == 'Ё' ||
-            ch in 'a'..'z' || ch in 'A'..'Z'
+        ch in 'а'..'я' ||
+            ch in 'А'..'Я' ||
+            ch == 'ё' ||
+            ch == 'Ё' ||
+            ch in 'a'..'z' ||
+            ch in 'A'..'Z'
 
     /** Как произнести один латинский токен. */
     private fun spokenLatin(token: String): String {
