@@ -1117,6 +1117,12 @@ fun ChatOverlay(
                 withContext(Dispatchers.IO) { abortSession(serverPort, abort.sessionId) }
             }
             val publish = decision.publish
+            // Включение озвучки проверяем на каждом тике, а не только когда
+            // пришёл новый снапшот: панель меняет prefs, чат при этом молчит,
+            // и переход «выкл → вкл» иначе можно не заметить.
+            val narrationOn = tts.on
+            if (narrationOn && !narrationWasOn) ttsNarration.disarmAfterEnable()
+            narrationWasOn = narrationOn
             if (publish != null) {
                 ui.snapshot =
                     if (sttMetaCache.isEmpty()) {
@@ -1147,12 +1153,9 @@ fun ChatOverlay(
                         .lastOrNull { it.role == "user" }
                         ?.id
                         ?.takeIf { it.isNotBlank() }
-                // Включили озвучку на ходу — не читаем последний готовый ответ:
-                // это история, а не новый ход. Курсор разоружается, следующий
-                // вопрос снова вооружит его.
-                val narrationOn = tts.on
-                if (narrationOn && !narrationWasOn) ttsNarration.disarmAfterEnable()
-                narrationWasOn = narrationOn
+                // Включение озвучки на ходу не читает последний готовый ответ:
+                // это история, а не новый ход. Курсор разоружается (см. выше),
+                // следующий вопрос снова вооружит его.
                 val plan =
                     ttsNarration.onSnapshot(
                         NarrationInput(
