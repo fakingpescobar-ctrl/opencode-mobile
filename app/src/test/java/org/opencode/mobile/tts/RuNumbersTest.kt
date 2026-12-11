@@ -137,7 +137,7 @@ class RuNumbersTest {
         assertEquals("пятнадцать процентов", RuNumbers.convert("15 %"))
         assertEquals("сто процентов", RuNumbers.convert("100 %"))
         assertEquals("один процент", RuNumbers.convert("1 %"))
-        assertEquals("два целых пять десятых процента", RuNumbers.convert("2,5 %"))
+        assertEquals("две целых пять десятых процента", RuNumbers.convert("2,5 %"))
     }
 
     /** У дроби и версии процент не склоняется по первой группе числа. */
