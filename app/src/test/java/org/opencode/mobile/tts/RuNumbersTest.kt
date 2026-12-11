@@ -244,4 +244,24 @@ class RuNumbersTest {
             RuNumbers.convert("0.36, 188 790 211 байт"),
         )
     }
+
+    /**
+     * Та же граница, но без пробела после запятой: «0.36,188» — это «0.36» и
+     * «188», а не дробь с шестью знаками. Раньше токен с двумя разделителями
+     * целиком оставался цифрами и звучал сырым.
+     */
+    @Test
+    fun convert_commaWithoutSpaceSplitsValues() {
+        assertEquals(
+            "ноль целых тридцать шесть сотых, сто восемьдесят восемь байт",
+            RuNumbers.convert("0.36,188 байт"),
+        )
+        assertEquals("две целых пять десятых, три", RuNumbers.convert("2.5,3"))
+    }
+
+    /** Европейская запись тысяч не угадывается: «1.234,56» остаётся как есть. */
+    @Test
+    fun convert_groupedThousandsStayUntouched() {
+        assertEquals("1.234,56", RuNumbers.convert("1.234,56"))
+    }
 }

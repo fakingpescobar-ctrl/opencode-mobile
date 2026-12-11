@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -141,6 +142,11 @@ private const val MS_PER_MINUTE = 60_000L
 
 // Число столбиков полоски спектра при удержании микрофона.
 private const val SPECTRUM_BARS = 28
+
+// Сколько кадров максимум дожимать ленту до низа последнего элемента. Больше
+// не нужно: кадр пересчитывает геометрию, и одного-двух проходов хватает даже
+// для реплики выше экрана. Ограничение спасает от зацикливания.
+private const val SCROLL_TO_BOTTOM_PASSES = 4
 
 // Геометрия и цвета полос расхода живут в GaugeStyle.kt и меняются пользователем
 // из панели шестерёнки в шапке. Констант GAUGE_* здесь больше нет намеренно:
@@ -1410,12 +1416,15 @@ private suspend fun scrollToBottomFull(
     if (target < 0) return
     state.scrollToItem(target)
     // scrollToItem ставит элемент началом видимой области; длинное сообщение
-    // обрезается снизу. Дожимаем в цикле до низа последнего видимого элемента.
-    repeat(4) {
+    // обрезается снизу. Дожимаем до низа последнего видимого элемента, но
+    // геометрию читаем ПОСЛЕ кадра: сразу после scrollBy layoutInfo ещё старый,
+    // и прежние четыре прохода без паузы могли недокрутить или перекрутить.
+    // `canScrollForward == false` — уже самый низ, дальше считать нечего.
+    repeat(SCROLL_TO_BOTTOM_PASSES) {
+        withFrameNanos { }
+        if (!state.canScrollForward) return
         val info = state.layoutInfo
-        val items = info.visibleItemsInfo
-        if (items.isEmpty()) return
-        val last = items.last()
+        val last = info.visibleItemsInfo.lastOrNull() ?: return
         val overflow = (last.offset + last.size) - info.viewportEndOffset
         if (overflow <= 0) return
         state.scrollBy(overflow.toFloat())

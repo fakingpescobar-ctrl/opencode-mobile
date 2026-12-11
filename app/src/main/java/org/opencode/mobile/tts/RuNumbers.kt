@@ -407,11 +407,41 @@ object RuNumbers {
         // хвостовые точки/запятые не входят в число
         val trimmed = input.substring(at, end).trimEnd(DOT, COMMA)
         // если сразу после цифр идёт буква — это идентификатор вроде utf8
-        return if (trimmed.isEmpty() || (end < input.length && input[end].isLetter())) {
+        val identifier = trimmed.isEmpty() || (end < input.length && input[end].isLetter())
+        return if (identifier) {
             Step(trimmed, trimmed.length)
+        } else if (trimmed.contains(DOT) && trimmed.contains(COMMA)) {
+            mixedStep(trimmed) ?: spokenStep(input, at, end, trimmed)
         } else {
             spokenStep(input, at, end, trimmed)
         }
+    }
+
+    /**
+     * Токен с двумя разделителями сразу: «0.36,188».
+     *
+     * Одна дробь двух десятичных знаков не имеет, значит запятая здесь —
+     * граница значений, а не разделитель разрядов. Так агент пишет, когда
+     * перечисляет числа без пробела после запятой. Раньше такой токен целиком
+     * оставался цифрами и уходил в синтез сырым («0.36,188»), теперь это
+     * «ноль целых тридцать шесть сотых, сто восемьдесят восемь».
+     *
+     * Европейскую запись тысяч («1.234,56») не угадываем: там точки делят
+     * число на тройки, и такой токен, как и раньше, остаётся как есть.
+     */
+    private fun mixedStep(word: String): Step? {
+        val comma = word.indexOf(COMMA)
+        val left = word.substring(0, comma)
+        val right = word.substring(comma + 1)
+        val spokenLeft = if (looksGroupedThousands(left)) null else plainToken(left)
+        val spokenRight = if (spokenLeft != null) wholeToken(right) else null
+        return if (spokenLeft != null && spokenRight != null) Step("$spokenLeft, $spokenRight", word.length) else null
+    }
+
+    /** «1.234» — точка делит на тройки: запись тысяч, а не дробь. */
+    private fun looksGroupedThousands(part: String): Boolean {
+        val groups = part.split(DOT)
+        return groups.size > 1 && groups.drop(1).all { it.length == GROUP_DIGITS && isDigits(it) }
     }
 
     /** Из числа, включая пробельные группы тысяч, делает Step. */

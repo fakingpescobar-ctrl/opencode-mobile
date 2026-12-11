@@ -99,23 +99,28 @@ private fun inlineSpans(
     return out
 }
 
-/** Первый маркер с позиции [i] или null, если здесь обычный текст. */
+/**
+ * Первый маркер с позиции [i] или null, если здесь обычный текст.
+ *
+ * Сравнение идёт `startsWith(prefix, i)`, без `line.substring(i)`: на каждый
+ * символ строки создавалась новая подстрока, и разбор длинной строки (а модель
+ * пишет абзацы одной строкой) стоил квадратично — десятки мегабайт копирования
+ * на один тик стрима. Проверка по смещению результат не меняет.
+ */
 private fun nextInline(
     line: String,
     i: Int,
     offset: Int,
-): Pair<MarkSpan, Int>? {
-    val rest = line.substring(i)
-    return when {
-        rest.startsWith("`") -> between(line, i, "`", MarkKind.INLINE_CODE, offset)
-        rest.startsWith("**") -> between(line, i, "**", MarkKind.BOLD, offset)
-        rest.startsWith("[") -> link(line, i, offset)
-        rest.startsWith("http://") || rest.startsWith("https://") -> bareLink(line, i, offset)
-        rest.startsWith("*") -> between(line, i, "*", MarkKind.ITALIC, offset)
-        rest.startsWith("_") -> between(line, i, "_", MarkKind.ITALIC, offset)
+): Pair<MarkSpan, Int>? =
+    when {
+        line.startsWith("`", i) -> between(line, i, "`", MarkKind.INLINE_CODE, offset)
+        line.startsWith("**", i) -> between(line, i, "**", MarkKind.BOLD, offset)
+        line.startsWith("[", i) -> link(line, i, offset)
+        line.startsWith("http://", i) || line.startsWith("https://", i) -> bareLink(line, i, offset)
+        line.startsWith("*", i) -> between(line, i, "*", MarkKind.ITALIC, offset)
+        line.startsWith("_", i) -> between(line, i, "_", MarkKind.ITALIC, offset)
         else -> null
     }
-}
 
 private fun between(
     line: String,
