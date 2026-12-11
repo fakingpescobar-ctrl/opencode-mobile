@@ -437,6 +437,11 @@ internal suspend fun fetchChatSnapshot(port: Int?): ChatSnapshot? =
                     )
                 }
             }
+            // Обрезка окна до 120: старые реплики выпадают из начала. Позицию
+            // просмотра вручную не правим — LazyColumn держит якорь по ключу
+            // первого видимого элемента (ключ — id сервера, см. ChatFeed), и
+            // при выпадении строк сверху индекс пересчитывается сам. Ручная
+            // поправка здесь дала бы двойной сдвиг.
             val take = if (out.size > MAX_SHOWN) out.subList(out.size - MAX_SHOWN, out.size) else out
             val last = out.lastOrNull()
             // «Ход идёт» решает СЫРАЯ лента (см. ChatTurnAlive): старое правило

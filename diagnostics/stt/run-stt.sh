@@ -79,7 +79,8 @@ OVERLAP_SEC = 1
 def transcribe(path):
     with wave.open(path, "rb") as w:
         rate = w.getframerate()
-        frames = w.readframes(w.getnframes())
+        total = w.getnframes()
+        frames = w.readframes(total)
         channels = w.getnchannels()
     samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
     if channels > 1:
@@ -87,6 +88,7 @@ def transcribe(path):
     step = STEP_SEC * rate
     overlap = OVERLAP_SEC * rate
     parts = []
+    windows = 0
     i = 0
     while i < len(samples):
         seg = samples[i : i + step]
@@ -98,18 +100,24 @@ def transcribe(path):
         s.accept_waveform(rate, seg)
         rec.decode_stream(s)
         parts.append(s.result.text)
+        windows += 1
         i += step - overlap
-    return " ".join(parts)
+    return rate, channels, total / rate, windows, " ".join(parts)
 
 
 failed = False
 for path in sorted(glob.glob(GLOB)):
-    print(f"=== FILE {path} ===")
     try:
-        print(transcribe(path))
+        rate, channels, seconds, windows, text = transcribe(path)
+        # Шапка с параметрами файла: по ней видно, был ли ресемплинг и сколько
+        # окон нарезалось. Без них «фраза пропала» не отличить от «файл был
+        # 8 кГц» или «нарезка дала одно окно» (аудит 10.12).
+        print(f"=== FILE {path} rate={rate} ch={channels} dur={seconds:.2f}s windows={windows} ===")
+        print(text)
     except Exception as error:  # noqa: BLE001
         # Один битый WAV не должен ронять весь набор: помечаем файл и идём
         # дальше, но прогон в целом — неуспешный (иначе дефект снова молчит).
+        print(f"=== FILE {path} ===")
         print(f"!!! ERROR {type(error).__name__}: {error}")
         failed = True
     print("=== END FILE ===")

@@ -84,6 +84,7 @@ object RuNumbers {
     private const val COMMA = ','
     private const val PERCENT_SIGN = '%'
     private const val SLASH = '/'
+    private const val MINUS = '-'
     private const val VERSION_SEPARATOR = " точка "
 
     /** Пробельные разделители тысяч: обычный, неразрывный и узкий неразрывный. */
@@ -299,10 +300,30 @@ object RuNumbers {
         val whole = word.substring(0, sep)
         val frac = word.substring(sep + 1)
         if (!isWholePart(whole) || !isFractionPart(frac)) return null
-        return whole
-            .toLongOrNull()
-            ?.let { integer(it) }
-            ?.let { spoken -> fraction(frac)?.let { tail -> "$spoken целых $tail" } }
+        val value = whole.toLongOrNull() ?: return null
+        val spoken = wholeWord(value) ?: return null
+        val tail = fraction(frac) ?: return null
+        return "$spoken $tail"
+    }
+
+    /**
+     * Целая часть дроби согласуется по последней цифре: «одна целая», «две
+     * целых», «двадцать одна целая», «двадцать две целых».
+     *
+     * «1,5» читается «одна целая пять десятых», а не «один целых»: у целой
+     * части своё согласование, и прежний безусловный [integer] ошибался на
+     * каждом числе, оканчивающемся на 1 или 2.
+     */
+    private fun wholeWord(value: Long): String? {
+        val word = integer(value) ?: return null
+        val feminine =
+            when {
+                word.endsWith("один") -> word.removeSuffix("один") + "одна"
+                word.endsWith("два") -> word.removeSuffix("два") + "две"
+                else -> word
+            }
+        val singular = value % LAST_DIGIT_BASE == LAST_DIGIT_ONE && value % LAST_TWO_BASE != TEENS_LOW
+        return "$feminine ${if (singular) "целая" else "целых"}"
     }
 
     private fun isWholePart(s: String): Boolean = isDigits(s) && s.length <= MAX_DIGITS
@@ -343,9 +364,26 @@ object RuNumbers {
     ): Step =
         when {
             input[at] == SLASH -> slashStep(input, at)
+            input[at] == MINUS && minusBeforeDigit(input, at) -> Step("минус ", 1)
             input[at].isDigit() && !gluedToLetters(input, at) -> numericStep(input, at)
             else -> Step(input[at].toString(), 1)
         }
+
+    /**
+     * ASCII-минус перед числом — это слово «минус», а не символ.
+     *
+     * `-42` раньше уходило в движок как «-сорок два»: знак оставался в тексте
+     * (он в `SAFE_PUNCT`), и синтез спотыкался о него. Префикс слова/цифры
+     * (`gpt-4`, диапазон `5-6`) минусом не считается — там дефис часть имени.
+     */
+    private fun minusBeforeDigit(
+        input: String,
+        at: Int,
+    ): Boolean {
+        if (input.getOrNull(at + 1)?.isDigit() != true) return false
+        val prev = input.getOrNull(at - 1)
+        return prev == null || (!prev.isLetterOrDigit() && prev != MINUS)
+    }
 
     /**
      * Слэш между числами — «на» («24/7» → «двадцать четыре на семь»), между
@@ -462,13 +500,21 @@ object RuNumbers {
         return if (isGroup) digits else from
     }
 
-    /** «85%» → «восемьдесят пять процентов», но «1%» → «один процент». */
-    private fun withPercent(word: String): String? =
-        token(word)?.let { spoken ->
-            word
-                .split(DOT, COMMA)
-                .first()
-                .toLongOrNull()
-                ?.let { value -> "$spoken ${plural(value, "процент", "процента", "процентов")}" }
-        }
+    /**
+     * «85%» → «восемьдесят пять процентов», но «1%» → «один процент».
+     *
+     * У дроби и версии своя форма: «1,5 %» — «одна целая пять десятых
+     * процента», «2.0.15%» — «… процентов». Прежний разбор брал первую группу
+     * версии как число и давал «… пятнадцать процента».
+     */
+    private fun withPercent(word: String): String? {
+        val spoken = token(word) ?: return null
+        val form =
+            when {
+                word.count { it == DOT } >= VERSION_DOTS -> "процентов"
+                word.contains(DOT) || word.contains(COMMA) -> "процента"
+                else -> word.toLongOrNull()?.let { plural(it, "процент", "процента", "процентов") } ?: return null
+            }
+        return "$spoken $form"
+    }
 }

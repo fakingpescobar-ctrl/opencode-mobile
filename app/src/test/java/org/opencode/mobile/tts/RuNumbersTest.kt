@@ -104,14 +104,17 @@ class RuNumbersTest {
     }
 
     /**
-     * Известная шероховатость, зафиксированная чтобы не потерялась: у дробной
-     * части своё склонение («целых»), а у целого — то же слово. 1,5 корректно
-     * читается «одна целая пять десятых». Пока чиним только detekt, поведение
-     * не трогаем — тест служит маяком: когда поправят, упадёт здесь.
+     * Целая часть дроби согласуется по-русски: «одна целая», «две целых».
+     * Раньше всегда было «один целых» — ошибка слышна на «1,5».
      */
     @Test
-    fun convert_knownRoughEdge_wholePartAlwaysPlural() {
-        assertEquals("один целых пять десятых", RuNumbers.convert("1,5"))
+    fun convert_decimalWholePartInflects() {
+        assertEquals("одна целая пять десятых", RuNumbers.convert("1,5"))
+        assertEquals("две целых пять десятых", RuNumbers.convert("2,5"))
+        assertEquals("три целых пять десятых", RuNumbers.convert("3,5"))
+        assertEquals("двадцать одна целая пять десятых", RuNumbers.convert("21,5"))
+        assertEquals("двадцать две целых пять десятых", RuNumbers.convert("22,5"))
+        assertEquals("одиннадцать целых пять десятых", RuNumbers.convert("11,5"))
     }
 
     /** Проценты склоняются по самому числу: 1 процент, 2 процента, 5 процентов. */
@@ -135,6 +138,13 @@ class RuNumbersTest {
         assertEquals("сто процентов", RuNumbers.convert("100 %"))
         assertEquals("один процент", RuNumbers.convert("1 %"))
         assertEquals("два целых пять десятых процента", RuNumbers.convert("2,5 %"))
+    }
+
+    /** У дроби и версии процент не склоняется по первой группе числа. */
+    @Test
+    fun convert_percentAfterFractionAndVersion() {
+        assertEquals("одна целая пять десятых процента", RuNumbers.convert("1,5 %"))
+        assertEquals("два точка ноль точка пятнадцать процентов", RuNumbers.convert("2.0.15%"))
     }
 
     /**
@@ -186,10 +196,13 @@ class RuNumbersTest {
         assertEquals("модель пятнадцать, пять ГБ", RuNumbers.convert("модель 15, 5 ГБ"))
     }
 
-    /** Минус не читается словом, но число после него — читается. */
+    /** ASCII-минус перед числом читается словом; дефис в имени — нет. */
     @Test
-    fun convert_negativeKeepsSignChar() {
-        assertEquals("-сорок два", RuNumbers.convert("-42"))
+    fun convert_negativeIsSpoken() {
+        assertEquals("минус сорок два", RuNumbers.convert("-42"))
+        assertEquals("температура минус пять", RuNumbers.convert("температура -5"))
+        assertEquals("gpt-4", RuNumbers.convert("gpt-4"))
+        assertEquals("5-6", RuNumbers.convert("5-6"))
     }
 
     /**

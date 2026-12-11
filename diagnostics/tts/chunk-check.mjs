@@ -1,4 +1,10 @@
 // Порт боевого пути: снапшоты -> SpeechFilter.delta -> SentenceChunker (с fence-скиппером) -> speechableText.
+//
+// Чего здесь НЕТ: SpeechSanitizer (транслитерация, словарь терминов, вырезание
+// путей), RuNumbers и RuAccent. Их порт в JS разошёлся бы с Kotlin и врал бы
+// правдоподобнее, чем честная пометка. Поэтому `spoken` ниже — верхняя граница
+// «что дойдёт до синтеза», а точный вход движка показывает живой `synth_text`
+// из /v1/ui/tts/test (см. diagnostics/stt/README.md).
 const HARD = 'HARD', SOFTISH = 'SOFTISH', SOFT = 'SOFT', NONE = 'NONE';
 const marks = () => ({ hard: NONE, soft: NONE, softish: NONE });
 
@@ -196,6 +202,7 @@ for (let k = 0, w = 0; w < gotWords.length; w++) {
 console.log(JSON.stringify({
   rawChars: RAW.length, chunks: allChunks.length, spokenChunks: spoken.length,
   expectedWords: expWords.length, gotWords: gotWords.length, missing, extra,
+  notSimulated: ['SpeechSanitizer', 'RuNumbers', 'RuAccent'],
 }, null, 2));
 console.log('--- SPOKEN ---');
 console.log(spoken.join('\n'));

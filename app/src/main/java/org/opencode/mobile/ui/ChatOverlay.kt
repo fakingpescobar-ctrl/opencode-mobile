@@ -282,6 +282,10 @@ fun ChatOverlay(
                 speechRecognizer?.destroy()
             } catch (_: Exception) {
             }
+            // Уход из чата гасит озвучку: TtsNarrator — синглтон, и без этого
+            // очередь/синтез/отложенный текст переживали закрытие экрана, а
+            // человек слышал ответ уже вне чата (аудит 10.12).
+            TtsNarrator.stop()
         }
     }
     var listening by remember { mutableStateOf(false) }
@@ -1033,19 +1037,32 @@ fun ChatOverlay(
     }
 
     // Отслеживаем, ушёл ли юзер от низа списка вручную.
+    //
+    // Одного firstVisibleItemIndex мало: свайп внутри одного длинного сообщения
+    // индекс не меняет, флаг оставался false, и следующий тик thinking/liveTool
+    // отбирал ручную прокрутку (аудит 10.12). Поэтому смотрим и смещение внутри
+    // элемента, и «есть ли куда листать вперёд»: у низа списка canScrollForward
+    // == false, и это честнее сравнения с размером ленты (он обрезан до 120).
     LaunchedEffect(listState) {
-        var prevIdx = -1
-        snapshotFlow { listState.firstVisibleItemIndex }
-            .collect { idx ->
-                if (idx < 0) return@collect
-                val total = ui.snapshot?.messages?.size ?: 0
-                if (idx >= total - 1) {
-                    userScrolledUp = false // юзер на самом низу — автоскролл можно
-                } else if (prevIdx >= 0 && idx < prevIdx) {
-                    userScrolledUp = true // юзер сам листает вверх — не дёргать
-                }
-                prevIdx = idx
+        var prevIdx = listState.firstVisibleItemIndex
+        var prevOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.isScrollInProgress,
+            )
+        }.collect { (idx, offset, scrolling) ->
+            val movedUp = idx < prevIdx || (idx == prevIdx && offset < prevOffset)
+            when {
+                !listState.canScrollForward -> userScrolledUp = false // юзер на самом низу
+                // Только живой жест: перестройка ленты (обрезка, ключи) двигает
+                // индекс сама, и это не повод блокировать автопрокрутку.
+                scrolling && movedUp -> userScrolledUp = true
             }
+            prevIdx = idx
+            prevOffset = offset
+        }
     }
 
     LaunchedEffect(Unit) {

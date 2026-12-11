@@ -73,10 +73,16 @@ object TtsNarrator {
     /**
      * Текст, который пришёл, пока движок грузился: пара «текст, ответ дописан».
      *
-     * Держим ровно один — последний. Поток ответов в чате быстрее загрузки модели,
-     * так что очередь из текстов только размножила бы озвучку устаревших кусков.
+     * Отложенного два слота, и это важно. Ответ и превью голоса приходят из
+     * разных мест: ответ — из поллинга чата, превью — из тапа по голосу в
+     * настройках. Общий слот означал, что тап по голосу затирал ещё не
+     * озвученный ответ (найдено аудитом 10.12). Ответ важнее тестовой фразы,
+     * поэтому он лежит отдельно и не вытесняется.
      */
-    private var deferred: Pair<String, Boolean>? = null
+    private var deferredAnswer: Pair<String, Boolean>? = null
+
+    /** Тестовая фраза из настроек, ждущая сборки движка. */
+    private var deferredPreview: String? = null
 
     private val loader = Executors.newSingleThreadExecutor { r ->
         Thread(r, "tts-loader").apply { isDaemon = true }
@@ -131,7 +137,8 @@ object TtsNarrator {
         val cfg = TtsConfig.read(context)
         loadedFor = ""
         loadingFor = ""
-        deferred = null
+        deferredAnswer = null
+        deferredPreview = null
         ensureSpeaker(context, cfg)
     }
 
@@ -154,9 +161,9 @@ object TtsNarrator {
             // Движок грузится в фоне (первый запуск грузит модель — около секунды).
             // Раньше текст здесь просто проглатывался: включил озвучку, отправил
             // вопрос — первый ответ молчал, озвучка начиналась только со второго.
-            // Откладываем последний куст текста и доигрываем его сразу после
-            // загрузки движка.
-            deferred = text to isFinal
+            // Откладываем последний кусок ответа и доигрываем его сразу после
+            // загрузки движка. Превью голоса лежит в своём слоте и ответ не затрёт.
+            deferredAnswer = text to isFinal
             TtsStats.record(
                 chars = text.length,
                 chunks = 0,
@@ -197,7 +204,12 @@ object TtsNarrator {
             return
         }
         if (delta is SpeechFilter.Delta.Rewritten) {
+            // Контракт `Rewritten`: `text` — уже хвост после общего префикса, а
+            // вызывающий решает про чанкер. Без сброса к невыданному хвосту
+            // приклеивался новый: «abcde» + «XYZ» вместо «XYZ». Сбрасываем и
+            // подаём только то, что реально изменилось с позиции from.
             Log.i(TAG, "текст перезаписан, беру хвост с позиции ${delta.from}")
+            chunker.reset()
         }
         if (delta.text.isEmpty() && !isFinal) return
         consumedPrefix = text
@@ -250,6 +262,16 @@ object TtsNarrator {
      * делает состояние очереди однозначным.
      */
     fun stop() {
+        stopPlayback(clearDeferred = true)
+    }
+
+    /**
+     * Общая часть [stop] и превью голоса.
+     *
+     * [clearDeferred] == false нужен превью: оно гасит текущую речь, но не
+     * должно выбрасывать ответ, который ещё ждёт сборки движка (аудит 10.12).
+     */
+    private fun stopPlayback(clearDeferred: Boolean) {
         // Текст снятой реплики запоминаем: курсор озвучки продолжит отдавать её
         // на каждом поллинге, и без метки уже услышанное читалось бы заново.
         // Повторный stop() (кнопка, потом поллинг) метку не затирает: нового
@@ -257,7 +279,10 @@ object TtsNarrator {
         stoppedPrefix = consumedPrefix.takeIf { it.isNotEmpty() } ?: stoppedPrefix
         consumedPrefix = ""
         chunker.reset()
-        deferred = null
+        if (clearDeferred) {
+            deferredAnswer = null
+            deferredPreview = null
+        }
         // Причину отката здесь НЕ трогаем: stop() зовут из radio-строк и при тапе по
         // уже выбранному движку, где ключ не меняется и движок не пересобирается -
         // сброс стёр бы причину навсегда. Сбрасывает её ensureSpeaker, то есть
@@ -306,13 +331,24 @@ object TtsNarrator {
     ) {
         val cfg = TtsConfig.read(context)
         if (!cfg.isEnabled || text.isBlank()) return
-        stop()
+        // Превью гасит текущую речь, но не ответ, отложенный до конца загрузки:
+        // ответ — настоящий контент, тестовая фраза его не вытесняет.
+        stopPlayback(clearDeferred = false)
         val sp = ensureSpeaker(context, cfg)
         if (sp == null) {
-            deferred = text to true
+            deferredPreview = text
             Log.i(TAG, "превью голоса отложено: движок грузится")
             return
         }
+        enqueuePreview(sp, cfg, text)
+    }
+
+    /** Превью — отдельный, одноразовый чанкер: курсор ответа оно не двигает. */
+    private fun enqueuePreview(
+        sp: TtsSpeaker,
+        cfg: TtsConfig,
+        text: String,
+    ) {
         sp.start(cfg.sid, cfg.speechRate)
         val chunks = SentenceChunker().let { it.push(text) + it.flush() }
         chunks.mapNotNull(SpeechFilter::speechableText).forEach { sp.enqueue(it) }
@@ -411,20 +447,26 @@ object TtsNarrator {
                 applyDumpPref(context)
                 // Готовым движок считается только здесь: с этого момента
                 // ensureSpeaker отдаёт его, а не откладывает текст.
-                if (stillCurrent) {
-                    loadedFor = key
-                    loadingFor = ""
-                }
+                if (!stillCurrent) return@execute
+                loadedFor = key
+                loadingFor = ""
 
                 // Текст, пришедший во время загрузки, озвучиваем сразу — иначе первый
-                // ответ после включения озвучки пропадал бы молча.
-                val late = deferred
-                if (late != null) {
-                    deferred = null
-                    speaker?.let { fresh ->
-                        Log.i(TAG, "доигрываю отложенный текст: ${late.first.length} симв.")
-                        speak(fresh, cfg, late.first, late.second)
-                    }
+                // ответ после включения озвучки пропадал бы молча. Превью — первым:
+                // человек только что тапнул по голосу и ждёт ответа на тап; ответ
+                // встаёт следом, ничего не теряя.
+                val preview = deferredPreview
+                deferredPreview = null
+                val fresh = speaker
+                if (preview != null && fresh != null) {
+                    Log.i(TAG, "доигрываю отложенное превью: ${preview.length} симв.")
+                    enqueuePreview(fresh, cfg, preview)
+                }
+                val late = deferredAnswer
+                deferredAnswer = null
+                if (late != null && fresh != null) {
+                    Log.i(TAG, "доигрываю отложенный текст: ${late.first.length} симв.")
+                    speak(fresh, cfg, late.first, late.second)
                 }
             }.onFailure { failure ->
                 Log.e(TAG, "движок ${cfg.engine.label} упал при загрузке", failure)

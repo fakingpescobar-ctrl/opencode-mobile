@@ -53,6 +53,12 @@ for (let i = 0; i < frames; i++) {
 
 const targetRate = 16000;
 const ratio = targetRate / fmt.rate;
+if (fmt.rate > targetRate) {
+  console.warn(
+    "warning: линейная интерполяция без ФНЧ — верхние частоты выше 8 кГц завернутся. " +
+      "Годится для ужатия перед коммитом, не для эталонной приёмки (её ресемплит run-stt.sh через soxr).",
+  );
+}
 const outLen = Math.max(1, Math.floor(frames * ratio));
 const pcm = Buffer.alloc(outLen * 2);
 for (let i = 0; i < outLen; i++) {

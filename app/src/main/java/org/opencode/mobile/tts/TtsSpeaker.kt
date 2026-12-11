@@ -154,7 +154,7 @@ class TtsSpeaker(
                 try {
                     synth.synthesize(forSynth, sid, speed)
                 } catch (t: Throwable) {
-                    Log.e(TAG, "ᨭ⥧ 㯠� �� <${sentence.take(40)}>: ${t.message}")
+                    Log.e(TAG, "синтез упал на «${sentence.take(40)}»: ${t.message}", t)
                     null
                 }
             // Пока шёл синтез, юзер мог нажать стоп — результат больше не нужен.
