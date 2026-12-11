@@ -1076,9 +1076,6 @@ fun ChatOverlay(
         // живёт в ui/chat/ChatPollTick.kt с тестом; здесь только цикл и побочные
         // эффекты: запрос снапшота, обрыв хода, озвучка и запись в состояние Compose.
         var poll = ChatPollState()
-        // Прошлое состояние выключателя: переход «выкл → вкл» разоружает курсор,
-        // чтобы включение озвучки не читало вслух последний готовый ответ.
-        var narrationWasOn = tts.on
         while (true) {
             // Экономия батареи/CPU в фоне: если Activity не видна (на заднем плане),
             // обновлять UI бессмысленно. Пропускаем поллинг и спим длинным квантом.
@@ -1117,12 +1114,6 @@ fun ChatOverlay(
                 withContext(Dispatchers.IO) { abortSession(serverPort, abort.sessionId) }
             }
             val publish = decision.publish
-            // Включение озвучки проверяем на каждом тике, а не только когда
-            // пришёл новый снапшот: панель меняет prefs, чат при этом молчит,
-            // и переход «выкл → вкл» иначе можно не заметить.
-            val narrationOn = tts.on
-            if (narrationOn && !narrationWasOn) ttsNarration.disarmAfterEnable()
-            narrationWasOn = narrationOn
             if (publish != null) {
                 ui.snapshot =
                     if (sttMetaCache.isEmpty()) {
@@ -1154,14 +1145,18 @@ fun ChatOverlay(
                         ?.id
                         ?.takeIf { it.isNotBlank() }
                 // Включение озвучки на ходу не читает последний готовый ответ:
-                // это история, а не новый ход. Курсор разоружается (см. выше),
-                // следующий вопрос снова вооружит его.
+                // курсор сам замирает, пока `enabled=false`, и разоружается на
+                // включении. Читаем `tts.on` здесь, а не захваченный на старте
+                // `ttsOn`: LaunchedEffect(Unit) держит значение первой композиции,
+                // и включение в панели без перезапуска оставляло чат немым.
+                val narrationOn = tts.on
                 val plan =
                     ttsNarration.onSnapshot(
                         NarrationInput(
                             sessionId = publish.activeId,
                             lastUserId = lastUserId,
                             thinking = publish.thinking,
+                            enabled = narrationOn,
                             assistants =
                                 publish.messages
                                     .filter { it.role == "assistant" }

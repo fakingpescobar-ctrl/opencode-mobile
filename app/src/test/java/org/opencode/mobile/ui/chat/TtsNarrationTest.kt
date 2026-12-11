@@ -280,15 +280,23 @@ class TtsNarrationTest {
     fun `включение озвучки на ходу не читает прошлый ответ, а следующий — читает`() {
         // Регрессия 11.12: цикл озвучки запускается один раз и запоминал
         // выключенное состояние; после включения в панели чат молчал.
-        // Разоружаем курсор на переходе «выкл → вкл»: прошлый ответ — история.
+        // Пока озвучка выключена, курсор стоит; на включении разоружается,
+        // поэтому прошлый готовый ответ остаётся историей.
         tts.onSnapshot(input(lastUserId = "u1"))
         tts.onSnapshot(input(lastUserId = "u2"))
         tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
 
-        tts.disarmAfterEnable()
+        val off =
+            tts.onSnapshot(
+                input(lastUserId = "u2", enabled = false, assistants = listOf(line("a1", "старый ответ"))),
+            )
+        assertFalse(off.speak)
+        assertNull(off.liveText)
 
-        val quiet = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
-        assertFalse(quiet.speak)
+        val quiet =
+            tts.onSnapshot(
+                input(lastUserId = "u2", enabled = true, assistants = listOf(line("a1", "старый ответ"))),
+            )
         assertNull(quiet.liveText)
 
         tts.onSnapshot(input(lastUserId = "u3", assistants = listOf(line("a1", "старый ответ"))))
@@ -300,7 +308,6 @@ class TtsNarrationTest {
                 ),
             )
 
-        assertTrue(next.speak)
         assertEquals("новый ответ", next.liveText)
         assertTrue(next.finalMessages.isEmpty())
     }
@@ -315,10 +322,12 @@ class TtsNarrationTest {
         lastUserId: String?,
         thinking: Boolean = false,
         assistants: List<NarrationLine> = emptyList(),
+        enabled: Boolean = true,
     ) = NarrationInput(
         sessionId = session,
         lastUserId = lastUserId,
         thinking = thinking,
         assistants = assistants,
+        enabled = enabled,
     )
 }

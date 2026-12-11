@@ -58,7 +58,23 @@ internal class TtsNarration {
     /** id уже отданных реплик — защита от повторного чтения после сдвига окна. */
     private val spoken = LinkedHashSet<String>()
 
+    /**
+     * Выключенная озвучка не двигает курсор: иначе включение на ходу читало бы
+     * последний готовый ответ как новый текст. При включении курсор разоружается,
+     * и следующий вопрос вооружает его заново.
+     */
+    private var wasEnabled = true
+
     fun onSnapshot(input: NarrationInput): NarrationPlan {
+        if (!input.enabled) {
+            wasEnabled = false
+            return NarrationPlan()
+        }
+        if (!wasEnabled) {
+            wasEnabled = true
+            armed = false
+            resetCursor()
+        }
         val stop = advanceSession(input)
         val last = input.assistants.lastOrNull()
         return when {
@@ -174,18 +190,6 @@ internal class TtsNarration {
         return out
     }
 
-    /**
-     * Выключили и снова включили озвучку на ходу: текущий оборот забыт.
-     *
-     * Включение — не команда «прочитай последний ответ»: без этого курсор уже
-     * знал liveId прошлой реплики, и первый же тик после включения озвучивал
-     * историю. Следующий вопрос вооружит курсор заново.
-     */
-    fun disarmAfterEnable() {
-        armed = false
-        resetCursor()
-    }
-
     private fun resetCursor() {
         liveId = null
         skippedId = null
@@ -211,6 +215,8 @@ internal data class NarrationInput(
     val thinking: Boolean,
     /** Все assistant-реплики окна по порядку; текст может быть пустым. */
     val assistants: List<NarrationLine>,
+    /** Включена ли озвучка сейчас; выключенная не двигает курсор. */
+    val enabled: Boolean = true,
 )
 
 /** Что сделать с нарратором по этому снапшоту. */
