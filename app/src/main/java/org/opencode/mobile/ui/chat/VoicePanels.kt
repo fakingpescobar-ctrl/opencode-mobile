@@ -451,8 +451,7 @@ private fun TtsVoiceSection(tts: TtsSettings, context: Context) {
                     .border(1.dp, if (active) Accent else Color(0xFF34415A), RoundedCornerShape(10.dp))
                     .clickable {
                         tts.update { it.copy(sid = sid) }
-                        // stop() здесь не нужен: speakPreview сам гасит старую речь,
-                        // но при этом не выбрасывает отложенный ответ (аудит 10.12).
+                        // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
                         val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
                         TtsNarrator.speakPreview(context, phrase)
                     }
