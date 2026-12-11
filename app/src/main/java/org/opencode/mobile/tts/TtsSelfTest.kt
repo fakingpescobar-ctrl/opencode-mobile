@@ -31,6 +31,21 @@ object TtsSelfTest {
     /** Фраза по умолчанию: короткая, с числами и без разметки — как обычный ответ. */
     const val DEFAULT_TEXT = "Проверка озвучки. Раз, два, три."
 
+    /**
+     * Фраза-эталон для проверки текстового пути. В ней есть всё, что раньше
+     * уходило в синтез кашей: `№`, `₽`, латиница, число и висячий предлог.
+     * Проверяется не текст пользователя, а эталон — иначе самопроверка с
+     * произвольной фразой объявляла бы дефектом её содержимое.
+     */
+    internal const val CONTENT_PROBE =
+        "Дом № 5, цена 100 ₽. Файл WAV в README, CI зелёный. Отчёт лежит в ."
+
+    /** Что проверка обязана услышать в подготовленном эталоне. */
+    private val REQUIRED_SPEECH = listOf("номер", "рублей", "вейв", "ридми", "си ай", "лежит.")
+
+    /** Символы, которых в словаре голоса нет: им нечего делать в готовом тексте. */
+    private const val FORBIDDEN_SPEECH = "№₽#_|[]@\\—–…"
+
     /** Ниже этого пика сигнал считаем тишиной: -60 dBFS. */
     private const val SILENCE_PEAK = 0.001
 
@@ -58,6 +73,7 @@ object TtsSelfTest {
         val played: Boolean,
         val synthText: String = "",
         val debug: String = "",
+        val textProblems: List<String> = emptyList(),
     )
 
     /**
@@ -84,27 +100,22 @@ object TtsSelfTest {
         }
         // Гоняем тот же путь, что и живая озвучка: иначе самопроверка проверяла
         // бы не то, что слышит человек (RUAccent включается в TtsSpeaker).
-        //
-        // Чанкер и фильтр здесь не для красоты: живой Narrator режет ответ на
-        // куски и выбрасывает код/таблицы, а TtsSpeaker до синтеза переводит
-        // числа в русские слова ([RuNumbers]). Раньше самопроверка шла мимо
-        // этого, и «188 790 211 байт» синтезировалось цифрами, а фильтр не
-        // проверялся вовсе — то есть зелёный self-test ничего не говорил о том,
-        // что реально уходит в звук.
-        val chunks = SentenceChunker().let { it.push(text) + it.flush() }
-        val spoken =
-            chunks
-                .mapNotNull(SpeechFilter::speechableText)
-                .map(SpeechSanitizer::sanitize)
-                .filter { it.isNotEmpty() }
-        val prepared = spoken.map { RuNumbers.convert(it) }
+        val preparedText = prepareForSynth(text)
+        if (preparedText.isBlank()) {
+            return failure(cfg, resolved, "фильтр и санитайзер не оставили ни слова")
+        }
+        // Страж содержимого: «звук есть» ещё не значит «слова те же». Эталон
+        // прогоняется тем же конвейером, и если санитайзер перестал переводить
+        // «WAV» в «вейв» или «№» — в «номер», проверка падает с причиной, а не
+        // молчит зелёным.
+        val textProblems = speechTextProblems(prepareForSynth(CONTENT_PROBE))
         val forSynth =
             runCatching {
                 RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
-                RuAccentPreprocessor.process(prepared.joinToString(" "))
-            }.getOrDefault(prepared.joinToString(" "))
+                RuAccentPreprocessor.process(preparedText)
+            }.getOrDefault(preparedText)
         if (forSynth.isBlank()) {
-            return failure(cfg, resolved, "фильтр и санитайзер не оставили ни слова: ${chunks.size} кусков")
+            return failure(cfg, resolved, "RUAccent вернул пустой текст")
         }
         val audio = synth.synthesize(forSynth, cfg.sid, cfg.speechRate)
         if (audio == null) {
@@ -115,9 +126,15 @@ object TtsSelfTest {
         val saved = runCatching { writeWav(file, audio) }.getOrNull()
         val audible = !audio.isEmpty && peak > SILENCE_PEAK
         val played = play && audible && playAudio(audio)
+        val ok = audible && textProblems.isEmpty()
         return Result(
-            ok = audible,
-            reason = if (audible) null else "синтез вернул тишину",
+            ok = ok,
+            reason =
+                when {
+                    textProblems.isNotEmpty() -> "текст до синтеза искажён: " + textProblems.joinToString(", ")
+                    !audible -> "синтез вернул тишину"
+                    else -> null
+                },
             engine = cfg.engine.prefValue,
             effective = resolved.effective.prefValue,
             samples = audio.samples.size,
@@ -129,7 +146,43 @@ object TtsSelfTest {
             synthText = forSynth,
             debug = RuAccentPreprocessor.debugState() + " | " + RuAccentPreprocessor.omographDebug() +
                 " | selfcheck=" + RuAccentPreprocessor.omographSelfCheck(),
+            textProblems = textProblems,
         )
+    }
+
+    /**
+     * Тот самый путь, который проходит живой ответ до синтеза: чанкер режет
+     * текст и выбрасывает код/таблицы, фильтр убирает разметку, санитайзер
+     * переводит латиницу и символы словаря, [RuNumbers] — числа. RUAccent сюда
+     * не входит: он ставит ударения значками, и проверка подстрок на нём врёт.
+     */
+    internal fun prepareForSynth(text: String): String {
+        val chunks = SentenceChunker().let { it.push(text) + it.flush() }
+        val spoken =
+            chunks
+                .mapNotNull(SpeechFilter::speechableText)
+                .map(SpeechSanitizer::sanitize)
+                .filter { it.isNotEmpty() }
+        return spoken.map { RuNumbers.convert(it) }.joinToString(" ")
+    }
+
+    /**
+     * Что не так с готовым текстом. Пустой список — можно синтезировать.
+     *
+     * Проверки содержательные, а не «строка непустая»: прежний self-test был
+     * зелёным даже если «WAV» читался «вав», а «№» — мусором, потому что смотрел
+     * только на длину и пик файла. Здесь ловится именно порча текста.
+     */
+    internal fun speechTextProblems(prepared: String): List<String> {
+        val problems = ArrayList<String>()
+        for (word in REQUIRED_SPEECH) {
+            if (!prepared.contains(word)) problems += "нет «$word»"
+        }
+        val stale = FORBIDDEN_SPEECH.filter { it in prepared }.distinct()
+        if (stale.isNotEmpty()) problems += "остались символы " + stale.joinToString(" ")
+        if (prepared.any { it in 'A'..'Z' || it in 'a'..'z' }) problems += "осталась латиница"
+        if (prepared.any { it.isDigit() }) problems += "остались цифры"
+        return problems
     }
 
     private fun failure(

@@ -715,6 +715,7 @@ object AppInstallBridge {
                 .put("file", result.file ?: JSONObject.NULL)
                 .put("played", result.played)
                 .put("synth_text", result.synthText)
+                .put("text_problems", result.textProblems.joinToString("; "))
                 .put("debug", result.debug),
         )
     }

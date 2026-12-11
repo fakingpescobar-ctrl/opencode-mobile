@@ -137,4 +137,25 @@ class SpeechSanitizerTest {
         // целиком, в том числе с типографским дефисом внутри токена.
         assertEquals("Смотри и всё", SpeechSanitizer.sanitize("Смотри node\u2011js/foo.txt и всё"))
     }
+
+    @Test
+    fun `висячий предлог перед знаком уходит вместе со словом`() {
+        // Прежнее правило знало только «в»: «на .», «с ,», «по .» оставались
+        // и читались как отдельные предлоги с паузой.
+        assertEquals("Отчёт лежит.", SpeechSanitizer.sanitize("Отчёт лежит в ."))
+        assertEquals("Смотрит.", SpeechSanitizer.sanitize("Смотрит на ."))
+        assertEquals("Список, и всё.", SpeechSanitizer.sanitize("Список с , и всё."))
+        assertEquals(
+            "Думал об этом, а получилось!",
+            SpeechSanitizer.sanitize("Думал об этом, а получилось!"),
+        )
+    }
+
+    @Test
+    fun `предлог в конце куска не режется`() {
+        // Чанкер режет длинный ответ по пробелу, и «положил в» в конце куска —
+        // начало фразы. Удалять здесь предлог значит терять слово на стыке.
+        assertEquals("положил в", SpeechSanitizer.sanitize("положил в"))
+        assertEquals("положил на", SpeechSanitizer.sanitize("положил на"))
+    }
 }
