@@ -1164,7 +1164,12 @@ fun ChatOverlay(
                         ),
                     )
                 if (plan.stop) TtsNarrator.stop()
-                if (ttsOn && plan.speak) {
+                // Читаем `tts.on` здесь, а не захваченный на старте `ttsOn`:
+                // LaunchedEffect(Unit) не перезапускается, и его тело держит
+                // значение из первой композиции. Включил озвучку в панели без
+                // перезапуска приложения — цикл продолжал видеть `false`, и
+                // чат молчал, хотя кнопка «Проверить» говорила (баг 11.12).
+                if (tts.on && plan.speak) {
                     if (plan.finishPrevious) TtsNarrator.onNewAssistantMessage()
                     plan.finalMessages.forEach {
                         TtsNarrator.onAssistantText(context, it, isFinal = true)
