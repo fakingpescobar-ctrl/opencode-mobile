@@ -178,7 +178,7 @@ object TtsSelfTest {
         for (word in REQUIRED_SPEECH) {
             if (!prepared.contains(word)) problems += "нет «$word»"
         }
-        val stale = FORBIDDEN_SPEECH.filter { it in prepared }.distinct()
+        val stale = FORBIDDEN_SPEECH.toList().filter { it in prepared }.distinct()
         if (stale.isNotEmpty()) problems += "остались символы " + stale.joinToString(" ")
         if (prepared.any { it in 'A'..'Z' || it in 'a'..'z' }) problems += "осталась латиница"
         if (prepared.any { it.isDigit() }) problems += "остались цифры"
