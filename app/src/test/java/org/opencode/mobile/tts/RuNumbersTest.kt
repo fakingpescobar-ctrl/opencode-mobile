@@ -264,4 +264,30 @@ class RuNumbersTest {
     fun convert_groupedThousandsStayUntouched() {
         assertEquals("1.234,56", RuNumbers.convert("1.234,56"))
     }
+
+    /**
+     * Процент после смешанного токена вешается на последнее значение.
+     *
+     * «1.5,2 %» — это два значения, а не одна дробь: запятая здесь граница, и
+     * знак относится к последнему числу. Раньше «%» оставался в тексте сырым,
+     * потому что ветка процентов в смешанный разбор не заходила.
+     */
+    @Test
+    fun convert_percentFollowsLastMixedValue() {
+        assertEquals(
+            "одна целая пять десятых, два процента",
+            RuNumbers.convert("1.5,2 %"),
+        )
+        assertEquals(
+            "ноль целых тридцать шесть сотых, сто восемьдесят восемь процентов",
+            RuNumbers.convert("0.36,188%"),
+        )
+        assertEquals("одна целая пять десятых, один процент", RuNumbers.convert("1.5,1 %"))
+    }
+
+    /** Европейская запись с процентом остаётся сырой: её по-прежнему не угадываем. */
+    @Test
+    fun convert_groupedThousandsPercentStayUntouched() {
+        assertEquals("1.234,56 %", RuNumbers.convert("1.234,56 %"))
+    }
 }

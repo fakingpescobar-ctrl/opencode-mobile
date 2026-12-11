@@ -411,7 +411,7 @@ object RuNumbers {
         return if (identifier) {
             Step(trimmed, trimmed.length)
         } else if (trimmed.contains(DOT) && trimmed.contains(COMMA)) {
-            mixedStep(trimmed) ?: spokenStep(input, at, end, trimmed)
+            mixedStep(input, at, trimmed) ?: spokenStep(input, at, end, trimmed)
         } else {
             spokenStep(input, at, end, trimmed)
         }
@@ -428,14 +428,33 @@ object RuNumbers {
      *
      * Европейскую запись тысяч («1.234,56») не угадываем: там точки делят
      * число на тройки, и такой токен, как и раньше, остаётся как есть.
+     *
+     * Процент после смешанного токена вешается на последнее значение:
+     * «1.5,2 %» — это «одна целая пять десятых, два процента», а не сырой
+     * знак в конце. Раньше ветка процентов сюда не заходила, и «%» уходил в
+     * синтез символом, которого в словаре голоса нет.
      */
-    private fun mixedStep(word: String): Step? {
+    private fun mixedStep(
+        input: String,
+        at: Int,
+        word: String,
+    ): Step? {
         val comma = word.indexOf(COMMA)
         val left = word.substring(0, comma)
         val right = word.substring(comma + 1)
         val spokenLeft = if (looksGroupedThousands(left)) null else plainToken(left)
         val spokenRight = if (spokenLeft != null) wholeToken(right) else null
-        return if (spokenLeft != null && spokenRight != null) Step("$spokenLeft, $spokenRight", word.length) else null
+        if (spokenLeft == null || spokenRight == null) return null
+        val percentAt = skipSpaces(input, at + word.length)
+        val percent =
+            if (input.getOrNull(percentAt) == PERCENT_SIGN) {
+                right.toLongOrNull()?.let { plural(it, "процент", "процента", "процентов") }
+            } else {
+                null
+            }
+        val text = if (percent != null) "$spokenLeft, $spokenRight $percent" else "$spokenLeft, $spokenRight"
+        val consumed = if (percent != null) percentAt + 1 - at else word.length
+        return Step(text, consumed)
     }
 
     /** «1.234» — точка делит на тройки: запись тысяч, а не дробь. */
