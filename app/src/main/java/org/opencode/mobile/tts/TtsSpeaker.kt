@@ -151,20 +151,7 @@ class TtsSpeaker(
                 continue
             }
             val numbered = RuNumbers.convert(spoken)
-            // Ударения ставим только движку, который понимает U+0301. Раньше
-            // RUAccent включался для всех, и Qwen3-TTS произносил знак лишним
-            // звуком: «Прове́рка» превращалась в «Провеюрка».
-            val forSynth =
-                if (synth.understandsStress) {
-                    try {
-                        RuAccentPreprocessor.process(numbered)
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "ruaccent препроцессор упал, читаю без ударений: ${t.message}")
-                        numbered
-                    }
-                } else {
-                    withoutStressMarks(numbered)
-                }
+            val forSynth = applyStressIfSupported(numbered)
             val audio =
                 try {
                     synth.synthesize(forSynth, sid, speed)
@@ -187,6 +174,23 @@ class TtsSpeaker(
             audioQueue.put(audio)
         }
     }
+
+    /**
+     * Ударения — только движку, который понимает U+0301. Раньше RUAccent
+     * включался для всех, и Qwen3-TTS произносил знак лишним звуком:
+     * «Прове́рка» превращалась в «Провеюрка».
+     */
+    private fun applyStressIfSupported(text: String): String =
+        if (synth.understandsStress) {
+            try {
+                RuAccentPreprocessor.process(text)
+            } catch (t: Throwable) {
+                Log.w(TAG, "ruaccent препроцессор упал, читаю без ударений: ${t.message}")
+                text
+            }
+        } else {
+            withoutStressMarks(text)
+        }
 
     private fun playLoop(myGen: Long) {
         var failsInRow = 0

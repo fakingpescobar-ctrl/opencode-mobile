@@ -99,7 +99,8 @@ object TtsSelfTest {
             return failure(cfg, resolved, resolved.reason ?: "движок не поднялся")
         }
         // Гоняем тот же путь, что и живая озвучка: иначе самопроверка проверяла
-        // бы не то, что слышит человек (RUAccent включается в TtsSpeaker).
+        // бы не то, что слышит человек (RUAccent включается в TtsSpeaker только
+        // для движков, которые понимают ударения).
         val preparedText = prepareForSynth(text)
         if (preparedText.isBlank()) {
             return failure(cfg, resolved, "фильтр и санитайзер не оставили ни слова")
@@ -109,17 +110,9 @@ object TtsSelfTest {
         // «WAV» в «вейв» или «№» — в «номер», проверка падает с причиной, а не
         // молчит зелёным.
         val textProblems = speechTextProblems(prepareForSynth(CONTENT_PROBE))
-        val forSynth =
-            if (synth.understandsStress) {
-                runCatching {
-                    RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
-                    RuAccentPreprocessor.process(preparedText)
-                }.getOrDefault(preparedText)
-            } else {
-                withoutStressMarks(preparedText)
-            }
+        val forSynth = prepareAccents(synth, context, preparedText)
         if (forSynth.isBlank()) {
-            return failure(cfg, resolved, "RUAccent вернул пустой текст")
+            return failure(cfg, resolved, "подготовка текста вернула пустоту")
         }
         val audio = synth.synthesize(forSynth, cfg.sid, cfg.speechRate)
         if (audio == null) {
@@ -153,6 +146,24 @@ object TtsSelfTest {
             textProblems = textProblems,
         )
     }
+
+    /**
+     * Ударения — только движку, который понимает U+0301. Qwen3-TTS читает
+     * знак отдельным звуком, поэтому ему текст уходит без него.
+     */
+    private fun prepareAccents(
+        synth: SpeechSynth,
+        context: Context,
+        text: String,
+    ): String =
+        if (synth.understandsStress) {
+            runCatching {
+                RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
+                RuAccentPreprocessor.process(text)
+            }.getOrDefault(text)
+        } else {
+            withoutStressMarks(text)
+        }
 
     /**
      * Тот самый путь, который проходит живой ответ до синтеза: чанкер режет
