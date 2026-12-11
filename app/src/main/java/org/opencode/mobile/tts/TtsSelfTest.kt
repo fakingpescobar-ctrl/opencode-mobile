@@ -110,10 +110,14 @@ object TtsSelfTest {
         // молчит зелёным.
         val textProblems = speechTextProblems(prepareForSynth(CONTENT_PROBE))
         val forSynth =
-            runCatching {
-                RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
-                RuAccentPreprocessor.process(preparedText)
-            }.getOrDefault(preparedText)
+            if (synth.understandsStress) {
+                runCatching {
+                    RuAccentPreprocessor.reloadIfNeeded(context.applicationContext)
+                    RuAccentPreprocessor.process(preparedText)
+                }.getOrDefault(preparedText)
+            } else {
+                withoutStressMarks(preparedText)
+            }
         if (forSynth.isBlank()) {
             return failure(cfg, resolved, "RUAccent вернул пустой текст")
         }

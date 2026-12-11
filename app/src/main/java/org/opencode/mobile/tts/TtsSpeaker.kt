@@ -9,6 +9,15 @@ import java.util.concurrent.atomic.AtomicLong
 interface SpeechSynth {
     val sampleRate: Int
 
+    /**
+     * Движок понимает комбинирующий акут U+0301 — русский знак ударения.
+     *
+     * Supertonic читает его как ударение, а Qwen3-TTS — как отдельный звук:
+     * «Прове́рка» на слух становится «Провеюрка», и фраза удлиняется на слог.
+     * Поэтому ударения ставим только тому движку, который их умеет.
+     */
+    val understandsStress: Boolean get() = false
+
     /** null — движок не смог (модель выгрузилась), озвучка молча выключается. */
     fun synthesize(
         text: String,
@@ -142,14 +151,20 @@ class TtsSpeaker(
                 continue
             }
             val numbered = RuNumbers.convert(spoken)
-            // Опционально: RUAccent (ударения/омографы). Если не установлен или упал —
-            // фолбэк на исходный текст, озвучка не ломается.
-            val forSynth = try {
-                RuAccentPreprocessor.process(numbered)
-            } catch (t: Throwable) {
-                Log.w(TAG, "ruaccent препроцессор упал, читаю без ударений: ${t.message}")
-                numbered
-            }
+            // Ударения ставим только движку, который понимает U+0301. Раньше
+            // RUAccent включался для всех, и Qwen3-TTS произносил знак лишним
+            // звуком: «Прове́рка» превращалась в «Провеюрка».
+            val forSynth =
+                if (synth.understandsStress) {
+                    try {
+                        RuAccentPreprocessor.process(numbered)
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "ruaccent препроцессор упал, читаю без ударений: ${t.message}")
+                        numbered
+                    }
+                } else {
+                    withoutStressMarks(numbered)
+                }
             val audio =
                 try {
                     synth.synthesize(forSynth, sid, speed)
@@ -212,3 +227,11 @@ class TtsSpeaker(
         const val MAX_PLAY_FAILS = 3
     }
 }
+
+/**
+ * Убрать комбинирующий акут U+0301.
+ *
+ * Нужен движкам без поддержки русского ударения: Qwen3-TTS произносит знак
+ * отдельным звуком («Прове́рка» → «Провеюрка») и тратит на него лишний слог.
+ */
+internal fun withoutStressMarks(text: String): String = text.replace("\u0301", "")

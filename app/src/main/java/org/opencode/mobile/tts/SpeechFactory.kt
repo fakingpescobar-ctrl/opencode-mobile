@@ -54,6 +54,9 @@ internal object SpeechFactory {
             val synth = object : SpeechSynth {
                 override val sampleRate: Int get() = engine.sampleRate
 
+                /** Supertonic — единственный движок, который понимает U+0301. */
+                override val understandsStress: Boolean get() = true
+
                 override fun synthesize(
                     text: String,
                     sid: Int,
