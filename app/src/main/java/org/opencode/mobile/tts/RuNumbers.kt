@@ -300,10 +300,9 @@ object RuNumbers {
         val whole = word.substring(0, sep)
         val frac = word.substring(sep + 1)
         if (!isWholePart(whole) || !isFractionPart(frac)) return null
-        val value = whole.toLongOrNull() ?: return null
-        val spoken = wholeWord(value) ?: return null
-        val tail = fraction(frac) ?: return null
-        return "$spoken $tail"
+        val spoken = whole.toLongOrNull()?.let { wholeWord(it) }
+        val tail = fraction(frac)
+        return if (spoken != null && tail != null) "$spoken $tail" else null
     }
 
     /**
@@ -322,7 +321,7 @@ object RuNumbers {
                 word.endsWith("два") -> word.removeSuffix("два") + "две"
                 else -> word
             }
-        val singular = value % LAST_DIGIT_BASE == LAST_DIGIT_ONE && value % LAST_TWO_BASE != TEENS_LOW
+        val singular = plural(value, "один", "два", "пять") == "один"
         return "$feminine ${if (singular) "целая" else "целых"}"
     }
 
@@ -513,8 +512,8 @@ object RuNumbers {
             when {
                 word.count { it == DOT } >= VERSION_DOTS -> "процентов"
                 word.contains(DOT) || word.contains(COMMA) -> "процента"
-                else -> word.toLongOrNull()?.let { plural(it, "процент", "процента", "процентов") } ?: return null
+                else -> word.toLongOrNull()?.let { value -> plural(value, "процент", "процента", "процентов") }
             }
-        return "$spoken $form"
+        return form?.let { "$spoken $it" }
     }
 }
