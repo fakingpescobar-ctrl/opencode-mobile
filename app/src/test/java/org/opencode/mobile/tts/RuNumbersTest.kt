@@ -202,7 +202,7 @@ class RuNumbersTest {
         assertEquals("минус сорок два", RuNumbers.convert("-42"))
         assertEquals("температура минус пять", RuNumbers.convert("температура -5"))
         assertEquals("gpt-4", RuNumbers.convert("gpt-4"))
-        assertEquals("5-6", RuNumbers.convert("5-6"))
+        assertEquals("пять-шесть", RuNumbers.convert("5-6"))
     }
 
     /**
