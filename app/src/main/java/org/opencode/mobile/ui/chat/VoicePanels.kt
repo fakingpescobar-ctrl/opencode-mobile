@@ -21,6 +21,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,9 +41,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.opencode.mobile.tts.Qwen3G4Models
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
 import org.opencode.mobile.tts.TtsNarrator
+import org.opencode.mobile.tts.TtsSelfTest
 import org.opencode.mobile.ui.SttModelPicker
 import kotlin.random.Random
 
@@ -186,17 +195,16 @@ internal fun TtsPanel(
                 fontSize = 10.sp,
                 modifier = Modifier.padding(top = 10.dp),
             )
-            return
-        }
-
-        Spacer(Modifier.height(10.dp))
-        TtsEngineSection(tts, ttsFallback)
-        if (tts.config.engine.isCloud) {
-            ElevenKeySection(tts, elevenKey)
         } else {
-            TtsVoiceSection(tts, context)
+            Spacer(Modifier.height(10.dp))
+            TtsEngineSection(tts, ttsFallback)
+            when (tts.config.engine) {
+                TtsEngine.ElevenLabs -> ElevenKeySection(tts, elevenKey)
+                TtsEngine.Qwen3G4 -> Qwen3G4Section(context)
+                else -> TtsVoiceSection(tts, context)
+            }
+            TtsDumpSection(context, tts)
         }
-        TtsDumpSection(context, tts)
     }
 }
 
@@ -228,6 +236,13 @@ private fun TtsEngineSection(tts: TtsSettings, ttsFallback: String?) {
         "Локально, без сети",
         selected = tts.config.engine == TtsEngine.Sherpa,
     ) { tts.chooseEngine(TtsEngine.Sherpa) }
+    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(6.dp))
+    TtsEngineCard(
+        "Qwen3-TTS G4 (локально)",
+        "Качество выше, грузится дольше; ~${Qwen3G4Models.sizeLabel()}",
+        selected = tts.config.engine == TtsEngine.Qwen3G4,
+    ) { tts.chooseEngine(TtsEngine.Qwen3G4) }
     Spacer(Modifier.height(6.dp))
     TtsEngineCard(
         "ElevenLabs (облако)",
@@ -367,6 +382,55 @@ private fun ElevenVoiceField(tts: TtsSettings) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Управление локальным G4: у базовой модели нет выбора speaker id, поэтому
+ * вместо сетки голосов показываем готовность пакета и проверку звука.
+ */
+@Composable
+private fun Qwen3G4Section(context: Context) {
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val ready = Qwen3G4Models.isReady(Qwen3G4Models.dir(context))
+    Text(
+        if (ready) {
+            "Qwen3-TTS G4: пакет готов (~${Qwen3G4Models.sizeLabel()})"
+        } else {
+            "Qwen3-TTS G4: модель не скачана — скачай в Диагностике"
+        },
+        color = if (ready) Accent else Color(0xFFFF6F5A),
+        fontSize = 10.sp,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Spacer(Modifier.height(6.dp))
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (ready && !checking) AccentSoft else Color(0xFF222B3A))
+            .border(1.dp, if (ready) Accent else Color(0xFF39465F), RoundedCornerShape(10.dp))
+            .clickable(enabled = ready && !checking) {
+                checking = true
+                result = "Загружаю модель…"
+                scope.launch(Dispatchers.IO) {
+                    val r = TtsSelfTest.run(context, play = true)
+                    result =
+                        if (r.ok) {
+                            "Ок: ${"%.1f".format(r.durationSec)} с, пик ${"%.3f".format(r.peak)}"
+                        } else {
+                            "Не вышло: ${r.reason}"
+                        }
+                    checking = false
+                }
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(if (checking) "ПРОВЕРЯЮ" else "ПРОСЛУШАТЬ", color = if (ready) Accent else TextDim, fontSize = 11.sp)
+    }
+    result?.let {
+        Text(it, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
 @Composable
 private fun TtsVoiceSection(tts: TtsSettings, context: Context) {
     Spacer(Modifier.height(10.dp))
