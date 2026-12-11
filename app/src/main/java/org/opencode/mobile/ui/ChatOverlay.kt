@@ -1076,6 +1076,9 @@ fun ChatOverlay(
         // живёт в ui/chat/ChatPollTick.kt с тестом; здесь только цикл и побочные
         // эффекты: запрос снапшота, обрыв хода, озвучка и запись в состояние Compose.
         var poll = ChatPollState()
+        // Прошлое состояние выключателя: переход «выкл → вкл» разоружает курсор,
+        // чтобы включение озвучки не читало вслух последний готовый ответ.
+        var narrationWasOn = tts.on
         while (true) {
             // Экономия батареи/CPU в фоне: если Activity не видна (на заднем плане),
             // обновлять UI бессмысленно. Пропускаем поллинг и спим длинным квантом.
@@ -1144,6 +1147,12 @@ fun ChatOverlay(
                         .lastOrNull { it.role == "user" }
                         ?.id
                         ?.takeIf { it.isNotBlank() }
+                // Включили озвучку на ходу — не читаем последний готовый ответ:
+                // это история, а не новый ход. Курсор разоружается, следующий
+                // вопрос снова вооружит его.
+                val narrationOn = tts.on
+                if (narrationOn && !narrationWasOn) ttsNarration.disarmAfterEnable()
+                narrationWasOn = narrationOn
                 val plan =
                     ttsNarration.onSnapshot(
                         NarrationInput(
@@ -1169,7 +1178,7 @@ fun ChatOverlay(
                 // значение из первой композиции. Включил озвучку в панели без
                 // перезапуска приложения — цикл продолжал видеть `false`, и
                 // чат молчал, хотя кнопка «Проверить» говорила (баг 11.12).
-                if (tts.on && plan.speak) {
+                if (narrationOn && plan.speak) {
                     if (plan.finishPrevious) TtsNarrator.onNewAssistantMessage()
                     plan.finalMessages.forEach {
                         TtsNarrator.onAssistantText(context, it, isFinal = true)

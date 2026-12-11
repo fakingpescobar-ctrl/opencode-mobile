@@ -174,6 +174,18 @@ internal class TtsNarration {
         return out
     }
 
+    /**
+     * Выключили и снова включили озвучку на ходу: текущий оборот забыт.
+     *
+     * Включение — не команда «прочитай последний ответ»: без этого курсор уже
+     * знал liveId прошлой реплики, и первый же тик после включения озвучивал
+     * историю. Следующий вопрос вооружит курсор заново.
+     */
+    fun disarmAfterEnable() {
+        armed = false
+        resetCursor()
+    }
+
     private fun resetCursor() {
         liveId = null
         skippedId = null

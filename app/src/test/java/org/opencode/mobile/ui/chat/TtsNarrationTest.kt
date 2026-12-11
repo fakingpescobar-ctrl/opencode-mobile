@@ -276,6 +276,35 @@ class TtsNarrationTest {
         assertFalse(back.finishPrevious)
     }
 
+    @Test
+    fun `включение озвучки на ходу не читает прошлый ответ, а следующий — читает`() {
+        // Регрессия 11.12: цикл озвучки запускается один раз и запоминал
+        // выключенное состояние; после включения в панели чат молчал.
+        // Разоружаем курсор на переходе «выкл → вкл»: прошлый ответ — история.
+        tts.onSnapshot(input(lastUserId = "u1"))
+        tts.onSnapshot(input(lastUserId = "u2"))
+        tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
+
+        tts.disarmAfterEnable()
+
+        val quiet = tts.onSnapshot(input(lastUserId = "u2", assistants = listOf(line("a1", "старый ответ"))))
+        assertFalse(quiet.speak)
+        assertNull(quiet.liveText)
+
+        tts.onSnapshot(input(lastUserId = "u3", assistants = listOf(line("a1", "старый ответ"))))
+        val next =
+            tts.onSnapshot(
+                input(
+                    lastUserId = "u3",
+                    assistants = listOf(line("a1", "старый ответ"), line("a2", "новый ответ")),
+                ),
+            )
+
+        assertTrue(next.speak)
+        assertEquals("новый ответ", next.liveText)
+        assertTrue(next.finalMessages.isEmpty())
+    }
+
     private fun line(
         id: String,
         text: String,
