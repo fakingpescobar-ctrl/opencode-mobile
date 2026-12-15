@@ -215,11 +215,11 @@ internal object RuAccentPreprocessor {
             val word = m.value
             val lower = word.lowercase()
             val omographPos = omographStressPos(omograph, text, word, lower, m.range.first, m.range.last + 1)
-            val pos = omographPos ?: idx.stressPosition(lower)
+            val pos = omographPos ?: RuAccentOverrides.stressPos(lower) ?: idx.stressPosition(lower)
             val shouldStress =
                 when {
                     pos < 0 || pos >= word.length || !isVowel(word[pos]) -> false
-                    omographPos != null -> true
+                    omographPos != null || RuAccentOverrides.isPinned(lower) -> true
                     stressMarks == null -> true
                     else -> shouldStressRange(stressMarks, m.range.first, m.range.last + 1)
                 }
