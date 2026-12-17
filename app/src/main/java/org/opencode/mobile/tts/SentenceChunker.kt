@@ -113,7 +113,7 @@ class SentenceChunker(
         var space = 0
         for (i in 0 until limit) {
             val c = text[i]
-            if ((c == ',' || c == '—' || c == '–') && i + 1 < text.length && text[i + 1].isWhitespace()) {
+            if (isPause(text, i)) {
                 punct = i + 1
             } else if (c.isWhitespace()) {
                 space = i + 1
@@ -124,6 +124,16 @@ class SentenceChunker(
             space > 0 -> space
             else -> limit
         }
+    }
+
+    /** Запятая или тире, за которым пробел: место для паузы. Дефис не трогаем. */
+    private fun isPause(
+        text: String,
+        i: Int,
+    ): Boolean {
+        val c = text[i]
+        if (c != ',' && c != '—' && c != '–') return false
+        return i + 1 < text.length && text[i + 1].isWhitespace()
     }
 }
 
