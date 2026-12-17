@@ -1,6 +1,7 @@
 package org.opencode.mobile.tts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -72,5 +73,49 @@ class SentenceChunkerTest {
     fun `обрыв ответа внутри фенса замолкает до конца`() {
         val spoken = speak(listOf("Готово, вот код:", "\n```kotlin\nval x = 1\nещё код"))
         assertEquals(listOf("Готово, вот код:"), spoken)
+    }
+
+    /**
+     * 17.12: длинное предложение (200 символов) Supertonic прочёл кашей —
+     * проглатывал слова и переставлял буквы. Короткие куски читаются чисто,
+     * поэтому лимит должен резать предложение, даже если его конец уже пришёл.
+     */
+    @Test
+    fun `длинное предложение режется по запятой, а не отдаётся целиком`() {
+        val sentence =
+            "Записал правило в память: если фразы уже озвучены через мост — " +
+                "в чате их не дублировать, а если надо показать текстом, " +
+                "прятать в код-блок (нарратор код-блоки пропускает)."
+        val chunker = SentenceChunker()
+        val chunks = chunker.push(sentence) + chunker.flush()
+        assertTrue("ожидалось несколько кусков, получилось ${chunks.size}", chunks.size > 1)
+        for (chunk in chunks) {
+            assertTrue("кусок длиннее лимита 90: ${chunk.length}", chunk.length <= 90)
+        }
+        assertEquals("склейка кусков изменила текст", sentence, chunks.joinToString(""))
+    }
+
+    @Test
+    fun `длинный текст без знаков режется по пробелу`() {
+        val text = (1..40).joinToString(" ") { "слово$it" }
+        val chunker = SentenceChunker()
+        val chunks = chunker.push(text) + chunker.flush()
+        assertEquals("склейка кусков изменила текст", text, chunks.joinToString(""))
+        for (chunk in chunks) {
+            assertTrue("кусок длиннее лимита 90: ${chunk.length}", chunk.length <= 90)
+            assertTrue(
+                "кусок оборван посреди слова: «${chunk.takeLast(12)}»",
+                chunk.endsWith(" ") || chunk == chunks.last(),
+            )
+        }
+    }
+
+    @Test
+    fun `слово длиннее лимита режется по лимиту`() {
+        val text = "а".repeat(120)
+        val chunker = SentenceChunker()
+        val chunks = chunker.push(text) + chunker.flush()
+        assertEquals("склейка кусков изменила текст", text, chunks.joinToString(""))
+        assertTrue("кусок длиннее лимита 90: ${chunks.maxOf { it.length }}", chunks.all { it.length <= 90 })
     }
 }

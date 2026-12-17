@@ -5,15 +5,21 @@ package org.opencode.mobile.tts
  *
  * Границы: конец предложения (`.` `!` `?` + пробел/конец), перевод строки,
  * а при длинном предложении — `;` и `:`. Если границы нет дольше [maxChars],
- * режем по последнему пробелу: незаконченный фрагмент лучше, чем тишина.
+ * режем по запятой/тире или пробелу: незаконченный фрагмент лучше, чем тишина.
+ *
+ * Потолок [maxChars] — не только про TTFA. 17.12 проверено распознаванием
+ * (GigaAM + Whisper): на кусках длиннее ~100 символов (предложение на 200,
+ * склеенный ответ на 30 с) Supertonic детерминированно «уезжает» — проглатывает
+ * слова и переставляет буквы, короткие куски читаются чисто. Поэтому длинное
+ * предложение обязано резаться, даже если его конец уже пришёл.
  *
  * Первый кусок специально короче ([firstChunkChars]): ориентир TTFA — первый
  * звук за ~1 с, а предложение на 4 с звука синтезируется 1.3 с. Короткий
  * первый кусок укладывается в окно, длинный — нет.
  */
 class SentenceChunker(
-    private val maxChars: Int = 220,
-    private val firstChunkChars: Int = 90,
+    private val maxChars: Int = 90,
+    private val firstChunkChars: Int = 60,
 ) {
     private var buffer = StringBuilder()
     private var firstChunkDone = false
@@ -72,17 +78,13 @@ class SentenceChunker(
         val limit = if (firstChunkDone) maxChars else firstChunkChars
         val text = buffer.toString()
 
-        // Граница предложения → разрез по пробелу (предложение не кончилось) →
-        // весь остаток, но только когда пришёл конец ответа.
-        val boundary = findSentenceBoundary(text, limit).takeIf { it > 0 } ?: if (text.length >= maxChars) {
-            findSpace(text, maxChars)
-        } else if (force) {
-            text.length
-        } else {
-            null
-        }
-
-        if (boundary == null) return null
+        // Граница не дальше лимита: конец предложения, перевод строки, `;`/`:`.
+        // Жёсткая граница ЗА лимитом не годится: отдать 200-символьное
+        // предложение целиком — это и есть та каша, ради которой лимит введён.
+        // Тогда режем по запятой/тире/пробелу, не дожидаясь конца предложения.
+        var boundary = findSentenceBoundary(text, limit).takeIf { it in 1..limit } ?: 0
+        if (boundary == 0 && (text.length > limit || force)) boundary = longCut(text, limit)
+        if (boundary == 0) return null
 
         // Без trim(): пробел после знака конца предложения принадлежит разрыву
         // и уезжает в начало следующего куска. Обрезка здесь роняла его, и склейка
@@ -94,14 +96,34 @@ class SentenceChunker(
         return chunk
     }
 
-    /** Последний пробел в пределах [limit], иначе сам [limit]. */
-    private fun findSpace(
+    /**
+     * Разрез, когда готовой границы в пределах [limit] нет.
+     *
+     * Последний знак препинания внутри лимита (запятая/тире, за которым пробел)
+     * или последний пробел; если нет ни того ни другого — сам лимит. Знак
+     * остаётся в конце куска, чтобы пауза синтеза пришлась туда же, где была
+     * в тексте. Дефис (`код-блок`, `opencode-mobile`) не режем: это часть слова.
+     */
+    private fun longCut(
         text: String,
         limit: Int,
-    ): Int? {
-        if (text.length <= limit) return null
-        val idx = text.lastIndexOf(' ', limit - 1)
-        return if (idx > 0) idx + 1 else limit
+    ): Int {
+        if (text.length <= limit) return text.length
+        var punct = 0
+        var space = 0
+        for (i in 0 until limit) {
+            val c = text[i]
+            if ((c == ',' || c == '—' || c == '–') && i + 1 < text.length && text[i + 1].isWhitespace()) {
+                punct = i + 1
+            } else if (c.isWhitespace()) {
+                space = i + 1
+            }
+        }
+        return when {
+            punct > 0 -> punct
+            space > 0 -> space
+            else -> limit
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package org.opencode.mobile.tts
 
 import android.util.Log
 import com.k2fsa.sherpa.onnx.GeneratedAudio
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
@@ -34,29 +35,23 @@ class SupertonicTts private constructor(
         speed: Float,
     ): TtsAudio {
         if (text.isBlank()) return TtsAudio(FloatArray(0), sampleRate)
-        // Supertonic 3 ожидает языковой тег в тексте (<ru>...</ru> / <na>...).
-        // Без тега модель угадывает произношение сама и на русском часто ошибается
-        // (дорого/легко/нет). Оборачиваем только кириллицу и только если тега ещё нет.
-        val prepared = wrapLang(text)
-        val audio: GeneratedAudio = tts.generate(prepared, sid.coerceIn(0, numSpeakers - 1), speed)
+        // Язык задаётся extra["lang"], а не тегом в тексте: sherpa-onnx сам
+        // оборачивает вход в <ru>...</ru> внутри SupertonicUnicodeProcessor.
+        // Раньше тег добавлялся руками, а lang оставался дефолтным «en» —
+        // движок получал <en><ru>текст</ru></en>. Лишние теги портили чтение:
+        // на коротких кусках проглатывались слова («устроил» → «строил»).
+        val config = GenerationConfig(speed = speed, sid = sid, extra = mapOf("lang" to languageOf(text)))
+        val audio: GeneratedAudio = tts.generateWithConfig(text, config)
         return TtsAudio(audio.samples, audio.sampleRate)
     }
 
-    private fun wrapLang(text: String): String {
-        val trimmed = text.trim()
-        if (trimmed.startsWith("<") && trimmed.endsWith(">") && LANG_TAG_RE.containsMatchIn(trimmed)) {
-            return text
-        }
-        val lang = if (CYRILLIC_RE.containsMatchIn(text)) "ru" else return text
-        return "<$lang>$text</$lang>"
-    }
+    private fun languageOf(text: String): String = if (CYRILLIC_RE.containsMatchIn(text)) "ru" else "en"
 
     fun release() = tts.free()
 
     companion object {
         private const val TAG = "TTS"
         private val CYRILLIC_RE = Regex("[А-Яа-яЁё]")
-        private val LANG_TAG_RE = Regex("^<[a-z]{2}>.*</[a-z]{2}>$", RegexOption.DOT_MATCHES_ALL)
 
         /**
          * Ошибка загрузки движка: нет нативной библиотеки (x86), нет модели,

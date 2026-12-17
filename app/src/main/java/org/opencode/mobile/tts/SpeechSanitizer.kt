@@ -41,6 +41,18 @@ internal object SpeechSanitizer {
     /** Неразрывные и «тонкие» пробелы: синтезу они не нужны. */
     private val spaces = Regex("[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]")
 
+    /**
+     * Комбинирующие знаки (диакритика) из текста чата: ударения, `ё` в разложенном
+     * виде и прочее. Снимаем их, а не заменяем пробелом, как остальные неизвестные
+     * символы.
+     *
+     * 17.12: в ответе ассистента встретилось «ре́по» с уже готовым знаком ударения
+     * U+0301. Раньше он попадал в «неизвестные символы» и становился пробелом:
+     * слово разваливалось на «ре по» и читалось двумя словами. Живой путь всё равно
+     * расставляет ударения сам (RUAccent) — здесь важно лишь не ломать слово.
+     */
+    private val combiningMarks = Regex("[\\u0300-\\u036F]")
+
     /** Дефисы и тире всех видов: в словаре их нет (U+2010..U+2015 = −1). */
     private val dashes = Regex("[\\u2010-\\u2015]")
 
@@ -271,6 +283,7 @@ internal object SpeechSanitizer {
      */
     fun sanitize(text: String): String {
         var out = spaces.replace(text, " ")
+        out = combiningMarks.replace(out, "")
         out = ellipsis.replace(out, ".")
         out = typographicQuotes.replace(out, " ")
         symbolWords.forEach { (from, to) -> out = out.replace(from, to) }
