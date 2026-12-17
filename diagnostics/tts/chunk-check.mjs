@@ -43,11 +43,6 @@ function findSentenceBoundary(text, limit) {
   }
   return best(m);
 }
-function findSpace(text, limit) {
-  if (text.length <= limit) return null;
-  const idx = text.lastIndexOf(' ', limit - 1);
-  return idx > 0 ? idx + 1 : limit;
-}
 
 class FenceSkipper {
   constructor() { this.inFence = false; this.ticks = 0; }
@@ -68,7 +63,7 @@ class FenceSkipper {
 }
 
 class SentenceChunker {
-  constructor(maxChars = 220, firstChunkChars = 90) {
+  constructor(maxChars = 90, firstChunkChars = 60) {
     this.maxChars = maxChars; this.firstChunkChars = firstChunkChars;
     this.buffer = ''; this.firstChunkDone = false; this.fence = new FenceSkipper();
   }
@@ -88,18 +83,31 @@ class SentenceChunker {
     if (this.buffer === '') return null;
     const limit = this.firstChunkDone ? this.maxChars : this.firstChunkChars;
     const text = this.buffer;
-    let boundary = findSentenceBoundary(text, limit);
-    if (!(boundary > 0)) {
-      if (text.length >= this.maxChars) boundary = findSpace(text, this.maxChars);
-      else if (force) boundary = text.length;
-      else boundary = null;
-    }
-    if (boundary === null) return null;
+    const found = findSentenceBoundary(text, limit);
+    let boundary = found >= 1 && found <= limit ? found : 0;
+    if (boundary === 0 && (text.length > limit || force)) boundary = longCut(text, limit);
+    if (boundary === 0) return null;
     const chunk = text.substring(0, boundary);
     this.buffer = text.substring(boundary);
     if (chunk.trim() !== '') this.firstChunkDone = true;
     return chunk;
   }
+}
+function isPause(text, i) {
+  const c = text[i];
+  if (c !== ',' && c !== '—' && c !== '–') return false;
+  return i + 1 < text.length && /\s/.test(text[i + 1]);
+}
+function longCut(text, limit) {
+  if (text.length <= limit) return text.length;
+  let punct = 0, space = 0;
+  for (let i = 0; i < limit; i++) {
+    if (isPause(text, i)) punct = i + 1;
+    else if (/\s/.test(text[i])) space = i + 1;
+  }
+  if (punct > 0) return punct;
+  if (space > 0) return space;
+  return limit;
 }
 
 // --- SpeechFilter ---
@@ -107,18 +115,24 @@ const fenceRe = /```[\s\S]*?```/g;
 const whitespace = /\s+/g;
 const MIN_CONTENT_RATIO = 0.5;
 const MIN_CHUNK_LEN = 2;
-const MIN_LETTERS = 4;
+const MIN_LETTERS = 3;
+const MIN_LETTERS_WITH_DIGITS = 3;
+const shortCyrillic = /^[А-Яа-яЁё]{2,3}[.!?]*$/;
 const isLetter = (c) => /\p{L}/u.test(c);
-const isAlnum = (c) => /\p{L}|\p{N}/u.test(c);
+function isSpeechable(text) {
+  const chars = [...text];
+  const letters = chars.filter(isLetter).length;
+  const digits = chars.filter((c) => /\p{N}/u.test(c)).length;
+  const visible = chars.filter((c) => !/\s/.test(c)).length;
+  const content = chars.filter((c) => /[\p{L}\p{N}]/u.test(c)).length;
+  const words = letters >= MIN_LETTERS ||
+    (digits > 0 && letters >= MIN_LETTERS_WITH_DIGITS) ||
+    shortCyrillic.test(text.trim());
+  return text.length >= MIN_CHUNK_LEN && !text.includes('```') && !text.includes('|') &&
+    words && visible > 0 && content / visible >= MIN_CONTENT_RATIO;
+}
 function stripMarkup(text) {
   return text.replace(fenceRe, ' ').split('\n').filter((l) => !l.includes('|')).join('\n').replace(/`+/g, '');
-}
-function isSpeechable(text) {
-  const letters = [...text].filter(isLetter).length;
-  const visible = [...text].filter((c) => !/\s/.test(c)).length;
-  const content = [...text].filter(isAlnum).length;
-  return text.length >= MIN_CHUNK_LEN && !text.includes('```') && !text.includes('|') &&
-    letters >= MIN_LETTERS && visible > 0 && content / visible >= MIN_CONTENT_RATIO;
 }
 function speechableText(text) {
   const cleaned = stripMarkup(text).replace(whitespace, ' ').trim();

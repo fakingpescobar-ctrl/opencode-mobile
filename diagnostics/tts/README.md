@@ -26,7 +26,8 @@ LD_LIBRARY_PATH="$APPF/musl:$NATIVE" "$NATIVE/libldmusl.so" "$NATIVE/libbun-musl
 
 Почему это порт, а не сам Kotlin: прогнать боевой `SpeechFilter` на телефоне можно
 только через приложение, а потери надо видеть до установки и на любом тексте. Порт
-обязан совпадать с Kotlin по константам: `maxChars=220`, `firstChunkChars=90`,
+обязан совпадать с Kotlin по константам: `maxChars=90`, `firstChunkChars=60`, `longCut` по запятой/тире/пробелу (дефис не
+режется — часть слова),
 `MIN_CONTENT_RATIO=0.5`, `MIN_LETTERS=3`, `MIN_LETTERS_WITH_DIGITS=3`, плюс
 `shortCyrillic` (`^[А-Яа-яЁё]{2,3}[.!?]*$`) для ответов вроде «Да.». Меняешь
 константу в Kotlin — меняй и здесь, иначе замер врёт.
