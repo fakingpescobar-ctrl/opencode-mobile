@@ -267,7 +267,8 @@ class VpnTunnelService : VpnService() {
             launch?.let {
                 PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             }
-        return Notification.Builder(this, CHANNEL_ID)
+        return Notification
+            .Builder(this, CHANNEL_ID)
             .setContentTitle("Zapret2 VPN")
             .setContentText("Туннель через SOCKS5 127.0.0.1:${DesyncProxy.PORT}")
             .setSmallIcon(android.R.drawable.ic_dialog_info)

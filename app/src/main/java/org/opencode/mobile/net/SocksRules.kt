@@ -70,9 +70,10 @@ object SocksRules {
     private fun ipv6Text(
         bytes: ByteArray,
         start: Int,
-    ): String = (0 until IPV6_GROUPS).joinToString(":") { group ->
-        val hi = bytes[start + group * 2].toInt() and BYTE_MASK
-        val lo = bytes[start + group * 2 + 1].toInt() and BYTE_MASK
-        Integer.toHexString((hi shl SHIFT_8) or lo)
-    }
+    ): String =
+        (0 until IPV6_GROUPS).joinToString(":") { group ->
+            val hi = bytes[start + group * 2].toInt() and BYTE_MASK
+            val lo = bytes[start + group * 2 + 1].toInt() and BYTE_MASK
+            Integer.toHexString((hi shl SHIFT_8) or lo)
+        }
 }

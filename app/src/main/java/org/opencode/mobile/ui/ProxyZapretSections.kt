@@ -188,6 +188,7 @@ internal fun Zapret2Section(context: Context) {
             Toast.makeText(context, "Без согласия Android VPN не включить", Toast.LENGTH_SHORT).show()
         }
     }
+
     fun enableVpn() {
         val consent = VpnService.prepare(context)
         if (consent != null) {
