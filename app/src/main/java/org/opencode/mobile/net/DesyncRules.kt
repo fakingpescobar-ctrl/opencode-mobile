@@ -168,15 +168,15 @@ object DesyncRules {
         hostlistCsv: String,
     ): Boolean {
         val h = host.trim().lowercase()
-        val entries =
-            hostlistCsv
-                .split(',', ' ', ';', '\t', '\n')
-                .map { normalizeHostEntry(it) }
-                .filter { it.isNotEmpty() }
+        val entries = mutableListOf<String>()
+        for (part in hostlistCsv.split(',', ' ', ';', '\t', '\n')) {
+            val lowered = part.trim().lowercase()
+            val noWildcard = lowered.removePrefix("*.")
+            val normalized = noWildcard.trimStart('.')
+            if (normalized.isNotEmpty()) entries.add(normalized)
+        }
         return h.isNotEmpty() && (entries.isEmpty() || entries.any { h == it || h.endsWith(".$it") })
     }
-
-    private fun normalizeHostEntry(raw: String): String = raw.trim().lowercase().removePrefix("*.").trimStart('.')
 
     /**
      * `GET http://example.com:8080/foo?x=1 HTTP/1.1` -> method/host/port/path.
