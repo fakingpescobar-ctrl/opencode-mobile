@@ -41,7 +41,10 @@ object DesyncRules {
      * `host:port` из CONNECT (или authority URI). IPv6 в скобках понимаем как
      * `[::1]:443`, без скобок много двоеточий считаем голым хостом и не падаем.
      */
-    fun parseHostPort(target: String, defaultPort: Int): Pair<String, Int> {
+    fun parseHostPort(
+        target: String,
+        defaultPort: Int,
+    ): Pair<String, Int> {
         val text = target.trim()
         val colon = text.lastIndexOf(':')
         val bracket = text.startsWith("[")
@@ -63,7 +66,10 @@ object DesyncRules {
      * Все индексы ограничены длиной записи и буфера, поэтому мусор на входе
      * даёт -1, а не исключение: прокси не должен падать от чужого пакета.
      */
-    fun findSniOffset(bytes: ByteArray, len: Int): Int {
+    fun findSniOffset(
+        bytes: ByteArray,
+        len: Int,
+    ): Int {
         val limit = minOf(len, bytes.size)
         val hello =
             limit >= HELLO_MIN &&
@@ -72,7 +78,10 @@ object DesyncRules {
         return if (hello) scanSni(bytes, limit) else -1
     }
 
-    private fun scanSni(bytes: ByteArray, limit: Int): Int {
+    private fun scanSni(
+        bytes: ByteArray,
+        limit: Int,
+    ): Int {
         val recordEnd = minOf(limit, TLS_RECORD_HEADER + readU16(bytes, TLS_RECORD_LEN_OFFSET))
         var pos = HELLO_MIN
         pos = skipVector(bytes, pos, recordEnd, wide = false)
@@ -83,7 +92,12 @@ object DesyncRules {
         return scanExtensions(bytes, extStart, minOf(recordEnd, extStart + extLen))
     }
 
-    private fun skipVector(bytes: ByteArray, start: Int, end: Int, wide: Boolean): Int {
+    private fun skipVector(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+        wide: Boolean,
+    ): Int {
         val width = if (wide) 2 else 1
         val len = when {
             start + width > end -> 0
@@ -93,7 +107,11 @@ object DesyncRules {
         return minOf(start + width + len, end)
     }
 
-    private fun scanExtensions(bytes: ByteArray, start: Int, end: Int): Int {
+    private fun scanExtensions(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+    ): Int {
         var pos = start
         var result = -1
         while (pos + EXT_HEADER <= end && result < 0) {
@@ -121,7 +139,11 @@ object DesyncRules {
      * Куда резать ClientHello. `configured > 0` уважаем (clamp), иначе режем
      * внутри имени SNI, а без SNI — пополам. Для len <= 1 резать нечего.
      */
-    fun chooseTlsSplit(bytes: ByteArray, len: Int, configured: Int): Int {
+    fun chooseTlsSplit(
+        bytes: ByteArray,
+        len: Int,
+        configured: Int,
+    ): Int {
         val limit = minOf(len, bytes.size)
         val sni = if (configured <= 0) findSniOffset(bytes, limit) else -1
         val auto = if (sni >= 0 && limit > sni + 1) sni + 1 else limit / 2
@@ -141,12 +163,21 @@ object DesyncRules {
     }
 
     /** Пустой hostlist = все хосты; иначе точное совпадение или поддомен. */
-    fun hostAllowed(host: String, hostlistCsv: String): Boolean {
+    fun hostAllowed(
+        host: String,
+        hostlistCsv: String,
+    ): Boolean {
         val h = host.trim().lowercase()
         val entries =
             hostlistCsv
                 .split(',', ' ', ';', '\t', '\n')
-                .map { it.trim().lowercase().removePrefix("*.").trimStart('.') }
+                .map { raw ->
+                    raw
+                        .trim()
+                        .lowercase()
+                        .removePrefix("*.")
+                        .trimStart('.')
+                }
                 .filter { it.isNotEmpty() }
         return h.isNotEmpty() && (entries.isEmpty() || entries.any { h == it || h.endsWith(".$it") })
     }
@@ -176,7 +207,11 @@ object DesyncRules {
      * Смещение разреза HTTP-запроса: внутри значения заголовка `Host:` +1 байт,
      * fallback — середина запроса. Всегда 1..len-1 (или 0 для пустого).
      */
-    fun httpSplitOffset(request: ByteArray, len: Int, host: String): Int {
+    fun httpSplitOffset(
+        request: ByteArray,
+        len: Int,
+        host: String,
+    ): Int {
         val limit = minOf(len, request.size)
         val text = String(request, 0, limit, Charsets.ISO_8859_1)
         val headersStart = text.indexOf("\r\n").let { if (it < 0) 0 else it + 2 }

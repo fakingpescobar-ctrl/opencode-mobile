@@ -933,9 +933,19 @@ fun DiagnosticsScreen(
                     EngineRows(engineDl, startEngineDownload)
                     Spacer(Modifier.height(6.dp))
                     InfoRow("Доп. STT/VAD компоненты", "статус фактчека — не все подключены в runtime", Color(NOTE_ARGB))
-                    InfoRow("T-one (T-Tech) streaming", "sherpa-onnx OnlineRecognizer CTC · экспериментально подключён (скачать модель в STT)", Color(0xFF80CBC4))
+                    InfoRow(
+                        "T-one (T-Tech) streaming",
+                        "sherpa-onnx OnlineRecognizer CTC · экспериментально подключён (скачать модель в STT)",
+                        Color(0xFF80CBC4),
+                    )
                     val sileroReady = ModelDownloader.sileroVadReady(context)
-                    InfoRow("Silero VAD v6", if (sileroReady) "скачан · используется в STT-сегментации (sherpa-onnx)" else "не скачан · можно скачать как VAD-компонент; без него STT fallback на RMS", Color(if (sileroReady) 0xFF80CBC4 else 0xFFFFC107))
+                    val sileroState =
+                        if (sileroReady) {
+                            "скачан · используется в STT-сегментации (sherpa-onnx)"
+                        } else {
+                            "не скачан · можно скачать как VAD-компонент; без него STT fallback на RMS"
+                        }
+                    InfoRow("Silero VAD v6", sileroState, Color(if (sileroReady) 0xFF80CBC4 else 0xFFFFC107))
                     if (!sileroReady) {
                         downloadButton(if (vadDl == null) "Скачать Silero VAD v6 (~628 КБ)" else "Скачивание Silero VAD: $vadDl") {
                             if (vadDl == null) {
@@ -959,7 +969,11 @@ fun DiagnosticsScreen(
                     }
                     InfoRow("Smart Turn v3.2", "требует turn-detection пайплайн/артефакт; в APK не подключён", Color(0xFFFFC107))
                     InfoRow("Qwen3-ForcedAligner 0.6B", "aligner, не STT-модель; нужен отдельный runtime/формат", Color(0xFFFFC107))
-                    InfoRow("onnx-asr (istupakov)", "Python reference/wrapper; в Android APK нужен нативный порт/ONNX runtime", Color(0xFFFFC107))
+                    InfoRow(
+                        "onnx-asr (istupakov)",
+                        "Python reference/wrapper; в Android APK нужен нативный порт/ONNX runtime",
+                        Color(0xFFFFC107),
+                    )
                 }
 
                 DiagSection("Голосовое распознавание", sttTone) {
@@ -978,12 +992,12 @@ fun DiagnosticsScreen(
                         InfoRow("Уборка моделей", droppedModels, Color(NOTE_ARGB))
                     }
                     SttModelRows(
-                snap = snap,
-                state = sttDl,
-                onDownload = { startSttDownload(it) },
-                onRepeat = { startSttDownload(it) },
-                onDeleteOthers = dropOtherModels,
-            )
+                        snap = snap,
+                        state = sttDl,
+                        onDownload = { startSttDownload(it) },
+                        onRepeat = { startSttDownload(it) },
+                        onDeleteOthers = dropOtherModels,
+                    )
                 }
 
                 DiagSection("Озвучка (Supertonic, offline)", ttsTone) {
@@ -1633,7 +1647,7 @@ private fun deviceFacts(
         "Архитектура" to "$abis · ${Runtime.getRuntime().availableProcessors()} ядер",
         "Экран" to
             "${dm.widthPixels}×${dm.heightPixels} px · ${dm.densityDpi} dpi · " +
-                "плотность ${dm.density}f · шрифт ${context.resources.configuration.fontScale}f",
+            "плотность ${dm.density}f · шрифт ${context.resources.configuration.fontScale}f",
         "Язык / регион" to Locale.getDefault().toString(),
         "Часовой пояс" to TimeZone.getDefault().id,
         "ОЗУ" to ram,
@@ -2012,7 +2026,11 @@ private fun SttModelRows(
         InfoRow("  " + model.id, model.note, Color(NOTE_ARGB))
         if (model.recommendedForRu) InfoRow("  RU", "рекомендуется для русского", Color(0xFFFFD54F))
         if (!model.runnable) {
-            InfoRow("  runtime", "не подключён в этом APK — модель видна в каталоге, но выбрать/запустить нельзя до интеграции", Color(0xFFFFC107))
+            InfoRow(
+                "  runtime",
+                "не подключён в этом APK — модель видна в каталоге, но выбрать/запустить нельзя до интеграции",
+                Color(0xFFFFC107),
+            )
         }
     }
     when (val dl = state) {

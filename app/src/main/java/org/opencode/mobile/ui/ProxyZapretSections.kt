@@ -75,7 +75,10 @@ internal fun ProxySection(context: Context) {
         cfg.enabled,
         type,
         onEnabled = { save(cfg.copy(enabled = it)) },
-        onType = { type = it; save(cfg.copy(type = it)) },
+        onType = {
+            type = it
+            save(cfg.copy(type = it))
+        },
     )
     Spacer(Modifier.height(6.dp))
     SmallField("Хост (адрес прокси, напр. 127.0.0.1)", host) { host = it }
@@ -92,7 +95,10 @@ internal fun ProxySection(context: Context) {
         val testCfg = build(true)
         checking = true
         check = null
-        scope.launch { check = withContext(Dispatchers.IO) { probeProxy(testCfg) }; checking = false }
+        scope.launch {
+            check = withContext(Dispatchers.IO) { probeProxy(testCfg) }
+            checking = false
+        }
     }
     if (check != null) {
         val ok = (check ?: "").startsWith("HTTP")
@@ -107,7 +113,12 @@ internal fun ProxySection(context: Context) {
 }
 
 @Composable
-private fun ProxyModeRow(enabled: Boolean, type: String, onEnabled: (Boolean) -> Unit, onType: (String) -> Unit) {
+private fun ProxyModeRow(
+    enabled: Boolean,
+    type: String,
+    onEnabled: (Boolean) -> Unit,
+    onType: (String) -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleChip("Выкл", !enabled) { onEnabled(false) }
         Spacer(Modifier.width(6.dp))
@@ -119,8 +130,8 @@ private fun ProxyModeRow(enabled: Boolean, type: String, onEnabled: (Boolean) ->
     }
 }
 
-private fun probeProxy(testCfg: NetPrefs.ProxyConfig): String {
-    return runCatching {
+private fun probeProxy(testCfg: NetPrefs.ProxyConfig): String =
+    runCatching {
         val url = java.net.URL("https://api.github.com")
         val proxy = AppHttp.resolveProxy(url, testCfg)
         val conn = if (proxy != null) url.openConnection(proxy) else url.openConnection()
@@ -128,9 +139,12 @@ private fun probeProxy(testCfg: NetPrefs.ProxyConfig): String {
         c.connectTimeout = PROBE_CONNECT_TIMEOUT_MS
         c.readTimeout = PROBE_READ_TIMEOUT_MS
         c.setRequestProperty("User-Agent", "OpenCodeMobile")
-        try { "HTTP ${c.responseCode} (${c.responseMessage ?: ""})" } finally { c.disconnect() }
+        try {
+            "HTTP ${c.responseCode} (${c.responseMessage ?: ""})"
+        } finally {
+            c.disconnect()
+        }
     }.getOrElse { "ошибка: ${it.javaClass.simpleName}: ${it.message}" }
-}
 
 private data class ZapretTextState(
     val ports: String,
@@ -171,9 +185,16 @@ internal fun Zapret2Section(context: Context) {
 
     ZapretHeader(cfg, status) { save(it) }
     val state = ZapretTextState(
-        ports, splitPos, ttl, fakeSni, hostlist,
-        { ports = it }, { splitPos = it.filter(Char::isDigit).take(4) },
-        { ttl = it.filter(Char::isDigit).take(3) }, { fakeSni = it }, { hostlist = it },
+        ports = ports,
+        splitPos = splitPos,
+        ttl = ttl,
+        fakeSni = fakeSni,
+        hostlist = hostlist,
+        onPorts = { ports = it },
+        onSplit = { splitPos = it.filter(Char::isDigit).take(4) },
+        onTtl = { ttl = it.filter(Char::isDigit).take(3) },
+        onSni = { fakeSni = it },
+        onHost = { hostlist = it },
     )
     ZapretFields(state)
     downloadButton("Сохранить настройки Zapret2") {
@@ -253,7 +274,10 @@ private fun ZapretHeader(
 }
 
 @Composable
-private fun ZapretModeRow(cfg: Zapret2Prefs.Config, onSave: (Zapret2Prefs.Config) -> Unit) {
+private fun ZapretModeRow(
+    cfg: Zapret2Prefs.Config,
+    onSave: (Zapret2Prefs.Config) -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleChip("Выкл", !cfg.enabled) { onSave(cfg.copy(enabled = false, mode = Zapret2Prefs.MODE_OFF)) }
         Spacer(Modifier.width(6.dp))
@@ -275,7 +299,11 @@ private fun ZapretFields(state: ZapretTextState) {
 }
 
 @Composable
-private fun ToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
+private fun ToggleChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
     val bg = if (active) MoltAccent.copy(alpha = 0.2f) else MoltChipOff
     val mod = Modifier
         .background(bg, RoundedCornerShape(6.dp))
@@ -292,7 +320,11 @@ private fun ToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(
+    label: String,
+    value: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = MoltValue, fontSize = SMALL, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
@@ -301,7 +333,11 @@ private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit
 }
 
 @Composable
-private fun SmallField(label: String, value: String, onChange: (String) -> Unit) {
+private fun SmallField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+) {
     val labelMod = Modifier.padding(top = 6.dp, bottom = 2.dp)
     Text(label, color = MoltIdle, fontSize = TINY, lineHeight = TINY_LINE, modifier = labelMod)
     val boxMod = Modifier
