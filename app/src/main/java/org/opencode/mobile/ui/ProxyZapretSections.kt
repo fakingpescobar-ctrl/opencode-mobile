@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,15 +28,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.opencode.mobile.net.AppHttp
+import org.opencode.mobile.net.DesyncProxy
 import org.opencode.mobile.net.NetPrefs
 import org.opencode.mobile.net.Zapret2Prefs
 import java.net.HttpURLConnection
 
 private const val PROBE_CONNECT_TIMEOUT_MS = 7000
 private const val PROBE_READ_TIMEOUT_MS = 7000
+private const val STATUS_REFRESH_MS = 1000L
+private const val LOG_PREVIEW = 8
 
 @Composable
 internal fun ProxySection(context: Context) {
@@ -47,7 +52,12 @@ internal fun ProxySection(context: Context) {
     var type by remember { mutableStateOf(cfg.type) }
     var check by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
-    fun save(next: NetPrefs.ProxyConfig) { cfg = next; NetPrefs.save(context, next) }
+
+    fun save(next: NetPrefs.ProxyConfig) {
+        cfg = next
+        NetPrefs.save(context, next)
+    }
+
     fun build(enabled: Boolean): NetPrefs.ProxyConfig {
         val p = (port.toIntOrNull() ?: NetPrefs.DEFAULT_PORT).coerceIn(1, 65535)
         val nextHost = host.trim().ifBlank { NetPrefs.DEFAULT_HOST }
@@ -143,9 +153,23 @@ internal fun Zapret2Section(context: Context) {
     var ports by remember { mutableStateOf(cfg.ports) }
     var splitPos by remember { mutableStateOf(cfg.splitPos.toString()) }
     var ttl by remember { mutableStateOf(cfg.ttl.toString()) }
-    fun save(next: Zapret2Prefs.Config) { cfg = next; Zapret2Prefs.save(context, next) }
+    var tick by remember { mutableStateOf(0) }
 
-    ZapretHeader(cfg, ::save)
+    fun save(next: Zapret2Prefs.Config) {
+        cfg = next
+        Zapret2Prefs.save(context, next)
+        DesyncProxy.sync(context)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(STATUS_REFRESH_MS)
+            tick++
+        }
+    }
+    val status = remember(tick, cfg) { DesyncProxy.status() }
+    val logTail = remember(tick, cfg) { DesyncProxy.logLines().takeLast(LOG_PREVIEW) }
+
+    ZapretHeader(cfg, status) { save(it) }
     val state = ZapretTextState(
         ports, splitPos, ttl, fakeSni, hostlist,
         { ports = it }, { splitPos = it.filter(Char::isDigit).take(4) },
@@ -155,7 +179,7 @@ internal fun Zapret2Section(context: Context) {
     downloadButton("Сохранить настройки Zapret2") {
         val next = cfg.copy(
             ports = ports.trim(),
-            splitPos = splitPos.toIntOrNull() ?: 2,
+            splitPos = splitPos.toIntOrNull() ?: 0,
             ttl = ttl.toIntOrNull() ?: 5,
             fakeSni = fakeSni.trim(),
             hostlist = hostlist.trim(),
@@ -164,37 +188,65 @@ internal fun Zapret2Section(context: Context) {
         Toast.makeText(context, "Настройки Zapret2 сохранены", Toast.LENGTH_SHORT).show()
     }
     InfoRow(
+        "Адрес прокси",
+        "127.0.0.1:3130 (при активном PROXY внешние HTTP-запросы приложения идут через него автоматически; " +
+            "локальные — напрямую)",
+        MoltIdle,
+    )
+    if (cfg.logEnabled) {
+        InfoRow("Лог движка", logTail.joinToString("\n").ifEmpty { "пока пусто" }, MoltIdle)
+    }
+    InfoRow(
         "Ограничения",
-        "NFQUEUE/iptables без root недоступны. Fake/raw-пакеты ограничены. " +
-            "Профили могут устаревать под DPI провайдера. Включать осознанно.",
+        "В proxy-режиме применяется split TLS ClientHello/SNI и HTTP-запроса; fake/TTL и QUIC/UDP пока не применяются " +
+            "(нужен нативный/VPN движок). VPN-режим и охват системного трафика не реализованы. " +
+            "NFQUEUE/iptables без root недоступны, профили могут устаревать под DPI провайдера.",
         MoltIdle,
     )
 }
 
 @Composable
-private fun ZapretHeader(cfg: Zapret2Prefs.Config, save: (Zapret2Prefs.Config) -> Unit) {
-    InfoRow("Статус", "движок не встроен — настройки сохраняются, но не применяются", Color(0xFFFFC107))
+private fun ZapretHeader(
+    cfg: Zapret2Prefs.Config,
+    status: DesyncProxy.Status,
+    save: (Zapret2Prefs.Config) -> Unit,
+) {
+    val statusText = when {
+        status.running ->
+            "работает: 127.0.0.1:3130 (PROXY), соединений: ${status.active}, десинк: ${status.desynced}"
+        cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN -> "VPN-режим пока не реализован — доступен только PROXY"
+        cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY -> "не запущен: ${status.lastError ?: "остановлен"}"
+        else -> "выключен"
+    }
+    val statusColor = when {
+        status.running -> Color(0xFF80CBC4)
+        cfg.enabled -> Color(0xFFFFC107)
+        else -> MoltIdle
+    }
+    InfoRow("Статус", statusText, statusColor)
     InfoRow(
         "Что это",
-        "Zapret2 — обход DPI: помогает когда сайты режутся по SNI/сигнатурам. " +
-            "На non-root Android полный NFQUEUE невозможен; движок будет встроен поэтапно (proxy/VPN).",
+        "Zapret2 / обход DPI: локальный userspace-прокси режет TLS ClientHello по SNI и HTTP-заголовок на две TCP-секции, " +
+            "чтобы DPI не увидел полный SNI в первом сегменте. Без root и только для трафика, который идёт через прокси.",
         MoltIdle,
     )
     InfoRow(
         "Движок",
-        "не встроен в эту сборку (каркас настроек готов). " +
-            "Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).",
-        Color(0xFFFFC107),
+        "встроен: userspace split-прокси (Kotlin, без root), слушает 127.0.0.1:3130; " +
+            "split TLS ClientHello/SNI и HTTP-запроса",
+        MoltIdle,
     )
-    InfoRow("Режим (заготовка)", "выбран «${cfg.mode}», но ни один режим сейчас не активен", MoltIdle)
+    InfoRow("Режим", "выбран «${cfg.mode}»", MoltIdle)
     ZapretModeRow(cfg, onSave = save)
     Spacer(Modifier.height(4.dp))
-    ToggleRow("HTTP десинхронизация (split/fake для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }
+    ToggleRow("HTTP десинхронизация (split для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }
     ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) {
         save(cfg.copy(desyncHttps = it))
     }
-    ToggleRow("QUIC/HTTP3 десинхронизация (эксперимент)", cfg.desyncQuic) { save(cfg.copy(desyncQuic = it)) }
-    ToggleRow("Автозапуск вместе с приложением (когда движок будет встроен)", cfg.autoStart) {
+    ToggleRow("QUIC/HTTP3 десинхронизация (не применяется: нужен UDP/VPN)", cfg.desyncQuic) {
+        save(cfg.copy(desyncQuic = it))
+    }
+    ToggleRow("Автозапуск PROXY вместе с приложением", cfg.autoStart) {
         save(cfg.copy(autoStart = it))
     }
     ToggleRow("Лог движка", cfg.logEnabled) { save(cfg.copy(logEnabled = it)) }
@@ -216,10 +268,10 @@ private fun ZapretModeRow(cfg: Zapret2Prefs.Config, onSave: (Zapret2Prefs.Config
 @Composable
 private fun ZapretFields(state: ZapretTextState) {
     SmallField("Порты (через запятую) — какие порты обрабатывать", state.ports, state.onPorts)
-    SmallField("Split pos — позиция разреза пакета (байт), влияет на обход SNI-DPI", state.splitPos, state.onSplit)
-    SmallField("TTL — лимит hops для fake-пакета (только где поддерживается)", state.ttl, state.onTtl)
-    SmallField("Fake SNI/host (подмена SNI для фейка, опционально)", state.fakeSni, state.onSni)
-    SmallField("Hostlist (домены через запятую; пусто = по умолчанию)", state.hostlist, state.onHost)
+    SmallField("Split pos — разрез ClientHello в байтах (0 = авто: внутри SNI)", state.splitPos, state.onSplit)
+    SmallField("TTL — лимит hops для fake-пакета (в proxy-режиме не применяется)", state.ttl, state.onTtl)
+    SmallField("Fake SNI/host (подмена SNI для фейка; в proxy-режиме не применяется)", state.fakeSni, state.onSni)
+    SmallField("Hostlist (домены через запятую; пусто = все хосты)", state.hostlist, state.onHost)
 }
 
 @Composable

@@ -3,12 +3,11 @@ package org.opencode.mobile.net
 import android.content.Context
 
 /**
- * Настройки интеграции zapret2 (каркас).
+ * Настройки обхода DPI (Zapret2).
  *
  * Важно: на non-root Android нельзя делать настоящий NFQUEUE/nfqws2.
- * Поэтому "включено" здесь означает: включить локальный режим обхода DPI
- * (proxy/VPN), когда соответствующий движок будет встроен. Сейчас это
- * конфиг/заготовка для поэтапной интеграции.
+ * Поэтому "включено" здесь означает локальный userspace-режим: PROXY поднимает
+ * встроенный split-прокси [DesyncProxy] (127.0.0.1:3130), а VPN пока не реализован.
  */
 object Zapret2Prefs {
     private const val PREFS = "zapret2_prefs"
@@ -38,7 +37,7 @@ object Zapret2Prefs {
         val desyncQuic: Boolean = false,
         val ports: String = "80,443",
         val hostlist: String = "",
-        val splitPos: Int = 2,
+        val splitPos: Int = 0, // 0 = авто: разрез внутри имени SNI; >0 = фиксированный байт ClientHello
         val ttl: Int = DEFAULT_TTL,
         val fakeSni: String = "",
         val autoStart: Boolean = false,
@@ -57,7 +56,7 @@ object Zapret2Prefs {
             desyncQuic = p.getBoolean(KEY_DESYNC_QUIC, false),
             ports = p.getString(KEY_PORTS, "80,443") ?: "80,443",
             hostlist = p.getString(KEY_HOSTLIST, "") ?: "",
-            splitPos = p.getInt(KEY_SPLIT_POS, 2),
+            splitPos = p.getInt(KEY_SPLIT_POS, 0),
             ttl = p.getInt(KEY_TTL, DEFAULT_TTL),
             fakeSni = p.getString(KEY_FAKE_SNI, "") ?: "",
             autoStart = p.getBoolean(KEY_AUTO_START, false),

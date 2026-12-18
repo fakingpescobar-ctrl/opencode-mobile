@@ -26,9 +26,33 @@ object AppHttp {
         url: URL,
         context: Context? = appContext,
     ): HttpURLConnection {
-        val cfg = context?.let { runCatching { NetPrefs.load(it) }.getOrNull() }
-        val proxy = resolveProxy(url, cfg)
+        val proxy = resolveProxy(url, context)
         return (if (proxy != null) url.openConnection(proxy) else url.openConnection()) as HttpURLConnection
+    }
+
+    /**
+     * Если Zapret2 включён в режиме PROXY и хост не локальный, весь внешний
+     * HTTP(S) приложения идёт через встроенный десинк-прокси. Локальные вызовы
+     * (opencode/memory/ynison) остаются напрямую.
+     */
+    private fun resolveProxy(
+        url: URL,
+        context: Context?,
+    ): Proxy? {
+        val zapret = context?.let { runCatching { Zapret2Prefs.load(it) }.getOrNull() }
+        val viaZapret =
+            zapret != null &&
+                zapret.enabled &&
+                zapret.mode == Zapret2Prefs.MODE_PROXY &&
+                !isLocalHost(url.host)
+        if (viaZapret) return Proxy(Proxy.Type.HTTP, InetSocketAddress(DesyncProxy.HOST, DesyncProxy.PORT))
+        val cfg = context?.let { runCatching { NetPrefs.load(it) }.getOrNull() }
+        return resolveProxy(url, cfg)
+    }
+
+    private fun isLocalHost(host: String): Boolean {
+        val h = host.lowercase()
+        return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "0.0.0.0"
     }
 
     fun open(
