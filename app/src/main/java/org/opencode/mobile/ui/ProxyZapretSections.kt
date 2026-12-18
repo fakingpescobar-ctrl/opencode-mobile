@@ -242,22 +242,8 @@ private fun ZapretHeader(
     save: (Zapret2Prefs.Config) -> Unit,
     onVpn: () -> Unit,
 ) {
-    val vpnMode = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
-    val statusText = when {
-        vpnMode && vpn.running -> "VPN работает: системный TUN + SOCKS5 127.0.0.1:3130"
-        vpnMode && vpn.lastError != null -> "VPN ошибка: ${vpn.lastError}"
-        vpnMode -> "VPN не запущен: ${vpn.lastError ?: "остановлен"}"
-        status.running ->
-            "работает: 127.0.0.1:3130 (PROXY), соединений: ${status.active}, десинк: ${status.desynced}"
-        cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY -> "не запущен: ${status.lastError ?: "остановлен"}"
-        else -> "выключен"
-    }
-    val statusColor = when {
-        (vpnMode && vpn.running) || status.running -> Color(0xFF80CBC4)
-        vpnMode && vpn.lastError != null -> Color(0xFFFF6B6B)
-        cfg.enabled -> Color(0xFFFFC107)
-        else -> MoltIdle
-    }
+    val statusText = zapretStatusText(cfg, status, vpn)
+    val statusColor = zapretStatusColor(cfg, status, vpn)
     InfoRow("Статус", statusText, statusColor)
     InfoRow(
         "Что это",

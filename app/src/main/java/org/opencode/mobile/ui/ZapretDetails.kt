@@ -1,13 +1,48 @@
 package org.opencode.mobile.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import org.opencode.mobile.net.DesyncProxy
+import org.opencode.mobile.net.VpnTunnelService
 import org.opencode.mobile.net.Zapret2Prefs
+
+internal fun zapretStatusText(
+    cfg: Zapret2Prefs.Config,
+    status: DesyncProxy.Status,
+    vpn: VpnTunnelService.Status,
+): String {
+    val vpnMode = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
+    return when {
+        vpnMode && vpn.running -> "VPN работает: системный TUN + SOCKS5 127.0.0.1:3130"
+        vpnMode && vpn.lastError != null -> "VPN ошибка: ${vpn.lastError}"
+        vpnMode -> "VPN не запущен: ${vpn.lastError ?: "остановлен"}"
+        status.running ->
+            "работает: 127.0.0.1:3130 (PROXY), соединений: ${status.active}, десинк: ${status.desynced}"
+        cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY -> "не запущен: ${status.lastError ?: "остановлен"}"
+        else -> "выключен"
+    }
+}
+
+@Composable
+internal fun zapretStatusColor(
+    cfg: Zapret2Prefs.Config,
+    status: DesyncProxy.Status,
+    vpn: VpnTunnelService.Status,
+): Color {
+    val vpnMode = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
+    return when {
+        (vpnMode && vpn.running) || status.running -> Color(0xFF80CBC4)
+        vpnMode && vpn.lastError != null -> Color(0xFFFF6B6B)
+        cfg.enabled -> Color(0xFFFFC107)
+        else -> MoltIdle
+    }
+}
 
 /** Пояснения Zapret2: куда ходит трафик, лог движка и честные ограничения. */
 @Composable
 internal fun ZapretDetailsRows(
     cfg: Zapret2Prefs.Config,
-    logTail: String,
+    logTail: List<String>,
 ) {
     InfoRow(
         "Адрес прокси",

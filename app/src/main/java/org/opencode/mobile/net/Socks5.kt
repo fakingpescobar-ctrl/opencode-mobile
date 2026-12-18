@@ -34,6 +34,7 @@ private const val UDP_BUFFER = 64 * 1024
 private const val CONTROL_BUFFER = 4096
 private const val BYTE_MASK = 0xFF
 private const val SHIFT_8 = 8
+private const val ATYP_OFFSET = 3
 
 /**
  * Зависимости SOCKS5 от движка [DesyncProxy]: лог, ошибки, connect и split-туннель.
@@ -89,7 +90,7 @@ object Socks5 {
         if (!readFully(input, header)) return
         val version = header[0].toInt() and BYTE_MASK
         val cmd = header[1].toInt() and BYTE_MASK
-        val atyp = header[3].toInt() and BYTE_MASK
+        val atyp = header[ATYP_OFFSET].toInt() and BYTE_MASK
         if (version != SOCKS_VERSION) {
             socksReply(out, REP_FAIL, InetAddress.getByName(DesyncProxy.HOST), 0)
         } else if (atyp != ATYP_IPV4 && atyp != ATYP_DOMAIN && atyp != ATYP_IPV6) {

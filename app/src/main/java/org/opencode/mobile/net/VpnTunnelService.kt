@@ -56,13 +56,6 @@ class VpnTunnelService : VpnService() {
         private val logs = ArrayDeque<String>()
         private val starting = AtomicBoolean(false)
 
-        data class Status(
-            val running: Boolean,
-            val lastError: String?,
-            val logs: List<String>,
-            val stats: List<Long>,
-        )
-
         fun status(): Status {
             val stats =
                 if (running) {
@@ -116,7 +109,7 @@ class VpnTunnelService : VpnService() {
          * следим за TProxyIsRunning и при остановке сами закрываем TUN и сервис.
          */
         private fun watchNative(service: VpnTunnelService) {
-            while (!service.destroyed && service.running) {
+            while (!service.destroyed && running) {
                 val slept =
                     try {
                         Thread.sleep(NATIVE_WATCH_MS)
@@ -128,7 +121,7 @@ class VpnTunnelService : VpnService() {
                     }
                 if (!slept) return
                 val alive = runCatching { TProxyService.TProxyIsRunning() }.getOrDefault(false)
-                if (!service.destroyed && service.running && !alive) {
+                if (!service.destroyed && running && !alive) {
                     fail("hev-socks5-tunnel остановился — VPN снят, сеть возвращена")
                     service.stopNative()
                     service.stopSelf()
@@ -137,6 +130,13 @@ class VpnTunnelService : VpnService() {
             }
         }
     }
+
+    data class Status(
+        val running: Boolean,
+        val lastError: String?,
+        val logs: List<String>,
+        val stats: List<Long>,
+    )
 
     private var tun: ParcelFileDescriptor? = null
 
