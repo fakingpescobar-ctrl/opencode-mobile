@@ -216,7 +216,12 @@ object DesyncProxy {
         }
     }
 
-    private fun handleConnect(client: Socket, host: String, port: Int, extra: ByteArray) {
+    private fun handleConnect(
+        client: Socket,
+        host: String,
+        port: Int,
+        extra: ByteArray,
+    ) {
         val upstream = connectUpstream(host, port)
         if (upstream == null) {
             lastError = "connect $host:$port"
@@ -242,7 +247,11 @@ object DesyncProxy {
         }
     }
 
-    private fun handleHttp(client: Socket, target: DesyncRules.HttpTarget, headers: String) {
+    private fun handleHttp(
+        client: Socket,
+        target: DesyncRules.HttpTarget,
+        headers: String,
+    ) {
         val upstream = connectUpstream(target.urlHost, target.urlPort)
         if (upstream == null) {
             lastError = "connect ${target.urlHost}:${target.urlPort}"
