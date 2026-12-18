@@ -231,27 +231,7 @@ object DesyncProxy {
             clientOut.flush()
             client.soTimeout = TLS_TIMEOUT_MS
             val hello = readTlsHello(client, extra)
-            val cfg = engine
-            val desync = cfg.desyncHttps && port in cfg.ports && DesyncRules.hostAllowed(host, cfg.hostlist)
-            val upstreamOut = upstream.getOutputStream()
-            if (hello != null && hello.isNotEmpty()) {
-                if (desync) {
-                    upstream.tcpNoDelay = true
-                    val split = DesyncRules.chooseTlsSplit(hello, hello.size, cfg.splitPos)
-                    upstreamOut.write(hello, 0, split)
-                    upstreamOut.flush()
-                    pauseBetweenSegments()
-                    upstreamOut.write(hello, split, hello.size - split)
-                    upstreamOut.flush()
-                    desyncCount.incrementAndGet()
-                    val label = if (cfg.splitPos <= 0) "sni" else "pos"
-                    log("CONNECT $host:$port split@$split ($label)")
-                } else {
-                    upstreamOut.write(hello)
-                    upstreamOut.flush()
-                    log("CONNECT $host:$port туннель")
-                }
-            }
+            if (hello != null && hello.isNotEmpty()) sendHello(upstream, hello, host, port)
             client.soTimeout = PUMP_TIMEOUT_MS
             upstream.soTimeout = PUMP_TIMEOUT_MS
             Thread({ pump(upstream.getInputStream(), clientOut) }, "desync-pump-up").start()
@@ -311,6 +291,28 @@ object DesyncProxy {
             pump(upstream.getInputStream(), client.getOutputStream())
         } finally {
             closeQuietly(upstream)
+        }
+    }
+
+    private val sendHello: (Socket, ByteArray, String, Int) -> Unit = { upstream, hello, host, port ->
+        val cfg = engine
+        val desync = cfg.desyncHttps && port in cfg.ports && DesyncRules.hostAllowed(host, cfg.hostlist)
+        val upstreamOut = upstream.getOutputStream()
+        if (desync) {
+            upstream.tcpNoDelay = true
+            val split = DesyncRules.chooseTlsSplit(hello, hello.size, cfg.splitPos)
+            upstreamOut.write(hello, 0, split)
+            upstreamOut.flush()
+            pauseBetweenSegments()
+            upstreamOut.write(hello, split, hello.size - split)
+            upstreamOut.flush()
+            desyncCount.incrementAndGet()
+            val label = if (cfg.splitPos <= 0) "sni" else "pos"
+            log("CONNECT $host:$port split@$split ($label)")
+        } else {
+            upstreamOut.write(hello)
+            upstreamOut.flush()
+            log("CONNECT $host:$port туннель")
         }
     }
 
