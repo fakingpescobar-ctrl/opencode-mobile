@@ -234,6 +234,7 @@ object DesyncProxy {
             if (hello != null && hello.isNotEmpty()) sendHello(upstream, hello, host, port)
             client.soTimeout = PUMP_TIMEOUT_MS
             upstream.soTimeout = PUMP_TIMEOUT_MS
+            val upstreamOut = upstream.getOutputStream()
             Thread({ pump(upstream.getInputStream(), clientOut) }, "desync-pump-up").start()
             pump(client.getInputStream(), upstreamOut)
         } finally {
@@ -412,7 +413,11 @@ object DesyncProxy {
         } catch (e: IOException) {
             log("pump: ${e.message}")
         } finally {
-            closeQuietly(sink)
+            try {
+                sink.close()
+            } catch (e: IOException) {
+                log("pump close: ${e.message}")
+            }
         }
     }
 
