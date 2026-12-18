@@ -440,6 +440,11 @@ class RuntimeManager(
                                 // конфиге тогда просто не пишется, а пустая строка в
                                 // окружении не хуже любого другого значения.
                                 "MCP_MOLTBOOK_TOKEN" to moltbookToken,
+                                // Ссылка {env:PLUSVIBE_API_KEY} в конфиге провайдера
+                                // разворачивается в окружении serve: ключ вводится в
+                                // диагностике и хранится в prefs, литералом в конфиг
+                                // он не попадает.
+                                "PLUSVIBE_API_KEY" to PlusVibePrefs.apiKey(context),
                             ),
                     )
                 if (proc == null) {

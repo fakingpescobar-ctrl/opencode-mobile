@@ -63,9 +63,17 @@ internal object ModelList {
         if (rawId.isEmpty()) return null
         val provider = info.optString("providerID").trim()
         val bare = rawId.substringAfterLast('/')
-        val providerId = rawId.substringBefore('/', provider)
-        val id = if (providerId.isEmpty()) bare else "$providerId/$bare"
-        return CatalogModel(id = id, label = label(info, id, bare), note = note(info))
+        // id может сам содержать слеши (PlusVibe: `anthropic/claude-opus-4.8`).
+        // Раньше здесь брался первый сегмент id как провайдер и хвост как имя
+        // модели — такой id склеивался в мусор. Если провайдер уже в id, не
+        // трогаем; иначе дописываем его к полному id.
+        val fullId =
+            when {
+                provider.isEmpty() -> rawId
+                rawId.startsWith("$provider/") -> rawId
+                else -> "$provider/$rawId"
+            }
+        return CatalogModel(id = fullId, label = label(info, fullId, bare), note = note(info))
     }
 
     /**

@@ -1284,7 +1284,7 @@ object OpencodeRuntime {
      * не даёт подняться серверу, и приложение навсегда залипает на «Starting Open Code server».
      * Поэтому любой сомнительный текст не пишем вовсе, а расхождение после записи откатываем.
      */
-    private fun writeMemoryConfigText(
+    internal fun writeMemoryConfigText(
         file: File,
         text: String,
     ): Boolean {

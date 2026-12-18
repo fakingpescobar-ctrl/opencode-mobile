@@ -92,6 +92,7 @@ internal fun ModelRoutingPicker(
     val actions = remember(state) { RoutingSectionActions(context, scope, state, onSaved) }
     RoutingSync(context, state)
     RoutingSection(modifier, state, actions)
+    PlusVibeSection(context)
 }
 
 /**
