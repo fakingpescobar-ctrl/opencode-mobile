@@ -173,7 +173,7 @@ internal fun Zapret2Section(context: Context) {
 
 @Composable
 private fun ZapretHeader(cfg: Zapret2Prefs.Config, save: (Zapret2Prefs.Config) -> Unit) {
-    InfoRow("Статус", if (cfg.enabled) "включён (режим ${cfg.mode})" else "выключен")
+    InfoRow("Статус", "движок не встроен — настройки сохраняются, но не применяются", Color(0xFFFFC107))
     InfoRow(
         "Что это",
         "Zapret2 — обход DPI: помогает когда сайты режутся по SNI/сигнатурам. " +
@@ -186,6 +186,7 @@ private fun ZapretHeader(cfg: Zapret2Prefs.Config, save: (Zapret2Prefs.Config) -
             "Применение — после интеграции движка (см. MOBILE_AGENT/ZAPRET2_INTEGRATION.md).",
         Color(0xFFFFC107),
     )
+    InfoRow("Режим (заготовка)", "выбран «${cfg.mode}», но ни один режим сейчас не активен", MoltIdle)
     ZapretModeRow(cfg, onSave = save)
     Spacer(Modifier.height(4.dp))
     ToggleRow("HTTP десинхронизация (split/fake для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }

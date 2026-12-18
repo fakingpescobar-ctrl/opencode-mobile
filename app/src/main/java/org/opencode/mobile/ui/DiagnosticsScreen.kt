@@ -91,7 +91,6 @@ import org.opencode.mobile.media.MediaUiAutomation
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
 import org.opencode.mobile.net.NetPrefs
-import org.opencode.mobile.net.Zapret2Prefs
 import org.opencode.mobile.server.CoreUpdater
 import org.opencode.mobile.server.OpencodeServerService
 import org.opencode.mobile.server.OpencodeServerService.ServerStatus
@@ -924,7 +923,7 @@ fun DiagnosticsScreen(
                     ProxySection(context)
                 }
 
-                DiagSection("Zapret2 / обход DPI", if (Zapret2Prefs.load(context).enabled) DiagTone.WARN else DiagTone.IDLE) {
+                DiagSection("Zapret2 / обход DPI", DiagTone.IDLE) {
                     Zapret2Section(context)
                 }
 
