@@ -98,16 +98,16 @@ class DesyncRulesTest {
     }
 
     @Test
-    fun `httpSplitOffset режет внутри Host и имеет fallback`() {
+    fun `httpSplitOffset режет после строки запроса и имеет fallback`() {
         val text = "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
         val request = text.toByteArray(Charsets.ISO_8859_1)
-        val expected = text.indexOf("example.com") + 1
+        val expected = text.indexOf("\r\n") + 2
 
-        assertEquals(expected, DesyncRules.httpSplitOffset(request, request.size, "example.com"))
+        assertEquals(expected, DesyncRules.httpSplitOffset(request, request.size))
 
-        val noHost = "GET / HTTP/1.1\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
-        assertEquals(noHost.size / 2, DesyncRules.httpSplitOffset(noHost, noHost.size, "example.com"))
-        assertEquals(0, DesyncRules.httpSplitOffset(ByteArray(0), 0, "example.com"))
+        val noCrlf = "GET / HTTP/1.1".toByteArray(Charsets.ISO_8859_1)
+        assertEquals(noCrlf.size / 2, DesyncRules.httpSplitOffset(noCrlf, noCrlf.size))
+        assertEquals(0, DesyncRules.httpSplitOffset(ByteArray(0), 0))
     }
 
     private fun u16(value: Int): ByteArray = byteArrayOf((value ushr SHIFT_8).toByte(), value.toByte())

@@ -27,7 +27,6 @@ object DesyncRules {
     private const val SNI_LEN_OFFSET = 3
     private const val SNI_HEADER = 5
     private const val HTTP_SCHEME = "http://"
-    private const val HOST_HEADER = "host:"
 
     /** Разобранная absolute-form строка HTTP-прокси. */
     data class HttpTarget(
@@ -200,22 +199,19 @@ object DesyncRules {
     }
 
     /**
-     * Смещение разреза HTTP-запроса: внутри значения заголовка `Host:` +1 байт,
-     * fallback — середина запроса. Всегда 1..len-1 (или 0 для пустого).
+     * Смещение разреза HTTP-запроса: сразу после строки запроса, перед первым
+     * заголовком (обычно Host). Внутри значения Host резать нельзя: на живом
+     * пути DPI/промежуточный узел рвёт соединение без ответа. Без CRLF в шапке —
+     * середина запроса. Всегда 1..len-1 (или 0 для пустого).
      */
     fun httpSplitOffset(
         request: ByteArray,
         len: Int,
-        host: String,
     ): Int {
         val limit = minOf(len, request.size)
         val text = String(request, 0, limit, Charsets.ISO_8859_1)
-        val headersStart = text.indexOf("\r\n").let { if (it < 0) 0 else it + 2 }
-        val hostHeader = text.indexOf(HOST_HEADER, headersStart, ignoreCase = true)
-        var valueStart = if (hostHeader < 0) -1 else hostHeader + HOST_HEADER.length
-        while (valueStart in 0 until limit && text[valueStart].isWhitespace()) valueStart++
-        val hostAt = if (valueStart in 0 until limit) text.indexOf(host, valueStart, ignoreCase = true) else -1
-        val target = if (hostAt in 0 until limit) hostAt + 1 else limit / 2
+        val lineEnd = text.indexOf("\r\n")
+        val target = if (lineEnd > 0 && lineEnd + 2 < limit) lineEnd + 2 else limit / 2
         return if (limit <= 1) 0 else target.coerceIn(1, limit - 1)
     }
 }

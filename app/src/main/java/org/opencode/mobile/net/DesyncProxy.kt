@@ -349,7 +349,7 @@ object DesyncProxy {
             val out = upstream.getOutputStream()
             if (desync) {
                 upstream.tcpNoDelay = true
-                val split = DesyncRules.httpSplitOffset(request, request.size, target.urlHost)
+                val split = DesyncRules.httpSplitOffset(request, request.size)
                 out.write(request, 0, split)
                 out.flush()
                 pauseBetweenSegments()
