@@ -1,7 +1,11 @@
 package org.opencode.mobile.ui
 
+import android.app.Activity
 import android.content.Context
+import android.net.VpnService
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -34,6 +38,7 @@ import kotlinx.coroutines.withContext
 import org.opencode.mobile.net.AppHttp
 import org.opencode.mobile.net.DesyncProxy
 import org.opencode.mobile.net.NetPrefs
+import org.opencode.mobile.net.VpnTunnelService
 import org.opencode.mobile.net.Zapret2Prefs
 import java.net.HttpURLConnection
 
@@ -174,6 +179,23 @@ internal fun Zapret2Section(context: Context) {
         Zapret2Prefs.save(context, next)
         DesyncProxy.sync(context)
     }
+    // Согласие Android на VPN спрашивается Activity-интентом: без него
+    // VpnService.prepare возвращает отказ и туннель поднять нельзя.
+    val vpnConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_VPN))
+        } else {
+            Toast.makeText(context, "Без согласия Android VPN не включить", Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun enableVpn() {
+        val consent = VpnService.prepare(context)
+        if (consent != null) {
+            vpnConsent.launch(consent)
+        } else {
+            save(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_VPN))
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(STATUS_REFRESH_MS)
@@ -181,9 +203,10 @@ internal fun Zapret2Section(context: Context) {
         }
     }
     val status = remember(tick, cfg) { DesyncProxy.status() }
+    val vpn = remember(tick, cfg) { VpnTunnelService.status() }
     val logTail = remember(tick, cfg) { DesyncProxy.logLines().takeLast(LOG_PREVIEW) }
 
-    ZapretHeader(cfg, status) { save(it) }
+    ZapretHeader(cfg, status, vpn, { save(it) }, { enableVpn() })
     val state = ZapretTextState(
         ports = ports,
         splitPos = splitPos,
@@ -208,57 +231,50 @@ internal fun Zapret2Section(context: Context) {
         save(next)
         Toast.makeText(context, "Настройки Zapret2 сохранены", Toast.LENGTH_SHORT).show()
     }
-    InfoRow(
-        "Адрес прокси",
-        "127.0.0.1:3130 (при активном PROXY внешние HTTP-запросы приложения идут через него автоматически; " +
-            "локальные — напрямую)",
-        MoltIdle,
-    )
-    if (cfg.logEnabled) {
-        InfoRow("Лог движка", logTail.joinToString("\n").ifEmpty { "пока пусто" }, MoltIdle)
-    }
-    InfoRow(
-        "Ограничения",
-        "В proxy-режиме применяется split TLS ClientHello/SNI и HTTP-запроса; fake/TTL и QUIC/UDP пока не применяются " +
-            "(нужен нативный/VPN движок). VPN-режим и охват системного трафика не реализованы. " +
-            "NFQUEUE/iptables без root недоступны, профили могут устаревать под DPI провайдера.",
-        MoltIdle,
-    )
+    ZapretDetailsRows(cfg, logTail)
 }
 
 @Composable
 private fun ZapretHeader(
     cfg: Zapret2Prefs.Config,
     status: DesyncProxy.Status,
+    vpn: VpnTunnelService.Status,
     save: (Zapret2Prefs.Config) -> Unit,
+    onVpn: () -> Unit,
 ) {
+    val vpnMode = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
     val statusText = when {
+        vpnMode && vpn.running -> "VPN работает: системный TUN + SOCKS5 127.0.0.1:3130"
+        vpnMode && vpn.lastError != null -> "VPN ошибка: ${vpn.lastError}"
+        vpnMode -> "VPN не запущен: ${vpn.lastError ?: "остановлен"}"
         status.running ->
             "работает: 127.0.0.1:3130 (PROXY), соединений: ${status.active}, десинк: ${status.desynced}"
-        cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN -> "VPN-режим пока не реализован — доступен только PROXY"
         cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY -> "не запущен: ${status.lastError ?: "остановлен"}"
         else -> "выключен"
     }
     val statusColor = when {
-        status.running -> Color(0xFF80CBC4)
+        (vpnMode && vpn.running) || status.running -> Color(0xFF80CBC4)
+        vpnMode && vpn.lastError != null -> Color(0xFFFF6B6B)
         cfg.enabled -> Color(0xFFFFC107)
         else -> MoltIdle
     }
     InfoRow("Статус", statusText, statusColor)
     InfoRow(
         "Что это",
-        "Zapret2 / обход DPI: локальный userspace-прокси режет TLS ClientHello по SNI и HTTP-заголовок на две TCP-секции, " +
-            "чтобы DPI не увидел полный SNI в первом сегменте. Без root и только для трафика, который идёт через прокси.",
+        "Zapret2 / обход DPI: локальный userspace-движок режет TLS ClientHello по SNI " +
+            "и HTTP-заголовок на две TCP-секции, чтобы DPI не увидел полный SNI " +
+            "в первом сегменте. Без root: PROXY охватывает трафик приложения, " +
+            "VPN — системный трафик через TUN.",
         MoltIdle,
     )
     InfoRow(
         "Движок",
-        "встроен: userspace split-прокси (Kotlin, без root), слушает 127.0.0.1:3130; " +
-            "split TLS ClientHello/SNI и HTTP-запроса",
+        "встроен: userspace split-прокси (Kotlin) на 127.0.0.1:3130; для VPN сверху hev-socks5-tunnel " +
+            "и системный TUN. Split TLS ClientHello/SNI и HTTP-запроса в обоих режимах.",
         MoltIdle,
     )
     InfoRow("Режим", "выбран «${cfg.mode}»", MoltIdle)
-    ZapretModeRow(cfg, onSave = save)
+    ZapretModeRow(cfg, vpn, onSave = save, onVpn = onVpn)
     Spacer(Modifier.height(4.dp))
     ToggleRow("HTTP десинхронизация (split для порта 80)", cfg.desyncHttp) { save(cfg.copy(desyncHttp = it)) }
     ToggleRow("HTTPS/TLS десинхронизация (split ClientHello/SNI)", cfg.desyncHttps) {
@@ -276,16 +292,28 @@ private fun ZapretHeader(
 @Composable
 private fun ZapretModeRow(
     cfg: Zapret2Prefs.Config,
+    vpn: VpnTunnelService.Status,
     onSave: (Zapret2Prefs.Config) -> Unit,
+    onVpn: () -> Unit,
 ) {
+    val vpnMode = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleChip("Выкл", !cfg.enabled) { onSave(cfg.copy(enabled = false, mode = Zapret2Prefs.MODE_OFF)) }
         Spacer(Modifier.width(6.dp))
         val proxyOn = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY
         ToggleChip("PROXY", proxyOn) { onSave(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_PROXY)) }
         Spacer(Modifier.width(6.dp))
-        val vpnOn = cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN
-        ToggleChip("VPN (позже)", vpnOn) { onSave(cfg.copy(enabled = true, mode = Zapret2Prefs.MODE_VPN)) }
+        ToggleChip("VPN", vpnMode, onVpn)
+    }
+    if (vpnMode) {
+        val traffic = if (vpn.stats.isEmpty()) "" else ", hev stats: ${vpn.stats.joinToString("/")}"
+        InfoRow(
+            "VPN сейчас",
+            if (vpn.running) "туннель поднят$traffic" else (vpn.lastError ?: "остановлен"),
+            if (vpn.running) Color(0xFF80CBC4) else Color(0xFFFFC107),
+        )
+        val vpnLog = (vpn.logs + DesyncProxy.logLines()).takeLast(LOG_PREVIEW).joinToString("\n")
+        InfoRow("VPN лог", vpnLog.ifEmpty { "пока пусто" }, MoltIdle)
     }
 }
 
@@ -293,8 +321,8 @@ private fun ZapretModeRow(
 private fun ZapretFields(state: ZapretTextState) {
     SmallField("Порты (через запятую) — какие порты обрабатывать", state.ports, state.onPorts)
     SmallField("Split pos — разрез ClientHello в байтах (0 = авто: внутри SNI)", state.splitPos, state.onSplit)
-    SmallField("TTL — лимит hops для fake-пакета (в proxy-режиме не применяется)", state.ttl, state.onTtl)
-    SmallField("Fake SNI/host (подмена SNI для фейка; в proxy-режиме не применяется)", state.fakeSni, state.onSni)
+    SmallField("TTL — лимит hops для fake-пакета (в PROXY не применяется)", state.ttl, state.onTtl)
+    SmallField("Fake SNI/host (подмена SNI; в PROXY не применяется)", state.fakeSni, state.onSni)
     SmallField("Hostlist (домены через запятую; пусто = все хосты)", state.hostlist, state.onHost)
 }
 

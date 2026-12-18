@@ -16,17 +16,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Userspace DPI-bypass для режима PROXY.
+ * Userspace DPI-bypass: общий движок для PROXY и VPN.
  *
- * Это локальный HTTP CONNECT/HTTP прокси на 127.0.0.1:3130, который режет TLS
- * ClientHello (по SNI или по заданному байту) и HTTP-заголовок на две TCP-секции
- * с паузой: DPI не видит полный SNI в первом сегменте. Без root и NDK, обычные
- * сокеты.
+ * На 127.0.0.1:3130 живут два протокола: HTTP CONNECT/HTTP-прокси и SOCKS5
+ * (первый байт 0x05). Оба режут TLS ClientHello (по SNI или по заданному байту)
+ * на две TCP-секции с паузой, чтобы DPI не увидел полный SNI в первом сегменте.
+ * SOCKS5 дополнительно умеет UDP ASSOCIATE (UDP идёт без desync). Без root и
+ * NDK, обычные сокеты.
  *
- * Честные границы: это split-семейство. fake/TTL/OOB/QUIC/UDP и VPN-охват
- * системного трафика здесь не реализованы — для них нужен нативный или
- * VpnService-движок. Прокси обрабатывает только трафик, который сам в него идёт
- * (AppHttp при включённом PROXY).
+ * В PROXY сюда ходит трафик приложения (AppHttp), в VPN — системный TUN через
+ * hev-socks5-tunnel ([VpnTunnelService]). Наше приложение из туннеля исключено.
  */
 object DesyncProxy {
     const val PORT = 3130
@@ -53,6 +52,9 @@ object DesyncProxy {
     private const val CONNECT_ESTABLISHED = "HTTP/1.1 200 Connection established\r\n\r\n"
     private const val BAD_GATEWAY = "HTTP/1.1 502 Bad Gateway\r\n\r\n"
     private const val BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\n\r\n"
+
+    // SOCKS5 (RFC 1928) поверх того же порта: первый байт 0x05 отличает его от HTTP.
+    private const val SOCKS5_VERSION = 0x05
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
 
     data class Status(
@@ -107,16 +109,49 @@ object DesyncProxy {
 
     fun logLines(): List<String> = synchronized(logs) { logs.toList() }
 
-    /** Применяет сохранённые настройки: PROXY включает/обновляет движок, иначе стоп. */
-    fun sync(context: Context) {
+    /**
+     * Применяет сохранённые настройки: PROXY и VPN держат один и тот же движок
+     * на 3130, разница только в том, кто в него шлёт трафик (AppHttp или TUN).
+     */
+    fun sync(
+        context: Context,
+        startVpn: Boolean = true,
+    ) {
         val cfg = Zapret2Prefs.load(context)
-        if (cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY) start(cfg) else stop()
+        when {
+            !cfg.enabled || cfg.mode == Zapret2Prefs.MODE_OFF -> {
+                VpnTunnelService.stop(context)
+                stop()
+            }
+            cfg.mode == Zapret2Prefs.MODE_PROXY -> {
+                VpnTunnelService.stop(context)
+                start(cfg)
+            }
+            cfg.mode == Zapret2Prefs.MODE_VPN -> {
+                start(cfg)
+                // Из самого VpnTunnelService звать start нельзя: startVpn=false.
+                if (startVpn) VpnTunnelService.start(context)
+            }
+            else -> {
+                VpnTunnelService.stop(context)
+                stop()
+            }
+        }
     }
 
-    /** Старт приложения: поднимаем только если включён PROXY и autoStart. */
+    /**
+     * Старт приложения: PROXY поднимаем как раньше, а VPN из фона не запускаем.
+     * Без видимого окна Android режет старт foreground-сервиса, а согласие
+     * VpnService.prepare показать некому. Бэкенд готовим заранее, туннель
+     * включает пользователь из UI.
+     */
     fun syncOnLaunch(context: Context) {
         val cfg = Zapret2Prefs.load(context)
         if (cfg.enabled && cfg.mode == Zapret2Prefs.MODE_PROXY && cfg.autoStart) start(cfg)
+        if (cfg.enabled && cfg.mode == Zapret2Prefs.MODE_VPN && cfg.autoStart) {
+            start(cfg)
+            log("VPN-бэкенд готов; туннель включится из UI")
+        }
     }
 
     private fun start(cfg: Zapret2Prefs.Config) {
@@ -188,7 +223,27 @@ object DesyncProxy {
         totalCount.incrementAndGet()
         try {
             client.soTimeout = HEADER_TIMEOUT_MS
-            val headers = readHeaders(client) ?: return
+            val input = client.getInputStream()
+            val first = input.read()
+            if (first < 0) return
+            if ((first and BYTE_MASK) == SOCKS5_VERSION) {
+                handleSocks(client)
+            } else {
+                handleHttpClient(client, byteArrayOf(first.toByte()))
+            }
+        } catch (e: IOException) {
+            lastError = e.message
+            log("conn: ${e.message}")
+        } finally {
+            clients.remove(client)
+            closeQuietly(client)
+        }
+    }
+
+    /** Первый байт уже прочитан: начало HTTP-запроса или магический 0x05 SOCKS5. */
+    private val handleHttpClient: (Socket, ByteArray) -> Unit = { client, first ->
+        val headers = readHeaders(client, first)
+        if (headers != null) {
             val firstLine = headers.substringBefore("\r\n")
             val parts = firstLine.split(' ')
             val method = parts.getOrNull(0).orEmpty()
@@ -207,12 +262,6 @@ object DesyncProxy {
                     handleHttp(client, http, headers)
                 }
             }
-        } catch (e: IOException) {
-            lastError = e.message
-            log("conn: ${e.message}")
-        } finally {
-            clients.remove(client)
-            closeQuietly(client)
         }
     }
 
@@ -234,17 +283,38 @@ object DesyncProxy {
             val clientOut = client.getOutputStream()
             clientOut.write(CONNECT_ESTABLISHED.toByteArray())
             clientOut.flush()
-            client.soTimeout = TLS_TIMEOUT_MS
-            val hello = readTlsHello(client, extra)
-            if (hello != null && hello.isNotEmpty()) sendHello(upstream, hello, host, port)
-            client.soTimeout = PUMP_TIMEOUT_MS
-            upstream.soTimeout = PUMP_TIMEOUT_MS
-            val upstreamOut = upstream.getOutputStream()
-            Thread({ pump(upstream.getInputStream(), clientOut) }, "desync-pump-up").start()
-            pump(client.getInputStream(), upstreamOut)
+            startTlsTunnel(client, upstream, host, port, extra)
         } finally {
             closeQuietly(upstream)
         }
+    }
+
+    /**
+     * Общая часть CONNECT (HTTP и SOCKS5): читаем ClientHello, режем его по SNI
+     * и дальше гоняем байты в обе стороны.
+     */
+    private val startTlsTunnel: (Socket, Socket, String, Int, ByteArray) -> Unit = { client, upstream, host, port, extra ->
+        client.soTimeout = TLS_TIMEOUT_MS
+        val hello = readTlsHello(client, extra)
+        if (hello != null && hello.isNotEmpty()) sendHello(upstream, hello, host, port)
+        client.soTimeout = PUMP_TIMEOUT_MS
+        upstream.soTimeout = PUMP_TIMEOUT_MS
+        val clientOut = client.getOutputStream()
+        Thread({ pump(upstream.getInputStream(), clientOut) }, "desync-pump-up").start()
+        pump(client.getInputStream(), upstream.getOutputStream())
+    }
+
+    /** SOCKS5 на том же порту: вся логика в [Socks5], здесь только зависимости. */
+    private val handleSocks: (Socket) -> Unit = { client ->
+        Socks5.handle(
+            client,
+            Socks5Deps(
+                log = log,
+                onError = { message -> lastError = message },
+                connect = connectUpstream,
+                tunnel = startTlsTunnel,
+            ),
+        )
     }
 
     private fun handleHttp(
@@ -335,10 +405,10 @@ object DesyncProxy {
         }
     }
 
-    private val readHeaders: (Socket) -> String? = { client ->
+    private val readHeaders: (Socket, ByteArray) -> String? = { client, prefix ->
         val input = client.getInputStream()
         val buffer = ByteArray(HEADER_BUFFER)
-        val text = StringBuilder()
+        val text = StringBuilder(String(prefix, Charsets.ISO_8859_1))
         var result: String? = null
         while (text.length < HEADER_LIMIT && result == null) {
             val read = input.read(buffer)

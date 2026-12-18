@@ -7,7 +7,9 @@ import android.content.Context
  *
  * Важно: на non-root Android нельзя делать настоящий NFQUEUE/nfqws2.
  * Поэтому "включено" здесь означает локальный userspace-режим: PROXY поднимает
- * встроенный split-прокси [DesyncProxy] (127.0.0.1:3130), а VPN пока не реализован.
+ * встроенный split-прокси [DesyncProxy] (127.0.0.1:3130), а VPN заворачивает
+ * системный трафик в TUN и гонит его через тот же SOCKS5-бэкенд
+ * ([VpnTunnelService] + hev-socks5-tunnel).
  */
 object Zapret2Prefs {
     private const val PREFS = "zapret2_prefs"
@@ -26,7 +28,7 @@ object Zapret2Prefs {
 
     const val MODE_OFF = "off"
     const val MODE_PROXY = "proxy" // локальный десинк-прокси (без root)
-    const val MODE_VPN = "vpn" // через VpnService (позже)
+    const val MODE_VPN = "vpn" // системный TUN через VpnService + SOCKS5-бэкенд
     private const val DEFAULT_TTL = 5
 
     data class Config(

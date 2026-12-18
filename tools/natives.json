@@ -79,6 +79,16 @@
       "sha256": "69c45f16064b7b61b9a3d64c37395d13368a8fe719745d49e9508ec650fea971"
     },
     {
+      "name": "libhev-socks5-tunnel.so",
+      "from": "hev-socks5-tunnel 2.21.0 aar (GitHub release heiher/hev-socks5-tunnel)",
+      "url": "https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar",
+      "kind": "zip",
+      "member": "jni/arm64-v8a/libhev-socks5-tunnel.so",
+      "bytes": 359920,
+      "sha256": "1131f5b80dc3e85e90f8868077b70abfe1b9b7de6a10d3dc5c21392c48b6a703",
+      "note": "SOCKS5-бэкенд для VPN-режима; берём только arm64 .so, сам AAR в зависимости не добавляем (Java-шим hev/htproxy/TProxyService.java)"
+    },
+    {
       "name": "libsherpa-onnx-jni.so",
       "from": "sherpa-onnx 1.13.8 static-link-onnxruntime aar (hosted, файл из APK совпал с пином)",
       "url": "https://github.com/fakingpescobar-ctrl/opencode-mobile/releases/download/{hosted}/libsherpa-onnx-jni.so",

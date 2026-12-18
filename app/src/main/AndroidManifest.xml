@@ -123,6 +123,23 @@
                 android:value="local_speech_to_text" />
         </service>
 
+        <!-- Zapret2 VPN: системный TUN -> hev-socks5-tunnel -> SOCKS5 на 3130.
+             BIND_VPN_SERVICE обязателен для VpnService: без него система не даст
+             установить туннель, а intent-filter android.net.VpnService нужен,
+             чтобы настройки Android видели сервис как VPN-клиент. -->
+        <service
+            android:name=".net.VpnTunnelService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="zapret2_vpn" />
+        </service>
+
         <!-- Отладочный вход STT: принимает broadcast только от shell, потому что
              android.permission.DUMP есть у shell (adb) и нет у обычных приложений.
              Без этого ограничения любое приложение могло попросить приложение
