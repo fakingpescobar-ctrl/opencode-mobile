@@ -106,8 +106,7 @@ class PlusVibeConfigTest {
         }
         """.trimIndent()
 
-    private fun entry(): String =
-        PlusVibeModels.buildProviderEntry(PlusVibePrefs.BASE_URL_RU, listOf("gpt-6.1-sol"), JSONObject())
+    private fun entry(): String = PlusVibeModels.buildProviderEntry(PlusVibePrefs.BASE_URL_RU, listOf("gpt-6.1-sol"), JSONObject())
 }
 
 private const val CONTEXT_LIMIT = 200_000
