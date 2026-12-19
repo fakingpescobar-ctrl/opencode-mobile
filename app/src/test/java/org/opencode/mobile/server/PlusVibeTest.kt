@@ -62,7 +62,7 @@ class PlusVibeConfigTest {
         assertTrue(plan is PlusVibePlan.Write)
         val written = (plan as PlusVibePlan.Write).text
         assertTrue(written.contains("// managed by app"))
-        val root = JSONObject(written)
+        val root = JSONObject(written.replace(Regex("(?m)^\\s*//.*$"), ""))
         assertEquals("opencode/big-pickle", root.getString("model"))
         assertTrue(root.has("permission"))
         assertTrue(root.has("mcp"))
