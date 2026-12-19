@@ -1,6 +1,5 @@
 package org.opencode.mobile.server
 
-import android.content.Context
 import android.util.Log
 import org.opencode.mobile.OpencodeApp
 import java.io.File
@@ -81,10 +80,7 @@ internal object PlusVibeConfig {
      * FAILED: молча оставить выбор в prefs, не записав конфиг, значило бы
      * обещать включение, которого не было.
      */
-    fun apply(
-        context: Context,
-        providerEntry: String,
-    ): RoutingApply =
+    fun apply(providerEntry: String): RoutingApply =
         runCatching {
             val cfg = OpencodeApp.ServerConfig
             val file = File(File(cfg.opencodeConfig, "opencode"), "opencode.jsonc")

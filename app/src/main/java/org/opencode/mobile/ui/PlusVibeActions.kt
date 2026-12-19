@@ -129,7 +129,7 @@ internal class PlusVibeActions(
                 )
             PlusVibePrefs.save(context, key, state.baseUrl, state.models, selected)
             val entry = PlusVibeModels.providerEntry(context, state.baseUrl, state.models)
-            val config = PlusVibeConfig.apply(context, entry)
+            val config = PlusVibeConfig.apply(entry)
             val routed = config != RoutingApply.FAILED && route(routing)
             when {
                 config == RoutingApply.FAILED -> CONFIG_FAILED
