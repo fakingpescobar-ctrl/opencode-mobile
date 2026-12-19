@@ -124,7 +124,8 @@ internal object PlusVibeModels {
         metadata.optJSONObject(id)?.let { return it }
         val suffix = id.substringAfterLast('/')
         val matches =
-            metadata.keys()
+            metadata
+                .keys()
                 .asSequence()
                 .filter { it.substringAfterLast('/') == suffix }
                 .toList()
