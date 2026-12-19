@@ -91,7 +91,11 @@ internal object PlusVibeModels {
 
     private fun metadata(context: Context): JSONObject =
         runCatching {
-            val text = context.assets.open(ASSET).bufferedReader().use { it.readText() }
+            val text =
+                context.assets
+                    .open(ASSET)
+                    .bufferedReader()
+                    .use { it.readText() }
             JSONObject(text)
                 .optJSONObject("provider")
                 ?.optJSONObject(PROVIDER)
@@ -119,7 +123,11 @@ internal object PlusVibeModels {
     ): JSONObject? {
         metadata.optJSONObject(id)?.let { return it }
         val suffix = id.substringAfterLast('/')
-        val matches = metadata.keys().asSequence().filter { it.substringAfterLast('/') == suffix }.toList()
+        val matches =
+            metadata.keys()
+                .asSequence()
+                .filter { it.substringAfterLast('/') == suffix }
+                .toList()
         return if (matches.size == 1) metadata.optJSONObject(matches.single()) else null
     }
 
@@ -129,7 +137,8 @@ internal object PlusVibeModels {
      */
     fun humanize(id: String): String {
         val last = id.substringAfterLast('/')
-        return last.split('-', '_')
+        return last
+            .split('-', '_')
             .filter { it.isNotEmpty() }
             .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
     }

@@ -21,7 +21,9 @@ import org.opencode.mobile.server.RoutingApply
 
 /** Состояние секции PlusVibeAPI: всё, что секция показывает и меняет. */
 @Stable
-internal class PlusVibeState(saved: PlusVibeSaved) {
+internal class PlusVibeState(
+    saved: PlusVibeSaved,
+) {
     var keyInput by mutableStateOf("")
     var savedKey by mutableStateOf(saved.apiKey)
     var baseUrl by mutableStateOf(saved.baseUrl)

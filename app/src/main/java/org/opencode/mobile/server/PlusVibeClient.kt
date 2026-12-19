@@ -50,7 +50,10 @@ internal object PlusVibeClient {
 
     private fun errorBody(conn: HttpURLConnection): String =
         runCatching {
-            conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            conn.errorStream
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                .orEmpty()
         }.getOrDefault("")
 
     private fun failureText(
