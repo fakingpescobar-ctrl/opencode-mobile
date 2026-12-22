@@ -70,7 +70,7 @@ private fun UsageList(usage: PlusVibeUsage) {
 @Composable
 private fun PlusVibeUsageRow(entry: PlusVibeUsageEntry) {
     val endpoint = entry.endpoint.ifBlank { "—" }
-    val route = entry.route.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+    val route = if (entry.route.isBlank()) "" else " · ${entry.route}"
     Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
