@@ -85,12 +85,13 @@ internal object PlusVibeStats {
         val root = rootObject(body) ?: return null
         if (!root.has(BALANCE)) return null
         val bonus = root.optJSONObject(BONUS)
+        val buckets = bonus?.optJSONArray(BUCKETS)
         return PlusVibeBalance(
             balance = root.amount(BALANCE) ?: NO_AMOUNT,
             currency = root.optString(CURRENCY).ifBlank { DEFAULT_CURRENCY },
             bonusTotal = bonus?.amount(BONUS_TOTAL),
-            bonusOriginal = bonus?.amount(BONUS_ORIGINAL),
-            bonusExpiresAt = bonus?.optJSONArray(BUCKETS)?.firstExpiry(),
+            bonusOriginal = bonus?.amount(BONUS_ORIGINAL) ?: buckets?.firstAmount(BONUS_ORIGINAL),
+            bonusExpiresAt = buckets?.firstExpiry(),
         )
     }
 
@@ -134,4 +135,9 @@ internal object PlusVibeStats {
         (0 until length())
             .mapNotNull { index -> optJSONObject(index)?.optString(EXPIRES_AT) }
             .firstOrNull { it.isNotBlank() }
+
+    private fun JSONArray.firstAmount(name: String): Double? =
+        (0 until length())
+            .mapNotNull { index -> optJSONObject(index)?.amount(name) }
+            .firstOrNull()
 }

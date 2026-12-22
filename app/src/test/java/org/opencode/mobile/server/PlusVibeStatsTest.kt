@@ -31,12 +31,13 @@ class PlusVibeStatsTest {
     }
 
     @Test
-    fun `balance берёт первый срок из buckets`() {
+    fun `balance берёт первый срок и original из buckets`() {
         val parsed =
             PlusVibeStats.parseBalance(
-                """{"balance":1,"bonus":{"buckets":[{"expires_at":""},{"expires_at":"$EXPIRES_AT"}]}}""",
+                """{"balance":1,"bonus":{"buckets":[{"expires_at":"","original":$BUCKET_ORIGINAL},{"expires_at":"$EXPIRES_AT"}]}}""",
             )
         assertEquals(EXPIRES_AT, parsed?.bonusExpiresAt)
+        assertEquals(BUCKET_ORIGINAL, parsed?.bonusOriginal)
     }
 
     @Test
@@ -84,6 +85,7 @@ private const val DEFAULT_CURRENCY = "RUB"
 private const val BALANCE = 95.71
 private const val BONUS_TOTAL = 95.71
 private const val BONUS_ORIGINAL = 100.0
+private const val BUCKET_ORIGINAL = 5.0
 private const val EXPIRES_AT = "2027-01-17T19:36:12Z"
 private const val PROMPT = 1000L
 private const val PROMPT_TWO = 20L
