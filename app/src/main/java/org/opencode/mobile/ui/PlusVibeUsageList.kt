@@ -80,7 +80,12 @@ private fun PlusVibeUsageRow(entry: PlusVibeUsageEntry) {
             )
             Text(
                 entry.status.ifBlank { "?" },
-                color = statusColor(entry.status),
+                color =
+                    if (entry.status.lowercase() in SUCCESS_STATUSES) {
+                        Color(0xFF7BD88F)
+                    } else {
+                        Color(0xFFFF6F5A)
+                    },
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -108,6 +113,3 @@ private fun PlusVibeUsageRow(entry: PlusVibeUsageEntry) {
         )
     }
 }
-
-private fun statusColor(status: String): Color =
-    if (status.lowercase() in SUCCESS_STATUSES) Color(0xFF7BD88F) else Color(0xFFFF6F5A)

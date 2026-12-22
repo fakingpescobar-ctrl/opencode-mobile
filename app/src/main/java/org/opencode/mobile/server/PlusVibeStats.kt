@@ -82,8 +82,7 @@ internal object PlusVibeStats {
     private const val SYSTEM_HARD_LIMIT = "system_hard_limit_usd"
 
     fun parseBalance(body: String): PlusVibeBalance? {
-        val root = rootObject(body) ?: return null
-        if (!root.has(BALANCE)) return null
+        val root = rootObject(body)?.takeIf { it.has(BALANCE) } ?: return null
         val bonus = root.optJSONObject(BONUS)
         val buckets = bonus?.optJSONArray(BUCKETS)
         return PlusVibeBalance(
@@ -108,8 +107,13 @@ internal object PlusVibeStats {
 
     fun parseUsage(body: String): PlusVibeUsage? {
         val root = rootObject(body) ?: return null
-        val data = root.optJSONArray(DATA) ?: return PlusVibeUsage(emptyList())
-        val entries = (0 until data.length()).mapNotNull { index -> data.optJSONObject(index)?.let(::entry) }
+        val data = root.optJSONArray(DATA)
+        val entries =
+            if (data == null) {
+                emptyList()
+            } else {
+                (0 until data.length()).mapNotNull { index -> data.optJSONObject(index)?.let(::entry) }
+            }
         return PlusVibeUsage(entries)
     }
 

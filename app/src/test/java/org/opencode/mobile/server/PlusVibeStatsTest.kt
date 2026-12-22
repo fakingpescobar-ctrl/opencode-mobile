@@ -9,7 +9,7 @@ import org.junit.Test
 class PlusVibeStatsTest {
     @Test
     fun `balance разбирает суммы валюту бонус и срок`() {
-        val parsed = PlusVibeStats.parseBalance(BALANCE_JSON) ?: error("balance должен разобраться")
+        val parsed = PlusVibeStats.parseBalance(balanceJson) ?: error("balance должен разобраться")
         assertEquals(BALANCE, parsed.balance, DELTA)
         assertEquals(CURRENCY, parsed.currency)
         assertEquals(BONUS_TOTAL, parsed.bonusTotal)
@@ -42,7 +42,7 @@ class PlusVibeStatsTest {
 
     @Test
     fun `usage разбирает записи и считает агрегаты`() {
-        val parsed = PlusVibeStats.parseUsage(USAGE_JSON) ?: error("usage должен разобраться")
+        val parsed = PlusVibeStats.parseUsage(usageJson) ?: error("usage должен разобраться")
         assertEquals(2, parsed.requests)
         assertEquals(PROMPT + PROMPT_TWO, parsed.promptTokens)
         assertEquals(COMPLETION + COMPLETION_TWO, parsed.completionTokens)
@@ -65,7 +65,7 @@ class PlusVibeStatsTest {
 
     @Test
     fun `limits разбирает потолки и не выдумывает отсутствующие`() {
-        val parsed = PlusVibeStats.parseLimits(LIMITS_JSON) ?: error("limits должны разобраться")
+        val parsed = PlusVibeStats.parseLimits(limitsJson) ?: error("limits должны разобраться")
         assertEquals(SOFT, parsed.softLimitUsd)
         assertEquals(HARD, parsed.hardLimitUsd)
         assertEquals(SYSTEM_HARD, parsed.systemHardLimitUsd)
@@ -101,7 +101,7 @@ private const val SOFT = 5.0
 private const val HARD = 10.0
 private const val SYSTEM_HARD = 50.0
 
-private val BALANCE_JSON =
+private val balanceJson =
     """
     {
       "balance": $BALANCE,
@@ -114,7 +114,7 @@ private val BALANCE_JSON =
     }
     """.trimIndent()
 
-private val USAGE_JSON =
+private val usageJson =
     """
     {"data":[
       {"createdAt":"2026-12-22T10:30:00Z","model":"$MODEL","route":"$ROUTE",
@@ -126,7 +126,7 @@ private val USAGE_JSON =
     ]}
     """.trimIndent()
 
-private val LIMITS_JSON =
+private val limitsJson =
     """
     {"soft_limit_usd":$SOFT,"hard_limit_usd":$HARD,"system_hard_limit_usd":$SYSTEM_HARD}
     """.trimIndent()
