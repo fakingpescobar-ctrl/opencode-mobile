@@ -61,6 +61,7 @@ import org.json.JSONArray
 import org.opencode.mobile.ChatUiCommand
 import org.opencode.mobile.DiagnosticsCommand
 import org.opencode.mobile.MemoryCoreCommand
+import org.opencode.mobile.PlusVibeCommand
 import org.opencode.mobile.server.ApiPaths
 import org.opencode.mobile.server.ApiShape
 import org.opencode.mobile.server.AskCard
@@ -339,6 +340,8 @@ fun ChatOverlay(
     // Карточка ядра памяти — тот же принцип: открытие живёт в команде, а не
     // в remember, чтобы экран можно было показать из шапки и из будущего моста.
     val showMemoryCore by MemoryCoreCommand.visible.collectAsState()
+    // Карточка статистики PlusVibeAPI — тот же принцип команды, что и у памяти.
+    val showPlusVibe by PlusVibeCommand.visible.collectAsState()
 
     // Озвучка ответов (§12.3/§12.5). Выключатель — здесь же, в панели STT.
     // Настройки и правило «включённость = engine != Off» живут в TtsSettings.
@@ -1268,6 +1271,7 @@ fun ChatOverlay(
                         creatingSession = creatingSession,
                         diagnostics = showDiagnostics,
                         memoryCore = showMemoryCore,
+                        plusVibe = showPlusVibe,
                         contextTokens = ui.snapshot?.contextTokens ?: 0L,
                         zenUsed = zenUsedState,
                         zenExact = zenExactState,
@@ -1281,6 +1285,7 @@ fun ChatOverlay(
                         onMemoryCore = { MemoryCoreCommand.toggle() },
                         onNewSession = { newSession() },
                         onClearAll = { confirmClearAll = true },
+                        onPlusVibe = { PlusVibeCommand.toggle() },
                     ),
             )
             if (showMcpList) {
@@ -1365,6 +1370,12 @@ fun ChatOverlay(
 
         if (showMemoryCore) {
             MemoryCoreScreen(onClose = { MemoryCoreCommand.setOpen(false) })
+        }
+
+        // Карточка PlusVibe — поверх чата, но под диагностикой: та остаётся
+        // последней в корневом Surface.
+        if (showPlusVibe) {
+            PlusVibeStatsScreen(onClose = { PlusVibeCommand.setOpen(false) })
         }
 
         // Экран диагностики — ПОСЛЕДНИМ в корневом Surface (поверх чата и панелей):

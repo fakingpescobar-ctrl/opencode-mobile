@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Запрос списка моделей PlusVibeAPI: `GET {baseUrl}/models` в OpenAI-стиле.
+ * HTTP-запросы к PlusVibeAPI: список моделей, баланс, лимиты и журнал usage.
  *
  * Блокирующий по своей природе (HttpURLConnection), поэтому его зовут только из
  * `Dispatchers.IO`. Прокси и обход DPI уже учтены [AppHttp.open] — здесь не
@@ -21,14 +21,64 @@ internal object PlusVibeClient {
     private const val UNAUTHORIZED = 401
     private const val FORBIDDEN = 403
     private const val USER_AGENT = "OpenCodeMobile"
+    private const val MODELS = "models"
+    private const val BALANCE = "balance"
+    private const val USAGE = "usage"
+    private const val SUBSCRIPTION = "dashboard/billing/subscription"
+    private const val EMPTY_MODELS = "сервер вернул пустой список моделей"
+    private const val EMPTY_BALANCE = "сервер вернул пустой баланс"
+    private const val EMPTY_LIMITS = "сервер вернул пустые лимиты"
+    private const val EMPTY_USAGE = "сервер вернул непонятный журнал запросов"
 
     fun fetchModels(
         context: Context,
         baseUrl: String,
         apiKey: String,
     ): Result<List<String>> =
+        request(context, baseUrl, apiKey, MODELS).mapCatching { body ->
+            val models = PlusVibeModels.parse(body)
+            if (models.isEmpty()) error(EMPTY_MODELS)
+            models
+        }
+
+    /** Баланс счёта и бонусный грант: `GET /balance`. */
+    fun fetchBalance(
+        context: Context,
+        baseUrl: String,
+        apiKey: String,
+    ): Result<PlusVibeBalance> =
+        request(context, baseUrl, apiKey, BALANCE).mapCatching { body ->
+            PlusVibeStats.parseBalance(body) ?: error(EMPTY_BALANCE)
+        }
+
+    /** Мягкий/жёсткий лимит: `GET /dashboard/billing/subscription`. */
+    fun fetchLimits(
+        context: Context,
+        baseUrl: String,
+        apiKey: String,
+    ): Result<PlusVibeLimits> =
+        request(context, baseUrl, apiKey, SUBSCRIPTION).mapCatching { body ->
+            PlusVibeStats.parseLimits(body) ?: error(EMPTY_LIMITS)
+        }
+
+    /** Журнал запросов: `GET /usage`. Пустой журнал — валидный ответ. */
+    fun fetchUsage(
+        context: Context,
+        baseUrl: String,
+        apiKey: String,
+    ): Result<PlusVibeUsage> =
+        request(context, baseUrl, apiKey, USAGE).mapCatching { body ->
+            PlusVibeStats.parseUsage(body) ?: error(EMPTY_USAGE)
+        }
+
+    private fun request(
+        context: Context,
+        baseUrl: String,
+        apiKey: String,
+        path: String,
+    ): Result<String> =
         runCatching {
-            val url = URL("${baseUrl.trimEnd('/')}/models")
+            val url = URL("${baseUrl.trimEnd('/')}/$path")
             val conn = AppHttp.open(url, context)
             try {
                 conn.requestMethod = "GET"
@@ -39,10 +89,7 @@ internal object PlusVibeClient {
                 conn.setRequestProperty("User-Agent", USER_AGENT)
                 val code = conn.responseCode
                 if (code != OK) error(failureText(code, errorBody(conn)))
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val models = PlusVibeModels.parse(body)
-                if (models.isEmpty()) error("сервер вернул пустой список моделей")
-                models
+                conn.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 conn.disconnect()
             }

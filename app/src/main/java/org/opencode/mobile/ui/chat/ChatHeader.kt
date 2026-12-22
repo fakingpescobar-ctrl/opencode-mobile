@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
@@ -64,6 +65,7 @@ internal data class ChatHeaderState(
     val zenExact: Boolean,
     val appearance: ChatAppearance,
     val buildRuns: List<BuildProgress.Run> = emptyList(),
+    val plusVibe: Boolean = false,
 )
 
 /** Куда шапка отдаёт нажатия. */
@@ -73,6 +75,7 @@ internal class ChatHeaderActions(
     val onMemoryCore: () -> Unit,
     val onNewSession: () -> Unit,
     val onClearAll: () -> Unit,
+    val onPlusVibe: () -> Unit = {},
 )
 
 // Шапка чата: строка статуса с иконками, под ней полоса контекста и расход
@@ -119,7 +122,9 @@ private fun Indicators(
     // Чип памяти: полноэкранная карточка ядра памяти. Стоит ровно между MCP и
     // молнией, как просил оператор, поэтому соседние чипы ужаты на 2 dp —
     // иначе QuotaBadge в weight(1f) обрезал бы «Online» и пинг.
-    MemoryCoreChip(
+    OverlayChip(
+        icon = Icons.Filled.Memory,
+        description = "Ядро памяти (MemoryCore)",
         active = state.memoryCore,
         onClick = actions.onMemoryCore,
     )
@@ -130,21 +135,32 @@ private fun Indicators(
         active = state.activePanel == PANEL_PERF,
         onClick = { actions.onTogglePanel(PANEL_PERF) },
     )
+    // Кошелёк: та же полноэкранная карточка, но со статистикой PlusVibeAPI
+    // (баланс, лимиты, последние запросы). Стоит после молнии, чтобы не
+    // раздвигать пару «память → производительность», собранную оператором.
+    OverlayChip(
+        icon = Icons.Filled.AccountBalanceWallet,
+        description = "PlusVibe — баланс и статистика",
+        active = state.plusVibe,
+        onClick = actions.onPlusVibe,
+    )
 }
 
-// Иконка ядра памяти: чип памяти (Icons.Filled.Memory) в том же наборе и с
-// той же подсветкой открытого экрана, что у остальных кнопок шапки.
-// Tap закрывает клавиатуру: карточка полноэкранная.
+// Чип полноэкранного оверлея (ядро памяти, статистика PlusVibe): одна иконка
+// из material-набора, подсветка открытого экрана и скрытие клавиатуры по тапу.
+// Общий на два экрана, чтобы их оформление не расходилось при правках.
 @Composable
-private fun MemoryCoreChip(
+private fun OverlayChip(
+    icon: ImageVector,
+    description: String,
     active: Boolean,
     onClick: () -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     Icon(
-        imageVector = Icons.Filled.Memory,
-        contentDescription = "Ядро памяти (MemoryCore)",
+        imageVector = icon,
+        contentDescription = description,
         tint = if (active) Color.White else Color(0xFFBDBDBD),
         modifier =
             iconModifier(active)
