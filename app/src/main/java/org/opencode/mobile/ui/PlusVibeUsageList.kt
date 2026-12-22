@@ -69,6 +69,8 @@ private fun UsageList(usage: PlusVibeUsage) {
 /** Одна запись журнала: время/статус, модель, токены и цена. */
 @Composable
 private fun PlusVibeUsageRow(entry: PlusVibeUsageEntry) {
+    val endpoint = entry.endpoint.ifBlank { "—" }
+    val route = entry.route.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -104,8 +106,7 @@ private fun PlusVibeUsageRow(entry: PlusVibeUsageEntry) {
             fontSize = 10.sp,
         )
         Text(
-            "${rubText(entry.priceRub)} · ${entry.endpoint.ifBlank { "—" }}" +
-                entry.route.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+            "${rubText(entry.priceRub)} · $endpoint$route",
             color = Color(0xFF8A8A8A),
             fontSize = 10.sp,
             maxLines = 1,
