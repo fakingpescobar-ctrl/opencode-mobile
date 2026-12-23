@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.opencode.mobile.server.PlusVibeStatsCache
 
 /**
  * Полноэкранная карточка «PlusVibe · Статистика»: баланс, лимиты и последние
@@ -54,7 +55,7 @@ internal fun PlusVibeStatsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = remember { PlusVibeStatsState() }
+    val state = remember { PlusVibeStatsState(PlusVibeStatsCache.load(context)) }
     val actions = remember(state) { PlusVibeStatsActions(context, scope, state) }
     var refreshKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(refreshKey) { actions.load() }
@@ -152,13 +153,44 @@ private fun StatsBody(
     when {
         state.keyMissing -> KeyMissing()
         !state.loaded -> Text("Загружаю статистику…", color = Color(0xFF8A8A8A), fontSize = 12.sp)
-        state.balance == null && state.error != null -> ErrorBlock(state.error.orEmpty(), onRetry)
+        state.balance == null && state.limits == null && state.usage == null && state.error != null ->
+            ErrorBlock(state.error.orEmpty(), onRetry)
         else -> {
+            state.savedAt?.let { SnapshotStamp(it, onRetry) }
             PlusVibeBalanceCard(state.balance)
             PlusVibeLimitsCard(state.limits)
             PlusVibeUsageCard(state.usage)
             state.error?.let { PartialError(it, onRetry) }
         }
+    }
+}
+
+/**
+ * Пометка кэша: «данные на 21:48 · обновить». Показывается, когда цифры уже
+ * есть (из снапшота или из сети), и даёт ручное обновление рядом с ними.
+ */
+@Composable
+private fun SnapshotStamp(
+    savedAt: Long,
+    onRefresh: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "данные на ${PlusVibeStatsCache.clockText(savedAt)}",
+            color = Color(0xFF8A8A8A),
+            fontSize = 10.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "обновить",
+            color = Color(0xFF6FA8FF),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable(onClick = onRefresh),
+        )
     }
 }
 
