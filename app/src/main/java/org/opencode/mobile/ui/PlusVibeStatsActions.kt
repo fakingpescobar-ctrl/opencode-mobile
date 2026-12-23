@@ -90,7 +90,10 @@ internal class PlusVibeStatsActions(
         state.error = failure?.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
     }
 
-    /** Удачная часть ответа продлевает снапшот: неудача секции не стирает соседние. */
+    /**
+     * Удачная часть ответа продлевает снапшот: неудача секции не стирает
+     * соседние.
+     */
     private fun rememberSnapshot() {
         val snapshot =
             PlusVibeStatsSnapshot(

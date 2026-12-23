@@ -13,22 +13,23 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Параллельная загрузка трёх секций статистики. */
 class PlusVibeStatsFetchTest {
     @Test
-    fun `три запроса идут одновременно и падение секции не стирает остальные`() = runBlocking {
-        val active = AtomicInteger()
-        val peak = AtomicInteger()
-        val fetched =
-            fetchStats(
-                balance = { gate(active, peak, Result.success(BALANCE)) },
-                limits = {
-                    gate(active, peak, Result.failure<PlusVibeLimits>(RuntimeException(LIMITS_DOWN)))
-                },
-                usage = { gate(active, peak, Result.success(USAGE)) },
-            )
-        assertEquals(LOADERS, peak.get())
-        assertEquals(BALANCE, fetched.balance.getOrNull())
-        assertTrue(fetched.limits.isFailure)
-        assertEquals(USAGE, fetched.usage.getOrNull())
-    }
+    fun `запросы идут одновременно, а падение секции не стирает остальные`() =
+        runBlocking {
+            val active = AtomicInteger()
+            val peak = AtomicInteger()
+            val fetched =
+                fetchStats(
+                    balance = { gate(active, peak, Result.success(BALANCE)) },
+                    limits = {
+                        gate(active, peak, Result.failure<PlusVibeLimits>(RuntimeException(LIMITS_DOWN)))
+                    },
+                    usage = { gate(active, peak, Result.success(USAGE)) },
+                )
+            assertEquals(LOADERS, peak.get())
+            assertEquals(BALANCE, fetched.balance.getOrNull())
+            assertTrue(fetched.limits.isFailure)
+            assertEquals(USAGE, fetched.usage.getOrNull())
+        }
 }
 
 private const val LOADERS = 3

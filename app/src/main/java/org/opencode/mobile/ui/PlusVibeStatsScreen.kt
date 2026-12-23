@@ -203,9 +203,15 @@ private fun KeyMissing() {
             .background(Color(0xFF191919))
             .padding(14.dp),
     ) {
-        Text("Ключ не настроен", color = Color(0xFFFFC107), fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Диагностика → PlusVibeAPI: вставь ключ и загрузи модели, потом вернись сюда.",
+            "Ключ не настроен",
+            color = Color(0xFFFFC107),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "Диагностика → PlusVibeAPI: вставь ключ и загрузи модели, " +
+                "потом вернись сюда.",
             color = Color(0xFF9A9A9A),
             fontSize = 11.sp,
             modifier = Modifier.padding(top = 4.dp),
