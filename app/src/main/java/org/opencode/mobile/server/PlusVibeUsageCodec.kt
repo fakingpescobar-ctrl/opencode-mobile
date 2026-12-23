@@ -16,8 +16,7 @@ internal object PlusVibeUsageCodec {
     private const val STATUS = "status"
     private const val ENDPOINT = "endpoint"
 
-    fun json(value: PlusVibeUsage): JSONObject =
-        JSONObject().put(ENTRIES, JSONArray(value.entries.map(::entryJson)))
+    fun json(value: PlusVibeUsage): JSONObject = JSONObject().put(ENTRIES, JSONArray(value.entries.map(::entryJson)))
 
     fun parse(item: JSONObject): PlusVibeUsage {
         val entries = item.optJSONArray(ENTRIES)

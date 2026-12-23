@@ -71,9 +71,7 @@ internal object PlusVibeStatsCodec {
             systemHardLimitUsd = item.nullableDouble(SYSTEM_HARD_LIMIT),
         )
 
-    private fun JSONObject.nullableDouble(name: String): Double? =
-        if (!has(name) || isNull(name)) null else optDouble(name)
+    private fun JSONObject.nullableDouble(name: String): Double? = if (!has(name) || isNull(name)) null else optDouble(name)
 
-    private fun JSONObject.nullableString(name: String): String? =
-        if (!has(name) || isNull(name)) null else optString(name)
+    private fun JSONObject.nullableString(name: String): String? = if (!has(name) || isNull(name)) null else optString(name)
 }

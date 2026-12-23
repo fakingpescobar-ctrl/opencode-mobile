@@ -27,7 +27,9 @@ import org.opencode.mobile.server.PlusVibeUsage
  * «Загружаю…», пока сеть догоняет их в фоне.
  */
 @Stable
-internal class PlusVibeStatsState(cached: PlusVibeStatsSnapshot? = null) {
+internal class PlusVibeStatsState(
+    cached: PlusVibeStatsSnapshot? = null,
+) {
     var balance by mutableStateOf(cached?.balance)
     var limits by mutableStateOf(cached?.limits)
     var usage by mutableStateOf(cached?.usage)
