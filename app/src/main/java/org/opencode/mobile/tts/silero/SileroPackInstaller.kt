@@ -59,11 +59,20 @@ internal object SileroPackInstaller {
         zip.getInputStream(entry).use { input ->
             target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
         }
-        val want = expected[name]
-        if (want != null && target.length() != want) {
-            throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
+        requireIntact(target, name, expected[name])
+    }
+
+    /** Размер распакованного файла: пустой или не совпавший с ожидаемым — битый пак. */
+    private fun requireIntact(
+        target: File,
+        name: String,
+        want: Long?,
+    ) {
+        val actual = target.length()
+        when {
+            actual == 0L -> throw IOException("$name распаковался пустым")
+            want != null && actual != want -> throw IOException("Размер $name не совпал: $actual вместо $want")
         }
-        if (target.length() == 0L) throw IOException("$name распаковался пустым")
     }
 
     private fun replace(
