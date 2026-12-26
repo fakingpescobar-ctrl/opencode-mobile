@@ -11,6 +11,7 @@ import java.util.zip.ZipFile
  * `backbone.pte`, `head.ptl`, — поэтому zip-slip и лишние записи сюда не
  * проходят. Сначала всё пишется во временный каталог рядом, затем каталог
  * подменяется целиком: недособранный пак не выглядит установленным.
+ * Целостность содержимого гарантирует sha256 архива до распаковки.
  */
 internal object SileroPackInstaller {
     private const val TEMP_PREFIX = ".tmp-"
@@ -19,7 +20,6 @@ internal object SileroPackInstaller {
     fun unpack(
         archive: File,
         dest: File,
-        expected: Map<String, Long> = SileroPackFiles.ENTRY_BYTES,
         keepNames: List<String> = SileroPackFiles.REQUIRED_FILES,
     ) {
         val parent = dest.parentFile ?: throw IOException("Нет родительского каталога у $dest")
@@ -27,7 +27,7 @@ internal object SileroPackInstaller {
         cleanLeftovers(parent)
         val tmp = File(parent, "$TEMP_PREFIX${System.nanoTime()}").apply { mkdirs() }
         try {
-            extractAll(archive, tmp, expected, keepNames)
+            extractAll(archive, tmp, keepNames)
             // Манифест проверяем до переименования: битый pack.json не должен занять место пака.
             SileroPackSpec.parse(File(tmp, SileroPackFiles.PACK_JSON).readText())
             replace(tmp, dest)
@@ -39,11 +39,10 @@ internal object SileroPackInstaller {
     private fun extractAll(
         archive: File,
         tmp: File,
-        expected: Map<String, Long>,
         keepNames: List<String>,
     ) {
         ZipFile(archive).use { zip ->
-            for (name in keepNames) extractEntry(zip, tmp, name, expected)
+            for (name in keepNames) extractEntry(zip, tmp, name)
         }
     }
 
@@ -51,17 +50,13 @@ internal object SileroPackInstaller {
         zip: ZipFile,
         tmp: File,
         name: String,
-        expected: Map<String, Long>,
     ) {
         val entry = zip.getEntry(name) ?: throw IOException("В архиве нет $name")
         val target = File(tmp, name)
         zip.getInputStream(entry).use { input ->
             target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
         }
-        val want = expected[name]
-        if (want != null && target.length() != want) {
-            throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
-        }
+        if (target.length() == 0L) throw IOException("$name распаковался пустым")
     }
 
     private fun replace(
