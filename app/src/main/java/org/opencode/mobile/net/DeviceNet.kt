@@ -31,12 +31,11 @@ data class DeviceNetSnapshot(
 )
 
 internal object DeviceNetWire {
-    fun toJson(snapshot: DeviceNetSnapshot): JSONObject {
-        return JSONObject()
+    fun toJson(snapshot: DeviceNetSnapshot): JSONObject =
+        JSONObject()
             .put("interfaces", interfacesJson(snapshot.interfaces))
             .put("active", activeJson(snapshot.active))
             .put("timestamp", snapshot.timestamp)
-    }
 
     fun formatAddress(
         hostAddress: String?,
@@ -54,14 +53,13 @@ internal object DeviceNetWire {
         return out
     }
 
-    private fun interfaceJson(item: NetInterfaceSnapshot): JSONObject {
-        return JSONObject()
+    private fun interfaceJson(item: NetInterfaceSnapshot): JSONObject =
+        JSONObject()
             .put("name", item.name)
             .put("up", item.up)
             .put("loopback", item.loopback)
             .put("ipv4", stringArray(item.ipv4))
             .put("ipv6", stringArray(item.ipv6))
-    }
 
     private fun activeJson(active: ActiveNetworkSnapshot?): Any {
         val value = active ?: return JSONObject.NULL
@@ -85,13 +83,12 @@ internal object DeviceNetCollector {
     fun collect(
         context: Context,
         timestamp: Long,
-    ): DeviceNetSnapshot {
-        return DeviceNetSnapshot(
+    ): DeviceNetSnapshot =
+        DeviceNetSnapshot(
             interfaces = collectInterfaces(),
             active = collectActive(context),
             timestamp = timestamp,
         )
-    }
 
     private fun collectInterfaces(): List<NetInterfaceSnapshot> {
         val found = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
@@ -127,13 +124,9 @@ internal object DeviceNetCollector {
         )
     }
 
-    private fun safeUp(iface: NetworkInterface): Boolean {
-        return runCatching { iface.isUp }.getOrDefault(false)
-    }
+    private fun safeUp(iface: NetworkInterface): Boolean = runCatching { iface.isUp }.getOrDefault(false)
 
-    private fun safeLoopback(iface: NetworkInterface): Boolean {
-        return runCatching { iface.isLoopback }.getOrDefault(false)
-    }
+    private fun safeLoopback(iface: NetworkInterface): Boolean = runCatching { iface.isLoopback }.getOrDefault(false)
 
     private fun collectActive(context: Context): ActiveNetworkSnapshot? {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
