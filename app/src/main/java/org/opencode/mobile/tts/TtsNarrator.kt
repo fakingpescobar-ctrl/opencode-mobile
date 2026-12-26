@@ -379,7 +379,7 @@ object TtsNarrator {
         // обязана поднимать новый движок, иначе озвучка продолжила бы старым.
         // Плюс ревизия ключа ElevenLabs — иначе ввод нового ключа при том же
         // голосе/модели оставил бы движок со старым ключом (или без него).
-        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.elevenVoice}:" +
+        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.sileroVoice}:${cfg.elevenVoice}:" +
             "${cfg.elevenModel}:${ElevenLabsSecret.revision(context)}:${context.filesDir}"
         if (key == loadedFor) return speaker
         // Загрузка ещё не начата — запускаем. Если этот же ключ уже грузится,
