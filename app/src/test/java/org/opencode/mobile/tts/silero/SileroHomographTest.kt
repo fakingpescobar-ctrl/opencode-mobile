@@ -50,7 +50,7 @@ class SileroHomographTest {
     @Test
     fun tokenizerWrapsHomographWithHomoTokens() {
         val tokenizer = BertTokenizer(data)
-        val ids = tokenizer.encode("старый [HOMO] замок [/HOMO] на Дону").toList()
+        val ids = tokenizer.encode("старый [HOMO] замок [/HOMO] на дону").toList()
         assertTrue("нет [HOMO] в $ids", HOMO_START.toLong() in ids)
         assertTrue("нет [/HOMO] в $ids", HOMO_END.toLong() in ids)
         assertTrue("нет id слова «замок» в $ids", ZAMOK_ID.toLong() in ids)
