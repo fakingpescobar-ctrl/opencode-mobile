@@ -2,9 +2,9 @@ package org.opencode.mobile.tts.silero
 
 import org.pytorch.IValue
 import org.pytorch.Tensor
+import org.pytorch.executorch.EValue
 import java.io.File
 import java.io.FileOutputStream
-import org.pytorch.executorch.EValue
 import org.pytorch.executorch.Tensor as ExecuTorchTensor
 
 /**
@@ -124,21 +124,18 @@ internal class SileroSynth(
         frames: Int,
     ): FloatArray {
         val width = hidden.size / frames
-        return runtime.head
-            .forward(
-                IValue.from(Tensor.fromBlob(hidden, longArrayOf(1, frames.toLong(), width.toLong()))),
-                IValue.from(sampleRate.toLong()),
-                IValue.from(NEUTRAL_PITCH.toDouble()),
-                IValue.from(true),
-            )
-            .toTensor()
-            .dataAsFloatArray
+        val out = runtime.head.forward(
+            IValue.from(Tensor.fromBlob(hidden, longArrayOf(1, frames.toLong(), width.toLong()))),
+            IValue.from(sampleRate.toLong()),
+            IValue.from(NEUTRAL_PITCH.toDouble()),
+            IValue.from(true),
+        )
+        return out.toTensor().dataAsFloatArray
     }
 
     companion object {
         private const val NANOS_PER_MS = 1_000_000L
         private const val MILLIS_IN_SEC = 1000.0
-        private const val BYTE_BITS = 8
         private const val NEUTRAL_RATE = 1f
         private const val NEUTRAL_PITCH = 1f
         private const val DEVICE_CPU = "cpu"
@@ -155,6 +152,7 @@ internal object SileroWav {
     private const val WAV_CHANNELS = 1
     private const val WAV_BITS = 16
     private const val BYTES_PER_SAMPLE = 2
+    private const val BYTE_BITS = 8
     private const val RIFF_OVERHEAD = 36
 
     fun write(
@@ -181,7 +179,9 @@ internal object SileroWav {
         dataBytes: Int,
     ) {
         val byteRate = sampleRate * WAV_CHANNELS * BYTES_PER_SAMPLE
-        val header = java.nio.ByteBuffer.allocate(WAV_HEADER_BYTES).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val header = java.nio.ByteBuffer
+            .allocate(WAV_HEADER_BYTES)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
         header.put("RIFF".toByteArray())
         header.putInt(dataBytes + RIFF_OVERHEAD)
         header.put("WAVE".toByteArray())
