@@ -32,6 +32,8 @@ import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
 import org.opencode.mobile.tts.TtsStats
+import org.opencode.mobile.net.DeviceNetCollector
+import org.opencode.mobile.net.DeviceNetWire
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -251,6 +253,9 @@ object AppInstallBridge {
             Route("GET", "/v1/ui/tts", ::uiTts),
             // Самопроверка движка: синтез в WAV, замер пика и, по желанию, звук.
             Route("POST", "/v1/ui/tts/test", ::uiTtsTest),
+            // Сетевая информация устройства: агенту недоступны /proc/net и netlink,
+            // но приложению доступен ConnectivityManager/NetworkInterface (public API).
+            Route("GET", "/v1/device/net", ::deviceNet),
             Route("POST", "/v1/apps/install", ::install),
             // Из /v1/media/* живёт только like: лайк у Яндекс Музыки идёт кастомной
             // командой сессии, и REST/OAuth его не заменяют. Остальные десять маршрутов
@@ -312,6 +317,27 @@ object AppInstallBridge {
         val spec = AppControlRequestValidator.launch(body.getString("package"))
         val app = InstalledAppController.launchApp(spec)
         writeJson(output, 200, AppInstallWire.launchResponse(app))
+    }
+
+    /**
+     * Сетевая информация устройства для агента.
+     *
+     * Shell-процесс агента (untrusted_app) не видит /proc/net и не может ходить в
+     * netlink, а у приложения есть доступ к публичным Java API сети. Только сетевые
+     * интерфейсы и активная сеть — никаких приватных идентификаторов устройства.
+     */
+    @Suppress("UnusedParameter")
+    private fun deviceNet(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        val context = appContext
+        if (context == null) {
+            writeJson(output, 503, error("bridge is not started"))
+            return
+        }
+        val snapshot = DeviceNetCollector.collect(context, System.currentTimeMillis())
+        writeJson(output, 200, DeviceNetWire.toJson(snapshot))
     }
 
     /**
