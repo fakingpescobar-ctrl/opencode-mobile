@@ -549,6 +549,11 @@ dependencies {
 // Обновить baseline:     ./gradlew :app:ktlintGenerateBaseline :app:detektBaseline
 ktlint {
     baseline.set(file("config/ktlint/ktlint-baseline.xml"))
+    // Портированный из ruvoice-tts пакет препроцессора (CC BY-NC-SA 4.0, см.
+    // README в пакете) — чужой стиль, наши линтеры к нему не применяем.
+    filter {
+        exclude { element -> element.file.path.contains("/tts/silero/text/") }
+    }
 }
 
 detekt {
@@ -557,4 +562,9 @@ detekt {
     // Без этого detekt работал на дефолтах (maxLineLength 120, FunctionNaming
     // без @Composable), которые расходились с .editorconfig. См. config/detekt/detekt.yml.
     config.setFrom(file("config/detekt/detekt.yml"))
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    // Портированный из ruvoice-tts пакет препроцессора линтером не проверяем.
+    exclude("**/tts/silero/text/**")
 }
