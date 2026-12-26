@@ -471,18 +471,20 @@ private fun SileroSection(
         fontSize = 10.sp,
         modifier = Modifier.padding(top = 2.dp),
     )
-    SileroVoices(tts, info)
+    SileroVoices(context, tts, info)
     SileroSelfTestButton(context, tts) { last = SileroStats.last() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SileroVoices(
+    context: Context,
     tts: TtsSettings,
     info: SileroInfo,
 ) {
     Spacer(Modifier.height(8.dp))
     Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Text("Нажми на голос — сразу услышишь превью.", color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
     val voices = info.voices.ifEmpty { listOf(tts.config.sileroVoice) }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -496,8 +498,13 @@ private fun SileroVoices(
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (active) Accent else Color(0xFF232C3D))
                     .border(1.dp, if (active) Accent else Color(0xFF34415A), RoundedCornerShape(10.dp))
-                    .clickable { tts.update { it.copy(sileroVoice = voice) } }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clickable {
+                        tts.update { it.copy(sileroVoice = voice) }
+                        // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
+                        val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
+                        TtsNarrator.speakPreview(context, phrase)
+                    },
             ) {
                 Text(voice, color = if (active) Color(0xFF151515) else TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
