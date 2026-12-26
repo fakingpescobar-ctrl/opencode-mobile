@@ -37,6 +37,7 @@ internal object SileroSelfTest {
             .put("sampleRate", result.sampleRate)
             .put("rtf", result.rtf)
             .put("voice", voice)
+            .put("modelText", result.modelText)
             .put("file", file.path)
     }
 
@@ -57,6 +58,7 @@ internal object SileroSelfTest {
     private fun create(context: Context): SileroSynth {
         val spec = runBlocking { SileroPackStore.ensure(context) }
         val runtime = SileroRuntime.load(SileroPackStore.packDir(context))
-        return SileroSynth(runtime, spec)
+        val text = SileroTextRuntime.shared(context)
+        return SileroSynth(runtime, spec, preprocessor = text)
     }
 }
