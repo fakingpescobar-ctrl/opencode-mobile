@@ -36,7 +36,7 @@ class SileroNormalizerTest {
     @Test
     fun decimalFractionOneAndHalfBillion() {
         val out = prepare("1,5 миллиарда")
-        assertSpelled(out, "цел", "десятых", "миллиард")
+        assertSpelled(out, "полтора", "миллиарда")
     }
 
     @Test
