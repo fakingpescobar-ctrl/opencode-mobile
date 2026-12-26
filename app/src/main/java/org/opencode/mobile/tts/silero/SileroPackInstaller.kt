@@ -20,6 +20,7 @@ internal object SileroPackInstaller {
     fun unpack(
         archive: File,
         dest: File,
+        expected: Map<String, Long> = emptyMap(),
         keepNames: List<String> = SileroPackFiles.REQUIRED_FILES,
     ) {
         val parent = dest.parentFile ?: throw IOException("Нет родительского каталога у $dest")
@@ -27,7 +28,7 @@ internal object SileroPackInstaller {
         cleanLeftovers(parent)
         val tmp = File(parent, "$TEMP_PREFIX${System.nanoTime()}").apply { mkdirs() }
         try {
-            extractAll(archive, tmp, keepNames)
+            extractAll(archive, tmp, expected, keepNames)
             // Манифест проверяем до переименования: битый pack.json не должен занять место пака.
             SileroPackSpec.parse(File(tmp, SileroPackFiles.PACK_JSON).readText())
             replace(tmp, dest)
@@ -39,10 +40,11 @@ internal object SileroPackInstaller {
     private fun extractAll(
         archive: File,
         tmp: File,
+        expected: Map<String, Long>,
         keepNames: List<String>,
     ) {
         ZipFile(archive).use { zip ->
-            for (name in keepNames) extractEntry(zip, tmp, name)
+            for (name in keepNames) extractEntry(zip, tmp, name, expected)
         }
     }
 
@@ -50,11 +52,16 @@ internal object SileroPackInstaller {
         zip: ZipFile,
         tmp: File,
         name: String,
+        expected: Map<String, Long>,
     ) {
         val entry = zip.getEntry(name) ?: throw IOException("В архиве нет $name")
         val target = File(tmp, name)
         zip.getInputStream(entry).use { input ->
             target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
+        }
+        val want = expected[name]
+        if (want != null && target.length() != want) {
+            throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
         }
         if (target.length() == 0L) throw IOException("$name распаковался пустым")
     }
