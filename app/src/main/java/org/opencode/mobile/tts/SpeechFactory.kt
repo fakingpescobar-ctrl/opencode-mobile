@@ -2,6 +2,11 @@ package org.opencode.mobile.tts
 
 import android.content.Context
 import android.util.Log
+import org.opencode.mobile.tts.silero.SileroAudio
+import org.opencode.mobile.tts.silero.SileroPackStore
+import org.opencode.mobile.tts.silero.SileroSelfTest
+import org.opencode.mobile.tts.silero.SileroStats
+import org.opencode.mobile.tts.silero.SileroSynth
 
 /**
  * Выбор движка синтеза по настройкам.
@@ -83,8 +88,53 @@ internal object SpeechFactory {
         when (cfg.engine) {
             TtsEngine.Off -> Resolved(null, TtsEngine.Off, null)
             TtsEngine.Sherpa -> local(context, cfg)
+            TtsEngine.Silero -> silero(context, cfg)
             TtsEngine.Qwen3G4 -> qwen(context, cfg)
             TtsEngine.ElevenLabs -> cloud(context, cfg)
+        }
+
+    /**
+     * Локальный Silero v5.5_ru (пак RuVoice): препроцессор ударений/чисел и своя
+     * тройка моделей. Без скачанного пака — честная причина, как у остальных.
+     */
+    private fun silero(
+        context: Context,
+        cfg: TtsConfig,
+    ): Resolved {
+        val ready = SileroPackStore.isReady(context)
+        val engine = if (ready) runCatching { SileroSelfTest.engine(context) }.getOrNull() else null
+        val synth = engine?.let { buildSileroSynth(it, cfg.sileroVoice) }
+        return when {
+            !ready ->
+                Resolved(
+                    null,
+                    TtsEngine.Silero,
+                    "Silero: пак голосов не скачан — запусти самотест в карточке Silero",
+                )
+
+            synth == null -> Resolved(null, TtsEngine.Silero, "Silero: модели не загрузились")
+            else -> Resolved(synth, TtsEngine.Silero, null)
+        }
+    }
+
+    private fun buildSileroSynth(
+        engine: SileroSynth,
+        voice: String,
+    ): SpeechSynth =
+        object : SpeechSynth {
+            override val sampleRate: Int get() = SileroAudio.DEFAULT_SAMPLE_RATE
+
+            /** Темп не поддерживается: препроцессор этапа 2 работает на нейтральной скорости. */
+            override fun synthesize(
+                text: String,
+                sid: Int,
+                speed: Float,
+            ): TtsAudio? =
+                runCatching {
+                    val result = engine.synthesize(text, voice)
+                    SileroStats.record(System.currentTimeMillis(), voice, result)
+                    TtsAudio(result.samples, result.sampleRate)
+                }.getOrNull()
         }
 
     /**
