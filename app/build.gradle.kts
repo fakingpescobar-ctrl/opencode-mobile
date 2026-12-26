@@ -522,7 +522,12 @@ dependencies {
     // Silero v5.5_ru (формат RuVoice): tts_mel.ptl и head.ptl — TorchScript Lite,
     // backbone.pte — ExecuTorch/XNNPACK. Рантаймы грузят модели из приватной папки.
     implementation("org.pytorch:pytorch_android_lite:2.1.0")
-    implementation("org.pytorch:executorch-android:1.7.0")
+    // executorch тянет fbjni-java-only, pytorch_android_lite — fbjni: классы
+    // com.facebook.jni.* дублируются, checkDebugDuplicateClasses падает.
+    // Оставляем fbjni:0.7.0 (в нем и Java-классы, и нативный libfbjni.so).
+    implementation("org.pytorch:executorch-android:1.7.0") {
+        exclude(group = "com.facebook.fbjni", module = "fbjni-java-only")
+    }
     implementation("com.facebook.soloader:soloader:0.10.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Instrumented smoke-тест нативного слоя (PR3): nativeInit -> nativeTranscribe.
