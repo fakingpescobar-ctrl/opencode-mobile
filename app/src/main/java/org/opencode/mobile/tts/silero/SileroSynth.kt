@@ -73,7 +73,9 @@ internal class SileroSynth(
         val seqArg = IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n)))
         val speakerArg = IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1)))
         val sampleRateArg = IValue.from(sampleRate.toLong())
-        val durationsArg = prepared?.symbDurs?.takeIf { it.isNotEmpty() }
+        val durationsArg = prepared
+            ?.symbDurs
+            ?.takeIf { it.isNotEmpty() }
             ?.let { durs -> IValue.dictLongKeyFrom(durs.mapValues { IValue.from(it.value) }) }
             ?: IValue.optionalNull()
         val ratesArg = IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n)))

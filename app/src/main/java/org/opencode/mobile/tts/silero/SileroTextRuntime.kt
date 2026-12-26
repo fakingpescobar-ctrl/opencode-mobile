@@ -107,13 +107,14 @@ internal class SileroTextRuntime private constructor(
         private const val COMMA_PAUSE_MS = 100
         private const val DASH_PAUSE_MS = 150
 
-        private fun symbolsOf(spec: SileroSymbols): Symbols = Symbols(
-            spec.symbols,
-            spec.symbolToId,
-            spec.sos,
-            spec.eos,
-            spec.alphabet,
-        )
+        private fun symbolsOf(spec: SileroSymbols): Symbols =
+            Symbols(
+                spec.symbols,
+                spec.symbolToId,
+                spec.sos,
+                spec.eos,
+                spec.alphabet,
+            )
 
         /** Паузы знаков как у RuVoice: запятая (и «;:» с правилом `pause_semicolon`) — 100 мс, тире — 150 мс. */
         private fun pauseFrames(
@@ -121,6 +122,7 @@ internal class SileroTextRuntime private constructor(
             rules: Rules,
         ): Map<Char, Long> {
             val out = HashMap<Char, Long>()
+
             fun pause(
                 ms: Int,
                 chars: CharArray,
