@@ -28,12 +28,12 @@ import org.opencode.mobile.media.MediaUiSwipeRequestValidator
 import org.opencode.mobile.media.MediaWire
 import org.opencode.mobile.media.ScreenshotOutcome
 import org.opencode.mobile.media.screenshotFile
+import org.opencode.mobile.net.DeviceNetCollector
+import org.opencode.mobile.net.DeviceNetWire
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
 import org.opencode.mobile.tts.TtsStats
-import org.opencode.mobile.net.DeviceNetCollector
-import org.opencode.mobile.net.DeviceNetWire
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
