@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -43,11 +44,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.opencode.mobile.tts.Qwen3G4Models
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
+import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroPackStore
+import org.opencode.mobile.tts.silero.SileroSelfTest
+import org.opencode.mobile.tts.silero.SileroStats
 import org.opencode.mobile.ui.SttModelPicker
 import kotlin.random.Random
 
@@ -201,6 +207,7 @@ internal fun TtsPanel(
             when (tts.config.engine) {
                 TtsEngine.ElevenLabs -> ElevenKeySection(tts, elevenKey)
                 TtsEngine.Qwen3G4 -> Qwen3G4Section(context)
+                TtsEngine.Silero -> SileroSection(context, tts)
                 else -> TtsVoiceSection(tts, context)
             }
             TtsDumpSection(context, tts)
@@ -237,6 +244,11 @@ private fun TtsEngineSection(tts: TtsSettings, ttsFallback: String?) {
         selected = tts.config.engine == TtsEngine.Sherpa,
     ) { tts.chooseEngine(TtsEngine.Sherpa) }
     Spacer(Modifier.height(6.dp))
+    TtsEngineCard(
+        "Silero v5.5 (offline, RuVoice)",
+        "Ударения, числа и омографы; пак ~85 МБ",
+        selected = tts.config.engine == TtsEngine.Silero,
+    ) { tts.chooseEngine(TtsEngine.Silero) }
     Spacer(Modifier.height(6.dp))
     TtsEngineCard(
         "Qwen3-TTS G4 (локально)",
@@ -429,6 +441,132 @@ private fun Qwen3G4Section(context: Context) {
     result?.let {
         Text(it, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
     }
+}
+
+/**
+ * Карточка Silero v5.5: статус пака, голоса из манифеста пака, самотест и RTF
+ * последнего синтеза. В APK пака нет: первый самотест скачает его (~85 МБ) и
+ * распакует в приватную папку.
+ */
+@Composable
+private fun SileroSection(context: Context, tts: TtsSettings) {
+    val ready = SileroPackStore.isReady(context)
+    val info by produceState(initialValue = SileroInfo(), key1 = ready) {
+        value = withContext(Dispatchers.IO) { readSileroInfo(context) }
+    }
+    var last by remember { mutableStateOf(SileroStats.last()) }
+    Text(
+        if (ready) "Silero: пак установлен" else "Silero: пак не скачан — самотест скачает (~${SileroPackFiles.SIZE_LABEL})",
+        color = if (ready) Accent else Color(0xFFFF6F5A),
+        fontSize = 10.sp,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Text(
+        sileroInfoLine(ready, info, last),
+        color = TextDim,
+        fontSize = 10.sp,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+    SileroVoices(tts, info)
+    SileroSelfTestButton(context, tts) { last = SileroStats.last() }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SileroVoices(tts: TtsSettings, info: SileroInfo) {
+    Spacer(Modifier.height(8.dp))
+    Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    val voices = info.voices.ifEmpty { listOf(tts.config.sileroVoice) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        for (voice in voices) {
+            val active = tts.config.sileroVoice == voice
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) Accent else Color(0xFF232C3D))
+                    .border(1.dp, if (active) Accent else Color(0xFF34415A), RoundedCornerShape(10.dp))
+                    .clickable { tts.update { it.copy(sileroVoice = voice) } }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(voice, color = if (active) Color(0xFF151515) else TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    if (info.voices.isEmpty()) {
+        Text(
+            "Список голосов появится после установки пака; пока aidar.",
+            color = TextDim,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SileroSelfTestButton(context: Context, tts: TtsSettings, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    Spacer(Modifier.height(10.dp))
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (!checking) AccentSoft else Color(0xFF222B3A))
+            .border(1.dp, Accent, RoundedCornerShape(10.dp))
+            .clickable(enabled = !checking) {
+                checking = true
+                result = "Скачиваю пак и синтезирую…"
+                val voice = tts.config.sileroVoice
+                scope.launch(Dispatchers.IO) {
+                    val outcome = runCatching { SileroSelfTest.run(context, SileroSelfTest.DEFAULT_TEXT, voice) }
+                    result =
+                        outcome.fold(
+                            onSuccess = { json ->
+                                "Готово: RTF ${"%.2f".format(json.optDouble("rtf"))}, " +
+                                    "${"%.0f".format(json.optDouble("ms"))} мс, голос ${json.optString("voice")}"
+                            },
+                            onFailure = { "Не вышло: ${it.message ?: it.javaClass.simpleName}" },
+                        )
+                    onDone()
+                    checking = false
+                }
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(if (checking) "ПРОВЕРЯЮ" else "ПРОВЕРИТЬ САМОТЕСТ", color = Accent, fontSize = 11.sp)
+    }
+    result?.let {
+        Text(it, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Данные пака для инфо-строки карточки: версия, голоса, размер на диске. */
+private class SileroInfo(
+    val title: String? = null,
+    val voices: List<String> = emptyList(),
+    val bytes: Long = 0L,
+)
+
+private fun readSileroInfo(context: Context): SileroInfo =
+    SileroInfo(
+        title = SileroPackStore.title(context),
+        voices = SileroPackStore.voices(context),
+        bytes = SileroPackStore.packBytes(context),
+    )
+
+private const val SILERO_MB = 1024.0 * 1024.0
+
+private fun sileroInfoLine(ready: Boolean, info: SileroInfo, last: SileroStats.Last?): String {
+    val parts = ArrayList<String>()
+    parts += info.title ?: "Silero v5.5"
+    if (ready) parts += "пак %.0f МБ".format(info.bytes / SILERO_MB)
+    parts += if (info.voices.isNotEmpty()) "голосов ${info.voices.size}" else "голоса появятся с новыми паками"
+    if (last != null) parts += "RTF ${"%.2f".format(last.rtf)} (${last.ms} мс, ${last.voice})"
+    return parts.joinToString(" · ")
 }
 
 @Composable
