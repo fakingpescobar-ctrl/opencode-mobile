@@ -55,9 +55,10 @@ class SileroStressTest {
         val withDict = Stress(data, firstVowel, mapOf("мама" to "мам+а"))
         assertEquals("мам+а", withDict.apply("мама"))
         val before = Stress(data, firstVowel, mapOf("потом" to "пот+ом"))
+        assertEquals("пот+ом", before.apply("потом"))
         val out = before.apply("обливаясь п+отом, а потом")
         assertTrue("ручное ударение не сохранилось: $out", out.contains("п+отом"))
-        assertTrue("словарь не применился ко второму слову: $out", out.contains("пот+ом"))
+        assertTrue("preset-слово не должно получать словарное пот+ом: $out", !out.contains("пот+ом"))
     }
 
     @Test
