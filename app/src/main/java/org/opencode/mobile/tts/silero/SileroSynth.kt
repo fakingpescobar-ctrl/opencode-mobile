@@ -42,10 +42,11 @@ internal class SileroSynth(
     ): Result {
         val speakerId = spec.speakers[voice]
             ?: error("Голоса '$voice' нет в паке: ${spec.speakers.keys.joinToString()}")
-        val modelText = preprocessor?.prepare(text, voice, spec) ?: text
+        val prepared = preprocessor?.prepare(text, voice, spec)
+        val modelText = prepared?.text ?: text
         val seq = spec.symbols.sequence(modelText)
         val started = System.nanoTime()
-        val melT = runMel(seq, speakerId).toTuple()[0].toTensor()
+        val melT = runMel(seq, speakerId, prepared).toTuple()[0].toTensor()
         val bands = melT.shape()[1].toInt()
         val frames = melT.shape()[2].toInt()
         val hidden = runBackbone(melT.dataAsFloatArray, bands, frames)
@@ -55,21 +56,26 @@ internal class SileroSynth(
     }
 
     /**
-     * 11 аргументов как у v5_ru; 12-й (type_ids) есть только у паков с `types`.
-     * rates/pitches — коэффициенты темпа и высоты по символам (нейтральные 1),
-     * явные длительности и логическое ударение в этапе 1 не задаются.
+     * 11 аргументов как у v5_ru; 12-й (type_ids) и 13-й (focus_mask) есть только у
+     * паков с `types`. rates/pitches — коэффициенты темпа и высоты по символам,
+     * symbDurs — явные длительности символов в кадрах (паузы знаков и `{pause:N}`),
+     * focus — логическое ударение по символам (`*слово*`). Без препроцессора —
+     * нейтральные значения, как в этапе 1.
      */
     private fun runMel(
         seq: LongArray,
         speakerId: Int,
+        prepared: SileroTextRuntime.Prepared?,
     ): IValue {
         val n = seq.size.toLong()
-        val rates = FloatArray(seq.size) { NEUTRAL_RATE }
-        val pitches = FloatArray(seq.size) { NEUTRAL_PITCH }
+        val rates = prepared?.rates ?: FloatArray(seq.size) { NEUTRAL_RATE }
+        val pitches = prepared?.pitches ?: FloatArray(seq.size) { NEUTRAL_PITCH }
         val seqArg = IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n)))
         val speakerArg = IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1)))
         val sampleRateArg = IValue.from(sampleRate.toLong())
-        val durationsArg = IValue.optionalNull()
+        val durationsArg = prepared?.symbDurs?.takeIf { it.isNotEmpty() }
+            ?.let { durs -> IValue.dictLongKeyFrom(durs.mapValues { IValue.from(it.value) }) }
+            ?: IValue.optionalNull()
         val ratesArg = IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n)))
         val pitchesArg = IValue.from(Tensor.fromBlob(pitches, longArrayOf(1, n)))
         val pitchAdjustArg = IValue.optionalNull()
@@ -78,7 +84,14 @@ internal class SileroSynth(
         val speakerWildcardArg = IValue.from(SPEAKER_WILDCARD)
         val flagsArg = IValue.from(false)
         return if (spec.types) {
-            val typeIdsArg = IValue.from(Tensor.fromBlob(LongArray(seq.size), longArrayOf(1, n)))
+            val typeIds = prepared?.typeIds ?: LongArray(seq.size)
+            val focusMask = prepared?.focus ?: LongArray(seq.size)
+            val typeIdsArg = IValue.from(Tensor.fromBlob(typeIds, longArrayOf(1, n)))
+            val focusMaskArg = if (focusMask.all { it == 0L }) {
+                IValue.optionalNull()
+            } else {
+                IValue.from(Tensor.fromBlob(focusMask, longArrayOf(1, n)))
+            }
             runtime.mel.forward(
                 seqArg,
                 speakerArg,
@@ -92,7 +105,7 @@ internal class SileroSynth(
                 speakerWildcardArg,
                 flagsArg,
                 typeIdsArg,
-                IValue.optionalNull(),
+                focusMaskArg,
             )
         } else {
             runtime.mel.forward(

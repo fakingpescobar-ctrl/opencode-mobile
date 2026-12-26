@@ -20,6 +20,7 @@ import org.opencode.mobile.tts.silero.text.SileroTextAssets
 import org.opencode.mobile.tts.silero.text.Stress
 import org.opencode.mobile.tts.silero.text.StressBin
 import org.opencode.mobile.tts.silero.text.SymbolNames
+import org.opencode.mobile.tts.silero.text.Symbols
 import org.opencode.mobile.tts.silero.text.YoDict
 import org.pytorch.LiteModuleLoader
 import java.io.File
@@ -40,16 +41,19 @@ internal class SileroTextRuntime private constructor(
     private val models: SileroModelCalls,
 ) {
     /**
-     * Текст для модели: конвейер как у RuVoice (`Pipeline.marks` →
-     * `TextLayer.prepare` → `Stress.apply` → растяжки/онсеты → `Stress.forModel`).
-     * Результат содержит «+» перед ударной гласной — его и токенизирует
-     * `Symbols.sequence`.
+     * Текст для модели и пометки к нему: конвейер как у RuVoice (`Marks` →
+     * `TextLayer.prepare` → `Stress.apply` → `modelEnd`/`dashGlue` → растяжки/онсеты →
+     * `Stress.forModel`). Результат содержит «+» перед ударной гласной — его и
+     * токенизирует `Symbols.sequence`. Пометки раскладываются по символам входа
+     * (`Marks.align`, `SentenceType.typeIds`): логическое ударение `*слово*`
+     * (`focus`), паузы `{pause:N}` и знаков (`symbDurs`), темп/высота `{prosody:R:P}`
+     * (`rates`/`pitches`) и тип предложения (`typeIds` у паков с `types`).
      */
     fun prepare(
         text: String,
         voice: String,
         spec: SileroPackSpec,
-    ): String {
+    ): Prepared {
         val rules = Rules()
         val questions = RuLayer.questions(data)
         var marked = if (rules.on("exclaim")) Marks.exclaim(text) else text
@@ -59,7 +63,9 @@ internal class SileroTextRuntime private constructor(
         val marks = Marks.parse(marked, rules.focusLevel)
         val prepared = RuLayer.prepare(marks.text, spec.symbols.allowed, rules)
         val stress = Stress(data, models, emptyMap(), rules, layer = Layers.RU)
-        val accented = stress.apply(prepared, marks.text)
+        val (accented, endDot) = stress.modelEnd(stress.apply(prepared, marks.text)).let { (t, dot) ->
+            (if (spec.types) stress.dashGlue(t) else t) to dot
+        }
         val base = spec.bases[voice] ?: voice
         val spoken = stress.stretchShort(accented).let {
             when (base) {
@@ -68,8 +74,29 @@ internal class SileroTextRuntime private constructor(
                 else -> it
             }
         }
-        return stress.forModel(spoken)
+        val modelText = stress.forModel(spoken)
+        val symbols = symbolsOf(spec.symbols)
+        val seqLen = symbols.sequence(modelText).size
+        val aligned = Marks.align(marks.words, spoken, seqLen, symbols)
+        if (spec.types) stress.dashHold(modelText, aligned.rates, base)
+        val sentenceType = SentenceType.classify(marks.text, questions, rules)
+        val typeIds = if (spec.types) SentenceType.typeIds(prepared, sentenceType, seqLen, data) else LongArray(seqLen)
+        val symbDurs = stress.signPauses(modelText, pauseFrames(symbols, rules)) +
+            (if (endDot) mapOf((seqLen - 2).toLong() to 1L) else emptyMap()) +
+            aligned.symbDurs +
+            stress.abbrevGap(modelText)
+        return Prepared(modelText, aligned.rates, aligned.pitches, aligned.focus, symbDurs, typeIds)
     }
+
+    /** Текст для модели и пометки по символам входа (`seq = sos + text + eos`). */
+    class Prepared(
+        val text: String,
+        val rates: FloatArray,
+        val pitches: FloatArray,
+        val focus: LongArray,
+        val symbDurs: Map<Long, Long>,
+        val typeIds: LongArray,
+    )
 
     companion object {
         private const val TAG = "SileroTts"
@@ -77,6 +104,34 @@ internal class SileroTextRuntime private constructor(
         private const val HOMO = "homo.ptl"
         private const val STRESS = "stress.bin"
         private const val GENERAL_QUESTION = "general_q"
+        private const val COMMA_PAUSE_MS = 100
+        private const val DASH_PAUSE_MS = 150
+
+        private fun symbolsOf(spec: SileroSymbols): Symbols = Symbols(
+            spec.symbols,
+            spec.symbolToId,
+            spec.sos,
+            spec.eos,
+            spec.alphabet,
+        )
+
+        /** Паузы знаков как у RuVoice: запятая (и «;:» с правилом `pause_semicolon`) — 100 мс, тире — 150 мс. */
+        private fun pauseFrames(
+            symbols: Symbols,
+            rules: Rules,
+        ): Map<Char, Long> {
+            val out = HashMap<Char, Long>()
+            fun pause(
+                ms: Int,
+                vararg chars: Char,
+            ) {
+                if (ms <= 0) return
+                for (c in chars) if (c in symbols.symbolToId) out[c] = Marks.frames(ms)
+            }
+            pause(COMMA_PAUSE_MS, ',', *(if (rules.on("pause_semicolon")) charArrayOf(';', ':') else charArrayOf()))
+            pause(DASH_PAUSE_MS, '–', '—')
+            return out
+        }
 
         @Volatile
         private var instance: SileroTextRuntime? = null
