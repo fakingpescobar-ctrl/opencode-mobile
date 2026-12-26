@@ -41,10 +41,8 @@ internal class SileroSynth(
         val speakerId = spec.speakers[voice]
             ?: error("Голоса '$voice' нет в паке: ${spec.speakers.keys.joinToString()}")
         val seq = spec.symbols.sequence(text)
-        val n = seq.size.toLong()
         val started = System.nanoTime()
-        val melOut = runtime.mel.forward(*melArgs(seq, speakerId, n))
-        val melT = melOut.toTuple()[0].toTensor()
+        val melT = runMel(seq, speakerId).toTuple()[0].toTensor()
         val bands = melT.shape()[1].toInt()
         val frames = melT.shape()[2].toInt()
         val hidden = runBackbone(melT.dataAsFloatArray, bands, frames)
@@ -53,15 +51,14 @@ internal class SileroSynth(
         return Result(audio, sampleRate, ms)
     }
 
-    /** 11 аргументов как у v5_ru; 12-й (type_ids) есть только у паков с `types`. */
-    private fun melArgs(
+    private fun melCommon(
         seq: LongArray,
         speakerId: Int,
-        n: Long,
-    ): Array<IValue> {
+    ): List<IValue> {
+        val n = seq.size.toLong()
         val rates = FloatArray(seq.size) { NEUTRAL_RATE }
         val pitches = FloatArray(seq.size) { NEUTRAL_PITCH }
-        val args = arrayListOf(
+        return listOf(
             IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n))),
             IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1))),
             IValue.from(sampleRate.toLong()),
@@ -74,11 +71,23 @@ internal class SileroSynth(
             IValue.from(SPEAKER_WILDCARD),
             IValue.from(false),
         )
-        if (spec.types) {
-            args += IValue.from(Tensor.fromBlob(LongArray(seq.size), longArrayOf(1, n)))
-            args += IValue.optionalNull()
+    }
+
+    /** 11 аргументов как у v5_ru; 12-й (type_ids) есть только у паков с `types`. */
+    private fun runMel(
+        seq: LongArray,
+        speakerId: Int,
+    ): IValue {
+        val common = melCommon(seq, speakerId)
+        return if (spec.types) {
+            val n = seq.size.toLong()
+            val types = IValue.from(Tensor.fromBlob(LongArray(seq.size), longArrayOf(1, n)))
+            runtime.mel.forward(common[0], common[1], common[2], common[3], common[4], common[5], common[6],
+                common[7], common[8], common[9], common[10], types, IValue.optionalNull())
+        } else {
+            runtime.mel.forward(common[0], common[1], common[2], common[3], common[4], common[5], common[6],
+                common[7], common[8], common[9], common[10])
         }
-        return args.toTypedArray()
     }
 
     private fun runBackbone(
@@ -111,6 +120,7 @@ internal class SileroSynth(
     companion object {
         private const val NANOS_PER_MS = 1_000_000L
         private const val MILLIS_IN_SEC = 1000.0
+        private const val BYTE_BITS = 8
         private const val NEUTRAL_RATE = 1f
         private const val NEUTRAL_PITCH = 1f
         private const val DEVICE_CPU = "cpu"
@@ -142,7 +152,7 @@ internal object SileroWav {
                 val v = samples[i].coerceIn(-1f, 1f)
                 val int = (v * PCM16_MAX).toInt()
                 pcm[i * 2] = int.toByte()
-                pcm[i * 2 + 1] = (int shr 8).toByte()
+                pcm[i * 2 + 1] = (int shr BYTE_BITS).toByte()
             }
             out.write(pcm)
         }
