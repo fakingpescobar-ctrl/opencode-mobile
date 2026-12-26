@@ -2,6 +2,8 @@ package org.opencode.mobile.tts
 
 import android.content.Context
 import android.util.Log
+import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroPackStore
 import java.io.File
 
 /** Движок синтеза речи. */
@@ -11,6 +13,9 @@ enum class TtsEngine(
 ) {
     Off("off", "Выключено"),
     Sherpa("sherpa", "Supertonic (offline)"),
+
+    /** Локальный Silero v5.5_ru (пак RuVoice): препроцессор ударений/чисел и своя тройка моделей. */
+    Silero("silero", "Silero v5.5 (offline)"),
 
     /** Локальный Qwen3-TTS G4 (codec8) через резидентный tts-server. */
     Qwen3G4("qwen3-g4", "Qwen3-TTS G4 (локально)"),
@@ -26,7 +31,7 @@ enum class TtsEngine(
     val isCloud: Boolean get() = this == ElevenLabs
 
     /** Локальный движок, которому нужен скачанный пакет файлов. */
-    val isLocalModel: Boolean get() = this == Sherpa || this == Qwen3G4
+    val isLocalModel: Boolean get() = this == Sherpa || this == Qwen3G4 || this == Silero
 
     companion object {
         /**
@@ -67,6 +72,8 @@ data class TtsConfig(
     val elevenModel: String = DEFAULT_ELEVEN_MODEL,
     /** Модель Qwen3-TTS: локальный пакет G4. */
     val qwenModel: String = DEFAULT_QWEN_MODEL,
+    /** Голос локального Silero v5.5 (имя из speakers пака). */
+    val sileroVoice: String = DEFAULT_SILERO_VOICE,
 ) {
     val isEnabled: Boolean get() = engine != TtsEngine.Off
 
@@ -77,6 +84,7 @@ data class TtsConfig(
     fun modelDir(context: Context): File =
         when (engine) {
             TtsEngine.Qwen3G4 -> Qwen3G4Models.dir(context, qwenModel)
+            TtsEngine.Silero -> SileroPackStore.packDir(context)
             else -> TtsModels.dir(context, model)
         }
 
@@ -85,6 +93,7 @@ data class TtsConfig(
         when (engine) {
             TtsEngine.Qwen3G4 -> Qwen3G4Models.isReady(modelDir(context))
             TtsEngine.Sherpa -> TtsModels.isReady(modelDir(context))
+            TtsEngine.Silero -> SileroPackStore.isReady(context)
             else -> true
         }
 
@@ -97,12 +106,14 @@ data class TtsConfig(
         const val KEY_ELEVEN_VOICE = "tts_eleven_voice"
         const val KEY_ELEVEN_MODEL = "tts_eleven_model"
         const val KEY_QWEN_MODEL = "tts_qwen_model"
+        const val KEY_SILERO_VOICE = "tts_silero_voice"
 
         /** Отладочный ключ: дамп PCM в filesDir/tts-dump.pcm для проверки озвучки. */
         const val KEY_DUMP = "tts_dump_pcm"
 
         const val DEFAULT_MODEL = "supertonic-3-tts-int8"
         const val DEFAULT_QWEN_MODEL = Qwen3G4Models.DEFAULT_MODEL
+        const val DEFAULT_SILERO_VOICE = SileroPackFiles.DEFAULT_VOICE
 
         /**
          * Голос и модель облака по умолчанию — те, что проверены живым запросом
@@ -154,6 +165,9 @@ data class TtsConfig(
                     .getString(KEY_ELEVEN_MODEL, DEFAULT_ELEVEN_MODEL)
                     ?.takeIf { it.isNotBlank() } ?: DEFAULT_ELEVEN_MODEL,
                 qwenModel = prefs.getString(KEY_QWEN_MODEL, DEFAULT_QWEN_MODEL) ?: DEFAULT_QWEN_MODEL,
+                sileroVoice = prefs
+                    .getString(KEY_SILERO_VOICE, DEFAULT_SILERO_VOICE)
+                    ?.takeIf { it.isNotBlank() } ?: DEFAULT_SILERO_VOICE,
             )
         }
 
@@ -172,11 +186,12 @@ data class TtsConfig(
                 .putString(KEY_ELEVEN_VOICE, config.elevenVoice)
                 .putString(KEY_ELEVEN_MODEL, config.elevenModel)
                 .putString(KEY_QWEN_MODEL, config.qwenModel)
+                .putString(KEY_SILERO_VOICE, config.sileroVoice)
                 .apply()
             Log.d(
                 "TTS",
                 "saved engine=${config.engine.prefValue} model=${config.model} " +
-                    "sid=${config.sid} qwen=${config.qwenModel} rate=${config.speechRate}",
+                    "sid=${config.sid} qwen=${config.qwenModel} silero=${config.sileroVoice} rate=${config.speechRate}",
             )
         }
     }
