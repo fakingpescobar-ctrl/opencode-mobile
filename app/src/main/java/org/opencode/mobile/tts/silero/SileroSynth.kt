@@ -51,42 +51,60 @@ internal class SileroSynth(
         return Result(audio, sampleRate, ms)
     }
 
-    private fun melCommon(
-        seq: LongArray,
-        speakerId: Int,
-    ): List<IValue> {
-        val n = seq.size.toLong()
-        val rates = FloatArray(seq.size) { NEUTRAL_RATE }
-        val pitches = FloatArray(seq.size) { NEUTRAL_PITCH }
-        return listOf(
-            IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n))),
-            IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1))),
-            IValue.from(sampleRate.toLong()),
-            IValue.optionalNull(),
-            IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n))),
-            IValue.from(Tensor.fromBlob(pitches, longArrayOf(1, n))),
-            IValue.optionalNull(),
-            IValue.optionalNull(),
-            IValue.from(DEVICE_CPU),
-            IValue.from(SPEAKER_WILDCARD),
-            IValue.from(false),
-        )
-    }
-
-    /** 11 аргументов как у v5_ru; 12-й (type_ids) есть только у паков с `types`. */
+    /**
+     * 11 аргументов как у v5_ru; 12-й (type_ids) есть только у паков с `types`.
+     * rates/pitches — коэффициенты темпа и высоты по символам (нейтральные 1),
+     * явные длительности и логическое ударение в этапе 1 не задаются.
+     */
     private fun runMel(
         seq: LongArray,
         speakerId: Int,
     ): IValue {
-        val common = melCommon(seq, speakerId)
+        val n = seq.size.toLong()
+        val rates = FloatArray(seq.size) { NEUTRAL_RATE }
+        val pitches = FloatArray(seq.size) { NEUTRAL_PITCH }
+        val seqArg = IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n)))
+        val speakerArg = IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1)))
+        val sampleRateArg = IValue.from(sampleRate.toLong())
+        val durationsArg = IValue.optionalNull()
+        val ratesArg = IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n)))
+        val pitchesArg = IValue.from(Tensor.fromBlob(pitches, longArrayOf(1, n)))
+        val pitchAdjustArg = IValue.optionalNull()
+        val focusArg = IValue.optionalNull()
+        val deviceArg = IValue.from(DEVICE_CPU)
+        val speakerWildcardArg = IValue.from(SPEAKER_WILDCARD)
+        val flagsArg = IValue.from(false)
         return if (spec.types) {
-            val n = seq.size.toLong()
-            val types = IValue.from(Tensor.fromBlob(LongArray(seq.size), longArrayOf(1, n)))
-            runtime.mel.forward(common[0], common[1], common[2], common[3], common[4], common[5], common[6],
-                common[7], common[8], common[9], common[10], types, IValue.optionalNull())
+            val typeIdsArg = IValue.from(Tensor.fromBlob(LongArray(seq.size), longArrayOf(1, n)))
+            runtime.mel.forward(
+                seqArg,
+                speakerArg,
+                sampleRateArg,
+                durationsArg,
+                ratesArg,
+                pitchesArg,
+                pitchAdjustArg,
+                focusArg,
+                deviceArg,
+                speakerWildcardArg,
+                flagsArg,
+                typeIdsArg,
+                IValue.optionalNull(),
+            )
         } else {
-            runtime.mel.forward(common[0], common[1], common[2], common[3], common[4], common[5], common[6],
-                common[7], common[8], common[9], common[10])
+            runtime.mel.forward(
+                seqArg,
+                speakerArg,
+                sampleRateArg,
+                durationsArg,
+                ratesArg,
+                pitchesArg,
+                pitchAdjustArg,
+                focusArg,
+                deviceArg,
+                speakerWildcardArg,
+                flagsArg,
+            )
         }
     }
 
