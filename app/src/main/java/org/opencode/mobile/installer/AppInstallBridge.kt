@@ -324,14 +324,6 @@ object AppInstallBridge {
     }
 
     /**
-     * Сетевая информация устройства для агента.
-     *
-     * Shell-процесс агента (untrusted_app) не видит /proc/net и не может ходить в
-     * netlink, а у приложения есть доступ к публичным Java API сети. Только сетевые
-     * интерфейсы и активная сеть — никаких приватных идентификаторов устройства.
-     */
-    @Suppress("UnusedParameter")
-    /**
      * Тестовый синтез Silero (этап 1, R&D): фраза → WAV в filesDir + JSON со временем и RTF.
      * Препроцессор RuVoice не портирован: ударения и числа читаются как есть - это ожидаемо.
      */
@@ -355,6 +347,14 @@ object AppInstallBridge {
         }
     }
 
+    /**
+     * Сетевая информация устройства для агента.
+     *
+     * Shell-процесс агента (untrusted_app) не видит /proc/net и не может ходить в
+     * netlink, а у приложения есть доступ к публичным Java API сети. Только сетевые
+     * интерфейсы и активная сеть — никаких приватных идентификаторов устройства.
+     */
+    @Suppress("UnusedParameter")
     private fun deviceNet(
         output: BufferedOutputStream,
         request: Request,
