@@ -123,12 +123,15 @@ internal class SileroTextRuntime private constructor(
             val out = HashMap<Char, Long>()
             fun pause(
                 ms: Int,
-                vararg chars: Char,
+                chars: CharArray,
             ) {
                 if (ms <= 0) return
                 for (c in chars) if (c in symbols.symbolToId) out[c] = Marks.frames(ms)
             }
-            pause(COMMA_PAUSE_MS, ',', *(if (rules.on("pause_semicolon")) charArrayOf(';', ':') else charArrayOf()))
+            pause(COMMA_PAUSE_MS, charArrayOf(','))
+            if (rules.on("pause_semicolon")) {
+                pause(COMMA_PAUSE_MS, charArrayOf(';', ':'))
+            }
             pause(DASH_PAUSE_MS, '–', '—')
             return out
         }
