@@ -34,6 +34,8 @@ import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
 import org.opencode.mobile.tts.TtsStats
+import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroSelfTest
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -256,6 +258,8 @@ object AppInstallBridge {
             // Сетевая информация устройства: агенту недоступны /proc/net и netlink,
             // но приложению доступен ConnectivityManager/NetworkInterface (public API).
             Route("GET", "/v1/device/net", ::deviceNet),
+            // Silero этап 1: скрытый тестовый синтез без UI (R            Route("GET", "/v1/device/net", ::deviceNet),D, замер RTF).
+            Route("GET", "/v1/tts/silero-test", ::sileroTest),
             Route("POST", "/v1/apps/install", ::install),
             // Из /v1/media/* живёт только like: лайк у Яндекс Музыки идёт кастомной
             // командой сессии, и REST/OAuth его не заменяют. Остальные десять маршрутов
@@ -327,6 +331,30 @@ object AppInstallBridge {
      * интерфейсы и активная сеть — никаких приватных идентификаторов устройства.
      */
     @Suppress("UnusedParameter")
+    /**
+     * Тестовый синтез Silero (этап 1, R&D): фраза → WAV в filesDir + JSON со временем и RTF.
+     * Препроцессор RuVoice не портирован: ударения и числа читаются как есть - это ожидаемо.
+     */
+    private fun sileroTest(
+        output: BufferedOutputStream,
+        request: Request,
+    ) {
+        val context = appContext
+        if (context == null) {
+            writeJson(output, 503, error("bridge is not started"))
+            return
+        }
+        val text = parameter(request.query, "text")?.takeIf { it.isNotBlank() } ?: SileroSelfTest.DEFAULT_TEXT
+        val voice = parameter(request.query, "voice")?.takeIf { it.isNotBlank() } ?: SileroPackFiles.DEFAULT_VOICE
+        try {
+            writeJson(output, 200, SileroSelfTest.run(context, text, voice))
+        } catch (failure: IllegalStateException) {
+            writeJson(output, 500, error(failure.message ?: "silero synthesis failed"))
+        } catch (failure: IllegalArgumentException) {
+            writeJson(output, 500, error(failure.message ?: "silero synthesis failed"))
+        }
+    }
+
     private fun deviceNet(
         output: BufferedOutputStream,
         request: Request,
