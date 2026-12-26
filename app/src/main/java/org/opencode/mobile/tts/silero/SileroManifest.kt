@@ -154,6 +154,10 @@ internal object SileroPackFiles {
 
     const val URL = "https://github.com/kost-t-human/ruvoice-tts/releases/download/packs/ruvoice-pack-ru.zip"
     const val ARCHIVE_BYTES = 86_495_507L
+
+    /** Человекочитаемый размер архива для сообщений о месте и прогрессе. */
+    const val SIZE_LABEL = "86 МБ"
+
     const val ARCHIVE_SHA256 = "9b04263adc838d33050286cc3705bf0a4867605ed697e29b7db61531d2d82761"
     const val LICENSE = "CC BY-NC-SA 4.0"
 }
