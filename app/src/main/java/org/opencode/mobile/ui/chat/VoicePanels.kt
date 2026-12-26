@@ -51,6 +51,7 @@ import org.opencode.mobile.tts.TtsEngine
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
 import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroPackInfo
 import org.opencode.mobile.tts.silero.SileroPackStore
 import org.opencode.mobile.tts.silero.SileroSelfTest
 import org.opencode.mobile.tts.silero.SileroStats
@@ -553,9 +554,9 @@ private class SileroInfo(
 
 private fun readSileroInfo(context: Context): SileroInfo =
     SileroInfo(
-        title = SileroPackStore.title(context),
-        voices = SileroPackStore.voices(context),
-        bytes = SileroPackStore.packBytes(context),
+        title = SileroPackInfo.title(context),
+        voices = SileroPackInfo.voices(context),
+        bytes = SileroPackInfo.packBytes(context),
     )
 
 private const val SILERO_MB = 1024.0 * 1024.0
