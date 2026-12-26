@@ -52,3 +52,14 @@
 # (ударения, ё) зовёт OrtSession.run, и приложение закрывается при озвучивании
 # русского текста. Debug-сборка не воспроизводит: там нет минификации.
 -keep class ai.onnxruntime.** { *; }
+
+# Keep для PyTorch Lite + ExecuTorch (org.pytorch:pytorch_android_lite:2.1.0 +
+# org.pytorch:executorch-android). Тот же класс бага, что у sherpa/onnxruntime
+# выше: JNI-натив (libpytorch_jni_lite.so) регистрирует методы LiteNativePeer
+# (initHybridAndroidAsset → HybridData) через fbjni по точным Java-именам,
+# которые Kotlin-код не упоминает. R8 их вычищает → при загрузке библиотеки
+# NoSuchMethodError «no method initHybridAndroidAsset … HybridData» и краш
+# процесса при вызове синтеза (поймано живьём на apk-242, 26.12:
+# crash-лог app-install-rpc, LitePyTorchAndroid.<clinit>).
+-keep class org.pytorch.** { *; }
+-keep class com.facebook.jni.** { *; }
