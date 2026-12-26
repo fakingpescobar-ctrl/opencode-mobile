@@ -64,23 +64,22 @@ class SileroSynthTest {
         private const val CLAMP_HIGH = 2f
         private const val MID = 0.5f
         private const val SHORT_MIN = -32767
-
-        private fun File.readIntLE(offset: Int): Int =
-            inputStream().use { stream ->
-                stream.skip(offset.toLong())
-                var value = 0
-                repeat(4) { i -> value = value or (stream.read() shl (i * BYTE_BITS)) }
-                value
-            }
-
-        private fun File.readShortLE(offset: Int): Short =
-            inputStream().use { stream ->
-                stream.skip(offset.toLong())
-                val low = stream.read()
-                val high = stream.read()
-                ((high shl 8) or low).toShort()
-            }
-
         private const val BYTE_BITS = 8
     }
+
+    private fun File.readIntLE(offset: Int): Int =
+        inputStream().use { stream ->
+            stream.skip(offset.toLong())
+            var value = 0
+            repeat(4) { i -> value = value or (stream.read() shl (i * BYTE_BITS)) }
+            value
+        }
+
+    private fun File.readShortLE(offset: Int): Short =
+        inputStream().use { stream ->
+            stream.skip(offset.toLong())
+            val low = stream.read()
+            val high = stream.read()
+            ((high shl 8) or low).toShort()
+        }
 }
