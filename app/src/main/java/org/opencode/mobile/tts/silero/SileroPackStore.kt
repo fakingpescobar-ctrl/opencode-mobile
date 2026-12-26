@@ -29,8 +29,7 @@ internal object SileroPackStore {
 
     fun isReady(context: Context): Boolean = isReady(packDir(context))
 
-    fun isReady(dir: File): Boolean =
-        SileroPackFiles.REQUIRED_FILES.all { File(dir, it).length() > 0L }
+    fun isReady(dir: File): Boolean = SileroPackFiles.REQUIRED_FILES.all { File(dir, it).length() > 0L }
 
     fun problemOf(context: Context): String? =
         when {
