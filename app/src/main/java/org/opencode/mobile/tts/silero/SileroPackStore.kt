@@ -30,12 +30,12 @@ internal object SileroPackStore {
     fun isReady(context: Context): Boolean = isReady(packDir(context))
 
     fun isReady(dir: File): Boolean =
-        SileroPackFiles.REQUIRED_FILES.all { name -> File(dir, name).length() == SileroPackFiles.expectedBytes(name) }
+        SileroPackFiles.REQUIRED_FILES.all { File(dir, it).length() > 0L }
 
     fun problemOf(context: Context): String? =
         when {
             isReady(context) -> null
-            !hasSpace(context) -> "Мало места: нужно ${SileroPackFiles.sizeLabel()}"
+            !hasSpace(context) -> "Мало места: нужно ${SileroPackFiles.SIZE_LABEL}"
             else -> "Пак голосов Silero не скачан"
         }
 
@@ -60,7 +60,7 @@ internal object SileroPackStore {
         context: Context,
         onProgress: (done: Long, total: Long) -> Unit,
     ) {
-        if (!hasSpace(context)) error("Мало свободного места: нужно ${SileroPackFiles.sizeLabel()}")
+        if (!hasSpace(context)) error("Мало свободного места: нужно ${SileroPackFiles.SIZE_LABEL}")
         val archive = archiveFile(context)
         val total = SileroPackFiles.ARCHIVE_BYTES
         if (archive.length() != total || ModelDownloader.sha256Of(archive) != SileroPackFiles.ARCHIVE_SHA256) {
