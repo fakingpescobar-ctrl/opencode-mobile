@@ -528,6 +528,7 @@ private fun SileroSelfTestButton(
             .clip(RoundedCornerShape(10.dp))
             .background(if (!checking) AccentSoft else Color(0xFF222B3A))
             .border(1.dp, Accent, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .clickable(enabled = !checking) {
                 checking = true
                 result = "Скачиваю пак и синтезирую…"
@@ -545,8 +546,7 @@ private fun SileroSelfTestButton(
                     onDone()
                     checking = false
                 }
-            }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            },
     ) {
         Text(if (checking) "ПРОВЕРЯЮ" else "ПРОВЕРИТЬ САМОТЕСТ", color = Accent, fontSize = 11.sp)
     }
