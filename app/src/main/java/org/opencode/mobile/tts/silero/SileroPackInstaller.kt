@@ -1,0 +1,78 @@
+package org.opencode.mobile.tts.silero
+
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipFile
+
+/**
+ * Распаковка `ruvoice-pack-ru.zip` в каталог пака.
+ *
+ * Берём из архива только четыре известных файла — `pack.json`, `tts_mel.ptl`,
+ * `backbone.pte`, `head.ptl`, — поэтому zip-slip и лишние записи сюда не
+ * проходят. Сначала всё пишется во временный каталог рядом, затем каталог
+ * подменяется целиком: недособранный пак не выглядит установленным.
+ */
+internal object SileroPackInstaller {
+    private const val TEMP_PREFIX = ".tmp-"
+    private const val COPY_BUFFER = 64 * 1024
+
+    fun unpack(
+        archive: File,
+        dest: File,
+        expected: Map<String, Long> = SileroPackFiles.ENTRY_BYTES,
+        keepNames: List<String> = SileroPackFiles.REQUIRED_FILES,
+    ) {
+        val parent = dest.parentFile ?: throw IOException("Нет родительского каталога у $dest")
+        parent.mkdirs()
+        cleanLeftovers(parent)
+        val tmp = File(parent, "$TEMP_PREFIX${System.nanoTime()}").apply { mkdirs() }
+        try {
+            extractAll(archive, tmp, expected, keepNames)
+            // Манифест проверяем до переименования: битый pack.json не должен занять место пака.
+            SileroPackSpec.parse(File(tmp, SileroPackFiles.PACK_JSON).readText())
+            replace(tmp, dest)
+        } finally {
+            if (tmp.exists()) tmp.deleteRecursively()
+        }
+    }
+
+    private fun extractAll(
+        archive: File,
+        tmp: File,
+        expected: Map<String, Long>,
+        keepNames: List<String>,
+    ) {
+        ZipFile(archive).use { zip ->
+            for (name in keepNames) {
+                val entry = zip.getEntry(name) ?: throw IOException("В архиве нет $name")
+                val target = File(tmp, name)
+                zip.getInputStream(entry).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
+                }
+                val want = expected[name]
+                if (want != null && target.length() != want) {
+                    throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
+                }
+            }
+        }
+    }
+
+    private fun replace(
+        tmp: File,
+        dest: File,
+    ) {
+        if (dest.exists() && !dest.deleteRecursively()) {
+            throw IOException("Не удалось удалить старый пак ${dest.name}")
+        }
+        if (!tmp.renameTo(dest)) {
+            tmp.copyRecursively(dest, overwrite = true)
+            tmp.deleteRecursively()
+        }
+    }
+
+    private fun cleanLeftovers(parent: File) {
+        parent.listFiles()
+            ?.filter { it.name.startsWith(TEMP_PREFIX) }
+            ?.forEach { it.deleteRecursively() }
+    }
+}
