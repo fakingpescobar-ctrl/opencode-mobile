@@ -450,7 +450,10 @@ private fun Qwen3G4Section(context: Context) {
  * распакует в приватную папку.
  */
 @Composable
-private fun SileroSection(context: Context, tts: TtsSettings) {
+private fun SileroSection(
+    context: Context,
+    tts: TtsSettings,
+) {
     val ready = SileroPackStore.isReady(context)
     val info by produceState(initialValue = SileroInfo(), key1 = ready) {
         value = withContext(Dispatchers.IO) { readSileroInfo(context) }
@@ -474,7 +477,10 @@ private fun SileroSection(context: Context, tts: TtsSettings) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SileroVoices(tts: TtsSettings, info: SileroInfo) {
+private fun SileroVoices(
+    tts: TtsSettings,
+    info: SileroInfo,
+) {
     Spacer(Modifier.height(8.dp))
     Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     val voices = info.voices.ifEmpty { listOf(tts.config.sileroVoice) }
@@ -508,7 +514,11 @@ private fun SileroVoices(tts: TtsSettings, info: SileroInfo) {
 }
 
 @Composable
-private fun SileroSelfTestButton(context: Context, tts: TtsSettings, onDone: () -> Unit) {
+private fun SileroSelfTestButton(
+    context: Context,
+    tts: TtsSettings,
+    onDone: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -561,7 +571,11 @@ private fun readSileroInfo(context: Context): SileroInfo =
 
 private const val SILERO_MB = 1024.0 * 1024.0
 
-private fun sileroInfoLine(ready: Boolean, info: SileroInfo, last: SileroStats.Last?): String {
+private fun sileroInfoLine(
+    ready: Boolean,
+    info: SileroInfo,
+    last: SileroStats.Last?,
+): String {
     val parts = ArrayList<String>()
     parts += info.title ?: "Silero v5.5"
     if (ready) parts += "пак %.0f МБ".format(info.bytes / SILERO_MB)
