@@ -6,8 +6,8 @@ import com.facebook.soloader.nativeloader.SystemDelegate
 import org.pytorch.LiteModuleLoader
 import org.pytorch.LitePyTorchAndroid
 import org.pytorch.Module
-import org.pytorch.executorch.Module as ExecuTorchModule
 import java.io.File
+import org.pytorch.executorch.Module as ExecuTorchModule
 
 /**
  * Загруженная тройка Silero v5.5_ru: `tts_mel.ptl` и `head.ptl` (TorchScript
@@ -50,7 +50,7 @@ internal class SileroRuntime private constructor(
             val head =
                 runCatching { LiteModuleLoader.load(File(dir, SileroPackFiles.HEAD).absolutePath) }
                     .onFailure { mel.destroy() }
-                    .getOrThrow()
+                    }.getOrThrow()
             val backbone = loadBackbone(File(dir, SileroPackFiles.BACKBONE).absolutePath, threads, mel, head)
             Log.i(TAG, "модели Silero загружены: $dir, потоков $threads")
             return SileroRuntime(mel, head, backbone)
@@ -67,15 +67,13 @@ internal class SileroRuntime private constructor(
                     .onFailure {
                         head.destroy()
                         mel.destroy()
-                    }
-                    .getOrThrow()
+                    }.getOrThrow()
             runCatching { module.loadMethod("forward") }
                 .onFailure {
                     module.destroy()
                     head.destroy()
                     mel.destroy()
-                }
-                .getOrThrow()
+                }.getOrThrow()
             return module
         }
     }

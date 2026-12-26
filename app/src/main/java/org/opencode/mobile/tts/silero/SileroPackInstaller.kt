@@ -78,8 +78,8 @@ internal object SileroPackInstaller {
     }
 
     private fun cleanLeftovers(parent: File) {
-        parent.listFiles()
-            ?.filter { it.name.startsWith(TEMP_PREFIX) }
-            ?.forEach { it.deleteRecursively() }
+        for (file in parent.listFiles().orEmpty()) {
+            if (file.name.startsWith(TEMP_PREFIX)) file.deleteRecursively()
+        }
     }
 }
