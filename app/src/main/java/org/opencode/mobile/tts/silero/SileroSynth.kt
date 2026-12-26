@@ -10,10 +10,10 @@ import org.pytorch.executorch.Tensor as ExecuTorchTensor
 /**
  * Синтез тройкой Silero v5.5_ru из пака RuVoice (этап 1, R&D).
  *
- * Путь: текст → `Symbols.sequence` → `tts_mel.ptl` (мел + длительности) →
+ * Путь: текст → (опционально [SileroTextRuntime]: нормализация, ударения,
+ * омографы) → `Symbols.sequence` → `tts_mel.ptl` (мел + длительности) →
  * `backbone.pte` (ConvNeXt вокодера, ExecuTorch/XNNPACK) → `head.ptl`
- * (iSTFT-голова) → PCM. Препроцессор RuVoice (ударения, числа) — этап 2:
- * текст идёт как есть, кривые ударения и «замок на Дону» ожидаемы.
+ * (iSTFT-голова) → PCM. Без препроцессора текст идёт как есть (этап 1).
  *
  * Бэкбон считается одним окном на весь мел: фразы теста короткие, запас
  * рабочей памяти XNNPACK рассчитан на ~6000 кадров.
@@ -22,11 +22,13 @@ internal class SileroSynth(
     private val runtime: SileroRuntime,
     private val spec: SileroPackSpec,
     private val sampleRate: Int = SileroAudio.DEFAULT_SAMPLE_RATE,
+    private val preprocessor: SileroTextRuntime? = null,
 ) {
     class Result(
         val samples: FloatArray,
         val sampleRate: Int,
         val ms: Long,
+        val modelText: String = "",
     ) {
         val durationSec: Double get() = samples.size.toDouble() / sampleRate
 
@@ -40,7 +42,8 @@ internal class SileroSynth(
     ): Result {
         val speakerId = spec.speakers[voice]
             ?: error("Голоса '$voice' нет в паке: ${spec.speakers.keys.joinToString()}")
-        val seq = spec.symbols.sequence(text)
+        val modelText = preprocessor?.prepare(text, voice, spec) ?: text
+        val seq = spec.symbols.sequence(modelText)
         val started = System.nanoTime()
         val melT = runMel(seq, speakerId).toTuple()[0].toTensor()
         val bands = melT.shape()[1].toInt()
@@ -48,7 +51,7 @@ internal class SileroSynth(
         val hidden = runBackbone(melT.dataAsFloatArray, bands, frames)
         val audio = runHead(hidden, frames)
         val ms = (System.nanoTime() - started) / NANOS_PER_MS
-        return Result(audio, sampleRate, ms)
+        return Result(audio, sampleRate, ms, modelText)
     }
 
     /**
