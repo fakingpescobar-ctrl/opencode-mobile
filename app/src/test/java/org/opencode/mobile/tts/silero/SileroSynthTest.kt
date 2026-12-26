@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 /**
  * Чистые JVM-тесты этапа 1 Silero: формат WAV и расчёт RTF. Android-моков нет:
