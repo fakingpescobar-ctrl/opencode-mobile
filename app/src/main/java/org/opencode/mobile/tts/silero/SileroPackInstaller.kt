@@ -43,17 +43,24 @@ internal object SileroPackInstaller {
         keepNames: List<String>,
     ) {
         ZipFile(archive).use { zip ->
-            for (name in keepNames) {
-                val entry = zip.getEntry(name) ?: throw IOException("В архиве нет $name")
-                val target = File(tmp, name)
-                zip.getInputStream(entry).use { input ->
-                    target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
-                }
-                val want = expected[name]
-                if (want != null && target.length() != want) {
-                    throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
-                }
-            }
+            for (name in keepNames) extractEntry(zip, tmp, name, expected)
+        }
+    }
+
+    private fun extractEntry(
+        zip: ZipFile,
+        tmp: File,
+        name: String,
+        expected: Map<String, Long>,
+    ) {
+        val entry = zip.getEntry(name) ?: throw IOException("В архиве нет $name")
+        val target = File(tmp, name)
+        zip.getInputStream(entry).use { input ->
+            target.outputStream().use { output -> input.copyTo(output, COPY_BUFFER) }
+        }
+        val want = expected[name]
+        if (want != null && target.length() != want) {
+            throw IOException("Размер $name не совпал: ${target.length()} вместо $want")
         }
     }
 
