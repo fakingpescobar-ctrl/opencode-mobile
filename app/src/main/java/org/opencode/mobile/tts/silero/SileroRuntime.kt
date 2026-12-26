@@ -50,7 +50,7 @@ internal class SileroRuntime private constructor(
             val head =
                 runCatching { LiteModuleLoader.load(File(dir, SileroPackFiles.HEAD).absolutePath) }
                     .onFailure { mel.destroy() }
-                    }.getOrThrow()
+                    .getOrThrow()
             val backbone = loadBackbone(File(dir, SileroPackFiles.BACKBONE).absolutePath, threads, mel, head)
             Log.i(TAG, "модели Silero загружены: $dir, потоков $threads")
             return SileroRuntime(mel, head, backbone)
