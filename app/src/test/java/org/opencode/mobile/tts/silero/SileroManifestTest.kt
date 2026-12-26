@@ -47,9 +47,9 @@ class SileroManifestTest {
         assertEquals('~', symbols.eos)
         assertEquals(47, symbols.symbolToId.size)
         assertEquals("!+,-.:;?абвгдежзийклмнопрстуфхцчшщъыьэюяё–… ", symbols.allowed)
-        assertEquals(listOf(2L, 26, 27, 19, 13, 16, 29, 7, 1), symbols.sequence("привет.").toList())
+        assertEquals(listOf(2L, 26L, 27L, 19L, 13L, 16L, 29L, 7L, 1L), symbols.sequence("привет.").toList())
         // Латиница вне таблицы пропускается, «ё» и пробел остаются.
-        assertEquals(listOf(2L, 16, 43, 46, 13, 1), symbols.sequence("eZё в").toList())
+        assertEquals(listOf(2L, 43L, 46L, 13L, 1L), symbols.sequence("eZё в").toList())
     }
 
     @Test
@@ -66,7 +66,7 @@ class SileroManifestTest {
         assertEquals(mapOf("aidar" to 0, "kseniya" to 2, "olga" to 21), spec.speakers)
         assertEquals(mapOf("kseniya" to "aidar"), spec.bases)
         assertTrue(spec.types)
-        assertEquals(listOf(2L, 11, 46, 1), spec.symbols.sequence("а ").toList())
+        assertEquals(listOf(2L, 11L, 46L, 1L), spec.symbols.sequence("а ").toList())
         assertEquals('|', SileroSymbols.fromJson(JSONObject(builtin)).sos)
     }
 
