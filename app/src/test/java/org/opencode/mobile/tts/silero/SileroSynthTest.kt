@@ -67,7 +67,7 @@ class SileroSynthTest {
         private const val BYTE_BITS = 8
     }
 
-    private fun File.readIntLE(offset: Int): Int =
+    private fun ByteArray.readIntLE(offset: Int): Int =
         inputStream().use { stream ->
             stream.skip(offset.toLong())
             var value = 0
@@ -75,7 +75,7 @@ class SileroSynthTest {
             value
         }
 
-    private fun File.readShortLE(offset: Int): Short =
+    private fun ByteArray.readShortLE(offset: Int): Short =
         inputStream().use { stream ->
             stream.skip(offset.toLong())
             val low = stream.read()
