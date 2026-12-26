@@ -26,8 +26,8 @@ internal object SileroSelfTest {
         text: String,
         voice: String,
     ): JSONObject {
-        val engine = obtain(context)
-        val result = engine.synthesize(text, voice)
+        val result = synthesize(context, text, voice)
+        SileroStats.record(System.currentTimeMillis(), voice, result)
         val file = File(context.filesDir, WAV_NAME)
         SileroWav.write(file, result.samples, result.sampleRate)
         return JSONObject()
@@ -40,6 +40,16 @@ internal object SileroSelfTest {
             .put("modelText", result.modelText)
             .put("file", file.path)
     }
+
+    /** Синтез фразы общим движком (с препроцессором); статистика и WAV — в [run]. */
+    fun synthesize(
+        context: Context,
+        text: String,
+        voice: String,
+    ): SileroSynth.Result = obtain(context).synthesize(text, voice)
+
+    /** Общий движок синтеза (для [SpeechFactory] и самотеста). */
+    internal fun engine(context: Context): SileroSynth = obtain(context)
 
     fun failure(
         reason: String,
