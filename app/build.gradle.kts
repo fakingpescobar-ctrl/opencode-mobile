@@ -464,6 +464,9 @@ android {
             // распаковываются при установке в /data/app/.../lib/arm64/.
             // Это ЕДИНСТВЕННОЕ место, откуда untrusted_app может exec-нуть ELF.
             useLegacyPackaging = true
+            // pytorch_android_lite и executorch везут общие libfbjni/libc++_shared;
+            // в APK оставляем первый попавшийся экземпляр каждой библиотеки.
+            pickFirsts += listOf("lib/*/libfbjni.so", "lib/*/libc++_shared.so")
         }
     }
 
@@ -516,6 +519,11 @@ dependencies {
     // RUAccent фаза 2: общий ONNX Runtime для nn_stress_usage / nn_omograph / nn_yo.
     // sherpa-onnx вшит отдельно и эти модели не крутит.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    // Silero v5.5_ru (формат RuVoice): tts_mel.ptl и head.ptl — TorchScript Lite,
+    // backbone.pte — ExecuTorch/XNNPACK. Рантаймы грузят модели из приватной папки.
+    implementation("org.pytorch:pytorch_android_lite:2.1.0")
+    implementation("org.pytorch:executorch-android:1.7.0")
+    implementation("com.facebook.soloader:soloader:0.10.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Instrumented smoke-тест нативного слоя (PR3): nativeInit -> nativeTranscribe.
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
