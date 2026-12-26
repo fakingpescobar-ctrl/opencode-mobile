@@ -132,7 +132,7 @@ internal class SileroTextRuntime private constructor(
             if (rules.on("pause_semicolon")) {
                 pause(COMMA_PAUSE_MS, charArrayOf(';', ':'))
             }
-            pause(DASH_PAUSE_MS, '–', '—')
+            pause(DASH_PAUSE_MS, charArrayOf('–', '—'))
             return out
         }
 
