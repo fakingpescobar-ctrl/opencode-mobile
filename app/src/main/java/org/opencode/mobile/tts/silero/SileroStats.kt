@@ -7,7 +7,7 @@ package org.opencode.mobile.tts.silero
  * Отдельно от [SileroSelfTest]: читателю UI не нужны загрузчики моделей, а сам
  * снимок проверяется JVM-тестом без Android.
  */
-object SileroStats {
+internal object SileroStats {
     data class Last(
         val at: Long,
         val ms: Long,
