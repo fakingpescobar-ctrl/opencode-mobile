@@ -7,7 +7,6 @@ import kotlinx.coroutines.withContext
 import org.opencode.mobile.net.FileFetcher
 import org.opencode.mobile.stt.ModelDownloader
 import org.opencode.mobile.tts.TtsModels
-import org.opencode.mobile.tts.silero.text.SileroTextAssets
 import java.io.File
 
 /**
@@ -37,25 +36,6 @@ internal object SileroPackStore {
             isReady(context) -> null
             !hasSpace(context) -> "Мало места: нужно ${SileroPackFiles.SIZE_LABEL}"
             else -> "Пак голосов Silero не скачан"
-        }
-
-    /** Голоса из манифеста установленного пака; пусто — пака нет или он не читается. */
-    fun voices(context: Context): List<String> =
-        runCatching { SileroEngine(packDir(context)).manifest().speakers.keys.toList() }
-            .getOrDefault(emptyList())
-
-    /** Название/версия пака из манифеста (например «Штатные голоса Silero v5.5»); null — пака нет. */
-    fun title(context: Context): String? =
-        runCatching { SileroEngine(packDir(context)).manifest().title }.getOrNull()
-
-    /** Занято паком и данными препроцессора на диске (байты), для инфо-строки в настройках. */
-    fun packBytes(context: Context): Long =
-        listOf(packDir(context), SileroTextAssets.dir(context)).fold(0L) { total, dir ->
-            if (!dir.exists()) {
-                total
-            } else {
-                total + dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-            }
         }
 
     private fun hasSpace(context: Context): Boolean =
