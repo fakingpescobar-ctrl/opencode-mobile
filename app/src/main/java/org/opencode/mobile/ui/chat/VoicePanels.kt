@@ -252,7 +252,11 @@ private fun TtsSpeedSection(tts: TtsSettings) {
 }
 
 @Composable
-private fun ToggleChip(active: Boolean, label: String, onClick: () -> Unit) {
+private fun ToggleChip(
+    active: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
             .clip(RoundedCornerShape(10.dp))
@@ -271,7 +275,10 @@ private fun ToggleChip(active: Boolean, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TtsEngineSection(tts: TtsSettings, ttsFallback: String?) {
+private fun TtsEngineSection(
+    tts: TtsSettings,
+    ttsFallback: String?,
+) {
     Text("ДВИЖОК", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     Spacer(Modifier.height(6.dp))
     TtsEngineCard(
@@ -308,7 +315,12 @@ private fun TtsEngineSection(tts: TtsSettings, ttsFallback: String?) {
 }
 
 @Composable
-private fun TtsEngineCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+private fun TtsEngineCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -334,7 +346,10 @@ private fun TtsEngineCard(title: String, subtitle: String, selected: Boolean, on
 }
 
 @Composable
-private fun ElevenKeySection(tts: TtsSettings, elevenKey: ElevenKeySettings) {
+private fun ElevenKeySection(
+    tts: TtsSettings,
+    elevenKey: ElevenKeySettings,
+) {
     Spacer(Modifier.height(10.dp))
     Text(
         "api.elevenlabs.io из РФ закрыт — нужен VPN. Без сети фраза уйдёт в локальный движок.",
@@ -469,8 +484,7 @@ private fun Qwen3G4Section(context: Context) {
                         }
                     checking = false
                 }
-            }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            }.padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(if (checking) "ПРОВЕРЯЮ" else "ПРОСЛУШАТЬ", color = if (ready) Accent else TextDim, fontSize = 11.sp)
     }
@@ -627,7 +641,10 @@ private fun sileroInfoLine(
 }
 
 @Composable
-private fun TtsVoiceSection(tts: TtsSettings, context: Context) {
+private fun TtsVoiceSection(
+    tts: TtsSettings,
+    context: Context,
+) {
     Spacer(Modifier.height(10.dp))
     Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     Text(
@@ -649,8 +666,7 @@ private fun TtsVoiceSection(tts: TtsSettings, context: Context) {
                         // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
                         val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
                         TtsNarrator.speakPreview(context, phrase)
-                    }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    }.padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
                     "${sid + 1}",
@@ -665,7 +681,10 @@ private fun TtsVoiceSection(tts: TtsSettings, context: Context) {
 }
 
 @Composable
-private fun TtsDumpSection(context: Context, tts: TtsSettings) {
+private fun TtsDumpSection(
+    context: Context,
+    tts: TtsSettings,
+) {
     Spacer(Modifier.height(10.dp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -675,8 +694,7 @@ private fun TtsDumpSection(context: Context, tts: TtsSettings) {
                 tts.update { it.copy(dumpPcm = !it.dumpPcm) }
                 TtsNarrator.applyDumpPref(context)
                 TtsNarrator.stop()
-            }
-            .padding(vertical = 6.dp),
+            }.padding(vertical = 6.dp),
     ) {
         Text(if (tts.config.dumpPcm) "● " else "○ ", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text("Дамп PCM (диагностика)", color = TextMain, fontSize = 13.sp)
