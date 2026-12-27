@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import org.opencode.mobile.tts.Qwen3G4Models
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
@@ -59,6 +58,7 @@ import org.opencode.mobile.tts.silero.SileroPackStore
 import org.opencode.mobile.tts.silero.SileroSelfTest
 import org.opencode.mobile.tts.silero.SileroStats
 import org.opencode.mobile.ui.SttModelPicker
+import java.util.Locale
 import kotlin.random.Random
 
 // Голосовые панели шапки: STT под Mic, TTS под динамиком. Разнесены по разным
