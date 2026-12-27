@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import org.opencode.mobile.tts.Qwen3G4Models
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
@@ -211,8 +214,40 @@ internal fun TtsPanel(
                 TtsEngine.Silero -> SileroSection(context, tts)
                 else -> TtsVoiceSection(tts, context)
             }
+            TtsSpeedSection(tts)
             TtsDumpSection(context, tts)
         }
+    }
+}
+
+@Composable
+private fun TtsSpeedSection(tts: TtsSettings) {
+    val rate = tts.config.speechRate
+    Spacer(Modifier.height(10.dp))
+    Text("ТЕМП РЕЧИ", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Slider(
+            value = rate,
+            onValueChange = { value -> tts.update { it.copy(speechRate = value) } },
+            valueRange = TtsConfig.MIN_SPEECH_RATE..TtsConfig.MAX_SPEECH_RATE,
+            steps = 14,
+            modifier = Modifier.weight(1f).height(28.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Accent,
+                activeTrackColor = Accent,
+                inactiveTrackColor = Color(0xFF2A3344),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+        )
+        Text(
+            String.format(Locale.US, "%.1f×", rate),
+            color = Accent,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(40.dp),
+            textAlign = TextAlign.End,
+        )
     }
 }
 
