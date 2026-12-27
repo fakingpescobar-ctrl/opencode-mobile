@@ -1,10 +1,12 @@
 package org.opencode.mobile.tts.silero
 
+import org.opencode.mobile.tts.TtsConfig
 import org.pytorch.IValue
 import org.pytorch.Tensor
 import org.pytorch.executorch.EValue
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToLong
 import org.pytorch.executorch.Tensor as ExecuTorchTensor
 
 /**
@@ -39,6 +41,7 @@ internal class SileroSynth(
     fun synthesize(
         text: String,
         voice: String = SileroPackFiles.DEFAULT_VOICE,
+        speed: Float = 1f,
     ): Result {
         val speakerId = spec.speakers[voice]
             ?: error("Голоса '$voice' нет в паке: ${spec.speakers.keys.joinToString()}")
@@ -46,7 +49,7 @@ internal class SileroSynth(
         val modelText = prepared?.text ?: text
         val seq = spec.symbols.sequence(modelText)
         val started = System.nanoTime()
-        val melT = runMel(seq, speakerId, prepared).toTuple()[0].toTensor()
+        val melT = runMel(seq, speakerId, prepared, speed).toTuple()[0].toTensor()
         val bands = melT.shape()[1].toInt()
         val frames = melT.shape()[2].toInt()
         val hidden = runBackbone(melT.dataAsFloatArray, bands, frames)
@@ -60,15 +63,21 @@ internal class SileroSynth(
      * паков с `types`. rates/pitches — коэффициенты темпа и высоты по символам,
      * symbDurs — явные длительности символов в кадрах (паузы знаков и `{pause:N}`),
      * focus — логическое ударение по символам (`*слово*`). Без препроцессора —
-     * нейтральные значения, как в этапе 1.
+     * нейтральные значения, как в этапе 1. Глобальный [speed] умножает rates и
+     * пропорционально укорачивает явные паузы: темп меняется без сдвига высоты.
      */
     private fun runMel(
         seq: LongArray,
         speakerId: Int,
         prepared: SileroTextRuntime.Prepared?,
+        speed: Float,
     ): IValue {
+        val tempo = speed.coerceIn(TtsConfig.MIN_SPEECH_RATE, TtsConfig.MAX_SPEECH_RATE)
         val n = seq.size.toLong()
-        val rates = prepared?.rates ?: FloatArray(seq.size) { NEUTRAL_RATE }
+        val sourceRates = prepared?.rates
+        val rates = FloatArray(seq.size) { i ->
+            (sourceRates?.get(i) ?: NEUTRAL_RATE) * tempo
+        }
         val pitches = prepared?.pitches ?: FloatArray(seq.size) { NEUTRAL_PITCH }
         val seqArg = IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n)))
         val speakerArg = IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1)))
@@ -76,7 +85,13 @@ internal class SileroSynth(
         val durationsArg = prepared
             ?.symbDurs
             ?.takeIf { it.isNotEmpty() }
-            ?.let { durs -> IValue.dictLongKeyFrom(durs.mapValues { IValue.from(it.value) }) }
+            ?.let { durs ->
+                IValue.dictLongKeyFrom(
+                    durs.mapValues { (_, frames) ->
+                        IValue.from(maxOf(MIN_PAUSE_FRAMES, (frames / tempo).roundToLong()))
+                    },
+                )
+            }
             ?: IValue.optionalNull()
         val ratesArg = IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n)))
         val pitchesArg = IValue.from(Tensor.fromBlob(pitches, longArrayOf(1, n)))
@@ -156,6 +171,7 @@ internal class SileroSynth(
         private const val MILLIS_IN_SEC = 1000.0
         private const val NEUTRAL_RATE = 1f
         private const val NEUTRAL_PITCH = 1f
+        private const val MIN_PAUSE_FRAMES = 1L
         private const val DEVICE_CPU = "cpu"
         private const val SPEAKER_WILDCARD = -1L
     }

@@ -124,14 +124,14 @@ internal object SpeechFactory {
         object : SpeechSynth {
             override val sampleRate: Int get() = SileroAudio.DEFAULT_SAMPLE_RATE
 
-            /** Темп не поддерживается: препроцессор этапа 2 работает на нейтральной скорости. */
+            /** Темп задаётся rates и длительностями пауз в tts_mel, без сдвига высоты голоса. */
             override fun synthesize(
                 text: String,
                 sid: Int,
                 speed: Float,
             ): TtsAudio? =
                 runCatching {
-                    val result = engine.synthesize(text, voice)
+                    val result = engine.synthesize(text, voice, speed)
                     SileroStats.record(System.currentTimeMillis(), voice, result)
                     TtsAudio(result.samples, result.sampleRate)
                 }.getOrNull()

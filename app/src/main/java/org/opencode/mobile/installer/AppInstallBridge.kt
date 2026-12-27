@@ -338,8 +338,9 @@ object AppInstallBridge {
         }
         val text = parameter(request.query, "text")?.takeIf { it.isNotBlank() } ?: SileroSelfTest.DEFAULT_TEXT
         val voice = parameter(request.query, "voice")?.takeIf { it.isNotBlank() } ?: SileroPackFiles.DEFAULT_VOICE
+        val speed = parameter(request.query, "speed")?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 1f
         try {
-            writeJson(output, 200, SileroSelfTest.run(context, text, voice))
+            writeJson(output, 200, SileroSelfTest.run(context, text, voice, speed))
         } catch (failure: IllegalStateException) {
             writeJson(output, 500, error(failure.message ?: "silero synthesis failed"))
         } catch (failure: IllegalArgumentException) {
