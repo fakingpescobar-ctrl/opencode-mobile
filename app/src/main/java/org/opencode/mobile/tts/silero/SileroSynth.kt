@@ -82,17 +82,7 @@ internal class SileroSynth(
         val seqArg = IValue.from(Tensor.fromBlob(seq, longArrayOf(1, n)))
         val speakerArg = IValue.from(Tensor.fromBlob(longArrayOf(speakerId.toLong()), longArrayOf(1)))
         val sampleRateArg = IValue.from(sampleRate.toLong())
-        val durationsArg = prepared
-            ?.symbDurs
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { durs ->
-                IValue.dictLongKeyFrom(
-                    durs.mapValues { (_, frames) ->
-                        IValue.from(maxOf(MIN_PAUSE_FRAMES, (frames / tempo).roundToLong()))
-                    },
-                )
-            }
-            ?: IValue.optionalNull()
+        val durationsArg = scaledDurations(prepared, tempo)
         val ratesArg = IValue.from(Tensor.fromBlob(rates, longArrayOf(1, n)))
         val pitchesArg = IValue.from(Tensor.fromBlob(pitches, longArrayOf(1, n)))
         val pitchAdjustArg = IValue.optionalNull()
@@ -139,6 +129,19 @@ internal class SileroSynth(
                 flagsArg,
             )
         }
+    }
+
+    /** Явные паузы знаков и `{pause:N}` укорачиваются вместе с общим темпом. */
+    private fun scaledDurations(
+        prepared: SileroTextRuntime.Prepared?,
+        tempo: Float,
+    ): IValue {
+        val durs = prepared?.symbDurs?.takeIf { it.isNotEmpty() } ?: return IValue.optionalNull()
+        return IValue.dictLongKeyFrom(
+            durs.mapValues { (_, frames) ->
+                IValue.from(maxOf(MIN_PAUSE_FRAMES, (frames / tempo).roundToLong()))
+            },
+        )
     }
 
     private fun runBackbone(
