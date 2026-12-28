@@ -1,11 +1,13 @@
 package org.opencode.mobile.tts.silero
 
 import org.opencode.mobile.tts.TtsConfig
+import org.opencode.mobile.tts.silero.text.Ssml
 import org.pytorch.IValue
 import org.pytorch.Tensor
 import org.pytorch.executorch.EValue
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import org.pytorch.executorch.Tensor as ExecuTorchTensor
 
@@ -46,6 +48,60 @@ internal class SileroSynth(
     ): Result {
         val speakerId = spec.speakers[voice]
             ?: error("Голоса '$voice' нет в паке: ${spec.speakers.keys.joinToString()}")
+        return if (Ssml.isSsml(text)) {
+            synthesizeSsml(text, voice, speakerId, speed)
+        } else {
+            render(text, voice, speakerId, speed)
+        }
+    }
+
+    /**
+     * SSML (`<speak>…`): `Ssml.parse` режет вход на сегменты и кладёт в текст
+     * маркеры `{prosody:R:P}`/`*…*`; каждый сегмент синтезируется обычным путём,
+     * после него добавляется тишина на `<break time/strength>` и паузу абзаца
+     * (300 мс, как paragraphPauseMs RuVoice).
+     */
+    private fun synthesizeSsml(
+        text: String,
+        voice: String,
+        speakerId: Int,
+        speed: Float,
+    ): Result {
+        val parts = ArrayList<FloatArray>()
+        val texts = ArrayList<String>()
+        var total = 0
+        var ms = 0L
+        for (segment in Ssml.parse(text)) {
+            if (segment.text.isNotBlank()) {
+                val part = render(segment.text, voice, speakerId, speed)
+                parts += part.samples
+                total += part.samples.size
+                ms += part.ms
+                if (part.modelText.isNotEmpty()) texts += part.modelText
+            }
+            val pauseMs = segment.breakMs + if (segment.paragraph) PARAGRAPH_PAUSE_MS else 0
+            val silence = silenceSamples(pauseMs)
+            if (silence > 0) {
+                parts += FloatArray(silence)
+                total += silence
+            }
+        }
+        val samples = FloatArray(total)
+        var offset = 0
+        for (part in parts) {
+            part.copyInto(samples, offset)
+            offset += part.size
+        }
+        return Result(samples, sampleRate, ms, texts.joinToString(" "))
+    }
+
+    /** Один кусок текста: препроцессор → tts_mel → вокодер → голова. */
+    private fun render(
+        text: String,
+        voice: String,
+        speakerId: Int,
+        speed: Float,
+    ): Result {
         val prepared = preprocessor?.prepare(text, voice, spec)
         val modelText = prepared?.text ?: text
         val seq = spec.symbols.sequence(modelText)
@@ -58,6 +114,8 @@ internal class SileroSynth(
         val ms = (System.nanoTime() - started) / NANOS_PER_MS
         return Result(audio, sampleRate, ms, modelText)
     }
+
+    private fun silenceSamples(ms: Int): Int = if (ms <= 0) 0 else (ms.toDouble() * sampleRate / MILLIS_IN_SEC).roundToInt()
 
     /**
      * 11 аргументов как у v5_ru; 12-й (type_ids) и 13-й (focus_mask) есть только у
@@ -176,6 +234,7 @@ internal class SileroSynth(
         private const val NEUTRAL_RATE = 1f
         private const val NEUTRAL_PITCH = 1f
         private const val MIN_PAUSE_FRAMES = 1L
+        private const val PARAGRAPH_PAUSE_MS = 300
         private const val DEVICE_CPU = "cpu"
         private const val SPEAKER_WILDCARD = -1L
     }
