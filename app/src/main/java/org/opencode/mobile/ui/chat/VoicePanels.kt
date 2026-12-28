@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,7 +71,6 @@ import kotlin.random.Random
 
 private val PanelBg = Brush.verticalGradient(listOf(Color(0xFF1A1F2B), Color(0xFF141821)))
 private val CardBg = Color(0xFF202838)
-private val CardActiveBg = Color(0xFF26324A)
 private val Accent = Color(0xFFFF8A3D)
 private val AccentSoft = Color(0x33FF8A3D)
 private val TextMain = Color(0xFFEAF0FF)
@@ -173,7 +175,7 @@ internal fun TtsPanel(
             .background(PanelBg)
             .border(1.dp, Color(0xFF2A3550), RoundedCornerShape(16.dp))
             .testTag(TAG_PANEL_TTS)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -208,7 +210,7 @@ internal fun TtsPanel(
                 modifier = Modifier.padding(top = 10.dp),
             )
         } else {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             TtsEngineSection(tts, ttsFallback)
             when (tts.config.engine) {
                 TtsEngine.ElevenLabs -> ElevenKeySection(tts, elevenKey)
@@ -225,9 +227,16 @@ internal fun TtsPanel(
 @Composable
 private fun TtsSpeedSection(tts: TtsSettings) {
     val rate = tts.config.speechRate
-    Spacer(Modifier.height(10.dp))
-    Text("ТЕМП РЕЧИ", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "ТЕМП",
+            color = TextDim,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
+            modifier = Modifier.width(42.dp),
+        )
         Slider(
             value = rate,
             onValueChange = { value -> tts.update { it.copy(speechRate = value) } },
@@ -247,7 +256,7 @@ private fun TtsSpeedSection(tts: TtsSettings) {
             color = Accent,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(40.dp),
+            modifier = Modifier.width(38.dp),
             textAlign = TextAlign.End,
         )
     }
@@ -276,36 +285,33 @@ private fun ToggleChip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TtsEngineSection(
     tts: TtsSettings,
     ttsFallback: String?,
 ) {
+    val options =
+        listOf(
+            Triple(TtsEngine.Sherpa, "Supertonic", "Офлайн, русский, без сети"),
+            Triple(TtsEngine.Silero, "Silero", "Офлайн, RuVoice: ударения, числа, омографы"),
+            Triple(TtsEngine.Qwen3G4, "Qwen3", "Локально, качество выше, грузится дольше; ~${Qwen3G4Models.sizeLabel()}"),
+            Triple(TtsEngine.ElevenLabs, "ElevenLabs", "Облако, нужен API-ключ и VPN из РФ"),
+        )
     Text("ДВИЖОК", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "Supertonic (offline, русский)",
-        "Локально, без сети",
-        selected = tts.config.engine == TtsEngine.Sherpa,
-    ) { tts.chooseEngine(TtsEngine.Sherpa) }
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "Silero v5.5 (offline, RuVoice)",
-        "Ударения, числа и омографы; пак ~85 МБ",
-        selected = tts.config.engine == TtsEngine.Silero,
-    ) { tts.chooseEngine(TtsEngine.Silero) }
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "Qwen3-TTS G4 (локально)",
-        "Качество выше, грузится дольше; ~${Qwen3G4Models.sizeLabel()}",
-        selected = tts.config.engine == TtsEngine.Qwen3G4,
-    ) { tts.chooseEngine(TtsEngine.Qwen3G4) }
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "ElevenLabs (облако)",
-        "Нужен API-ключ и VPN из РФ",
-        selected = tts.config.engine == TtsEngine.ElevenLabs,
-    ) { tts.chooseEngine(TtsEngine.ElevenLabs) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        for ((engine, title, _) in options) {
+            ChoiceChip(title, tts.config.engine == engine) { tts.chooseEngine(engine) }
+        }
+    }
+    val subtitle = options.firstOrNull { it.first == tts.config.engine }?.third
+    if (subtitle != null) {
+        Text(subtitle, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 5.dp))
+    }
     ttsFallback?.let { reason ->
         Text(
             reason,
@@ -316,34 +322,28 @@ private fun TtsEngineSection(
     }
 }
 
+/** Компактный чип выбора: активный залит акцентом, неактивный — тёмная кнопка. */
 @Composable
-private fun TtsEngineCard(
-    title: String,
-    subtitle: String,
+private fun ChoiceChip(
+    label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) CardActiveBg else CardBg)
-            .border(1.dp, if (selected) Accent else Color(0xFF33405C), RoundedCornerShape(12.dp))
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) Accent else CardBg)
+            .border(1.dp, if (selected) Accent else Color(0xFF33405C), RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text(
-            if (selected) "●" else "○",
-            color = if (selected) Accent else TextDim,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            label,
+            color = if (selected) Color(0xFF151515) else TextMain,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
         )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = TextDim, fontSize = 10.sp)
-        }
     }
 }
 
@@ -521,85 +521,92 @@ private fun SileroSection(
     var last by remember { mutableStateOf(SileroStats.last()) }
     SileroPackSwitcher(tts, pack.id)
     Text(
-        if (ready) "Silero: пак установлен" else "Silero: пак не скачан — самотест скачает (~${pack.sizeLabel})",
+        if (ready) "Пак установлен" else "Пак не скачан — самотест скачает (~${pack.sizeLabel})",
         color = if (ready) Accent else Color(0xFFFF6F5A),
         fontSize = 10.sp,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
     )
     Text(
         sileroInfoLine(ready, info, last),
         color = TextDim,
         fontSize = 10.sp,
-        modifier = Modifier.padding(top = 2.dp),
+        modifier = Modifier.padding(top = 2.dp, start = 2.dp),
     )
     SileroVoices(context, tts, info)
     SileroSelfTestButton(context, tts) { last = SileroStats.last() }
 }
 
 /** Выбор набора голосов Silero: у каждого пака своя папка, перекачки нет. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SileroPackSwitcher(
     tts: TtsSettings,
     selectedId: String,
 ) {
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     Text("НАБОР ГОЛОСОВ", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "Штатные голоса (5)",
-        "Silero v5.5, просодия и типы предложений",
-        selected = selectedId == SileroPacks.RU.id,
-    ) { tts.chooseSileroPack(SileroPacks.RU.id) }
-    Spacer(Modifier.height(6.dp))
-    TtsEngineCard(
-        "CIS — 29 голосов (эксперим.)",
-        "Модель v5_cis_base_nostress, MIT",
-        selected = selectedId == SileroPacks.CIS_RU.id,
-    ) { tts.chooseSileroPack(SileroPacks.CIS_RU.id) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        ChoiceChip("Штатные · 5", selectedId == SileroPacks.RU.id) {
+            tts.chooseSileroPack(SileroPacks.RU.id)
+        }
+        ChoiceChip("CIS · 29", selectedId == SileroPacks.CIS_RU.id) {
+            tts.chooseSileroPack(SileroPacks.CIS_RU.id)
+        }
+    }
+    Text(
+        if (selectedId == SileroPacks.CIS_RU.id) "v5_cis_base_nostress · MIT · экспериментальный" else "v5.5 · просодия и типы предложений",
+        color = TextDim,
+        fontSize = 10.sp,
+        modifier = Modifier.padding(start = 2.dp, top = 5.dp),
+    )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SileroVoices(
     context: Context,
     tts: TtsSettings,
     info: SileroInfo,
 ) {
-    Spacer(Modifier.height(8.dp))
-    Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-    Text("Нажми на голос — сразу услышишь превью.", color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
-    val voices = info.voices.ifEmpty { listOf(tts.config.sileroVoice) }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 6.dp),
-    ) {
-        for (voice in voices) {
-            val active = tts.config.sileroVoice == voice
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) Accent else Color(0xFF232C3D))
-                    .border(1.dp, if (active) Accent else Color(0xFF34415A), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .clickable {
-                        tts.update { it.copy(sileroVoice = voice) }
-                        // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
-                        val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
-                        TtsNarrator.speakPreview(context, phrase)
-                    },
-            ) {
-                Text(voice, color = if (active) Color(0xFF151515) else TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    val voices = info.voices
+    val listState = rememberLazyListState()
+    val activeIndex = voices.indexOf(tts.config.sileroVoice).coerceAtLeast(0)
+    LaunchedEffect(voices) {
+        if (activeIndex > 0) listState.scrollToItem(activeIndex)
     }
-    if (info.voices.isEmpty()) {
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        if (voices.isNotEmpty()) {
+            Text(" · ${voices.size}", color = TextDim, fontSize = 10.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Text("нажми — превью", color = TextDim, fontSize = 10.sp)
+    }
+    if (voices.isEmpty()) {
         Text(
             "Список голосов появится после установки пака.",
             color = TextDim,
             fontSize = 10.sp,
             modifier = Modifier.padding(top = 4.dp),
         )
+        return
+    }
+    LazyRow(
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        items(voices) { voice ->
+            ChoiceChip(voice, tts.config.sileroVoice == voice) {
+                tts.update { it.copy(sileroVoice = voice) }
+                // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
+                val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
+                TtsNarrator.speakPreview(context, phrase)
+            }
+        }
     }
 }
 
@@ -612,36 +619,44 @@ private fun SileroSelfTestButton(
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
-    Spacer(Modifier.height(10.dp))
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (!checking) AccentSoft else Color(0xFF222B3A))
-            .border(1.dp, Accent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(enabled = !checking) {
-                checking = true
-                result = "Скачиваю пак и синтезирую…"
-                val voice = tts.config.sileroVoice
-                scope.launch(Dispatchers.IO) {
-                    val outcome = runCatching { SileroSelfTest.run(context, SileroSelfTest.DEFAULT_TEXT, voice) }
-                    result =
-                        outcome.fold(
-                            onSuccess = { json ->
-                                "Готово: RTF ${"%.2f".format(json.optDouble("rtf"))}, " +
-                                    "${"%.0f".format(json.optDouble("ms"))} мс, голос ${json.optString("voice")}"
-                            },
-                            onFailure = { "Не вышло: ${it.message ?: it.javaClass.simpleName}" },
-                        )
-                    onDone()
-                    checking = false
-                }
-            },
-    ) {
-        Text(if (checking) "ПРОВЕРЯЮ" else "ПРОВЕРИТЬ САМОТЕСТ", color = Accent, fontSize = 11.sp)
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (!checking) AccentSoft else Color(0xFF222B3A))
+                .border(1.dp, Accent, RoundedCornerShape(9.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .clickable(enabled = !checking) {
+                    checking = true
+                    result = "Скачиваю пак и синтезирую…"
+                    val voice = tts.config.sileroVoice
+                    scope.launch(Dispatchers.IO) {
+                        val outcome = runCatching { SileroSelfTest.run(context, SileroSelfTest.DEFAULT_TEXT, voice) }
+                        result =
+                            outcome.fold(
+                                onSuccess = { json ->
+                                    "Готово: RTF ${"%.2f".format(json.optDouble("rtf"))}, " +
+                                        "${"%.0f".format(json.optDouble("ms"))} мс, голос ${json.optString("voice")}"
+                                },
+                                onFailure = { "Не вышло: ${it.message ?: it.javaClass.simpleName}" },
+                            )
+                        onDone()
+                        checking = false
+                    }
+                },
+        ) {
+            Text(if (checking) "ПРОВЕРЯЮ" else "ПРОВЕРИТЬ ЗВУК", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            "самотест выбранного пака",
+            color = TextDim,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
     result?.let {
-        Text(it, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(it, color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -673,47 +688,34 @@ private fun sileroInfoLine(
 ): String {
     val parts = ArrayList<String>()
     parts += info.title ?: "Silero v5.5"
-    if (ready) parts += "пак %.0f МБ".format(info.bytes / SILERO_MB)
-    parts += if (info.voices.isNotEmpty()) "голосов ${info.voices.size}" else "голоса появятся с новыми паками"
+    if (ready) parts += "%.0f МБ".format(info.bytes / SILERO_MB)
     if (last != null) parts += "RTF ${"%.2f".format(last.rtf)} (${last.ms} мс, ${last.voice})"
     return parts.joinToString(" · ")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TtsVoiceSection(
     tts: TtsSettings,
     context: Context,
 ) {
-    Spacer(Modifier.height(10.dp))
-    Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-    Text(
-        "Нажми на голос — сразу услышишь превью.",
-        color = TextDim,
-        fontSize = 10.sp,
-        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("ГОЛОС", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Spacer(Modifier.weight(1f))
+        Text("нажми — превью", color = TextDim, fontSize = 10.sp)
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
         for (sid in 0..TtsConfig.MAX_SID) {
-            val active = tts.config.sid == sid
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) Accent else Color(0xFF232C3D))
-                    .border(1.dp, if (active) Accent else Color(0xFF34415A), RoundedCornerShape(10.dp))
-                    .clickable {
-                        tts.update { it.copy(sid = sid) }
-                        // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
-                        val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
-                        TtsNarrator.speakPreview(context, phrase)
-                    }.padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    "${sid + 1}",
-                    color = if (active) Color(0xFF151515) else TextMain,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
+            ChoiceChip("${sid + 1}", tts.config.sid == sid) {
+                tts.update { it.copy(sid = sid) }
+                // speakPreview сам гасит речь и не выбрасывает отложенный ответ.
+                val phrase = TTS_PREVIEW_PHRASES[Random.nextInt(TTS_PREVIEW_PHRASES.size)]
+                TtsNarrator.speakPreview(context, phrase)
             }
         }
     }
@@ -724,7 +726,7 @@ private fun TtsDumpSection(
     context: Context,
     tts: TtsSettings,
 ) {
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(4.dp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -733,10 +735,10 @@ private fun TtsDumpSection(
                 tts.update { it.copy(dumpPcm = !it.dumpPcm) }
                 TtsNarrator.applyDumpPref(context)
                 TtsNarrator.stop()
-            }.padding(vertical = 6.dp),
+            }.padding(vertical = 4.dp),
     ) {
-        Text(if (tts.config.dumpPcm) "● " else "○ ", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text("Дамп PCM (диагностика)", color = TextMain, fontSize = 13.sp)
+        Text(if (tts.config.dumpPcm) "● " else "○ ", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("Дамп PCM (диагностика)", color = TextDim, fontSize = 11.sp)
     }
     if (tts.config.dumpPcm) {
         Text(
