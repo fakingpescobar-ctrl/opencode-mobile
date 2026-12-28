@@ -118,7 +118,8 @@ data class TtsConfig(
         const val DEFAULT_MODEL = "supertonic-3-tts-int8"
         const val DEFAULT_QWEN_MODEL = Qwen3G4Models.DEFAULT_MODEL
         const val DEFAULT_SILERO_VOICE = SileroPackFiles.DEFAULT_VOICE
-        const val DEFAULT_SILERO_PACK = SileroPacks.DEFAULT.id
+        /** Не `const`: берётся из дескриптора паков. */
+        val DEFAULT_SILERO_PACK = SileroPacks.DEFAULT.id
 
         /**
          * Голос и модель облака по умолчанию — те, что проверены живым запросом

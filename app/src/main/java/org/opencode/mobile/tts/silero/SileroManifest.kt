@@ -26,7 +26,7 @@ internal class SileroSymbols(
         symbolToId.entries
             .filter { (c, _) -> c != sos && c != eos && c != '_' }
             .sortedBy { it.value }
-            .joinToString("") { it.key }
+            .joinToString("") { it.key.toString() }
 
     /** `sos + текст + eos`; символы вне таблицы пропускаются. */
     fun sequence(text: String): LongArray {
