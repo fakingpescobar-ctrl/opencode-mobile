@@ -5,7 +5,10 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.opencode.mobile.tts.silero.SileroSelfTest
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Мост между лентой чата и озвучкой: принимает текст assistant-сообщения
@@ -27,6 +30,12 @@ object TtsNarrator {
 
     /** Явная остановка: пользователь нажал «стоп», гасим мягче отката. */
     private const val STOP_FADE_MS = 120
+
+    /** Простой без синтеза, после которого Silero выгружается (~как idleMinutes=5 в RuVoice). */
+    private const val IDLE_UNLOAD_MS = 300_000L
+
+    /** Как часто перепроверять, закончилась ли длинная очередь речи. */
+    private const val IDLE_RECHECK_MS = 30_000L
 
     private var speaker: TtsSpeaker? = null
     private var chunker = SentenceChunker()
@@ -88,6 +97,19 @@ object TtsNarrator {
         Thread(r, "tts-loader").apply { isDaemon = true }
     }
 
+    /** Выгрузка Silero по простою: таймер один, перезапускается на каждом синтезе. */
+    private val idleTimer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "tts-idle").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var loadedEngine: TtsEngine? = null
+
+    @Volatile
+    private var lastActiveAt = 0L
+
+    private var idleTick: ScheduledFuture<*>? = null
+
     /** Включён ли выключатель озвучки. */
     fun isEnabled(context: Context): Boolean = TtsConfig.read(context).isEnabled
 
@@ -137,8 +159,10 @@ object TtsNarrator {
         val cfg = TtsConfig.read(context)
         loadedFor = ""
         loadingFor = ""
+        loadedEngine = null
         deferredAnswer = null
         deferredPreview = null
+        cancelIdle()
         ensureSpeaker(context, cfg)
     }
 
@@ -225,6 +249,7 @@ object TtsNarrator {
             head = spoken.firstOrNull()?.take(LOG_PREVIEW_CHARS).orEmpty(),
         )
         if (spoken.isNotEmpty()) {
+            touchActivity()
             val head = spoken.first().take(LOG_PREVIEW_CHARS)
             Log.d(TAG, "в очередь ${spoken.size} из ${chunks.size}: $head…")
         }
@@ -351,7 +376,9 @@ object TtsNarrator {
     ) {
         sp.start(cfg.sid, cfg.speechRate)
         val chunks = SentenceChunker().let { it.push(text) + it.flush() }
-        chunks.mapNotNull(SpeechFilter::speechableText).forEach { sp.enqueue(it) }
+        val spoken = chunks.mapNotNull(SpeechFilter::speechableText)
+        if (spoken.isNotEmpty()) touchActivity()
+        spoken.forEach { sp.enqueue(it) }
     }
 
     fun release() {
@@ -361,9 +388,59 @@ object TtsNarrator {
         speaker = null
         loadedFor = ""
         loadingFor = ""
+        loadedEngine = null
+        lastActiveAt = 0L
+        cancelIdle()
         // Резидентный musl-процесс держит ~600 МБ модели. При выходе из чата
         // его надо отпустить, иначе память не вернётся до убийства приложения.
         Qwen3G4Tts.stop()
+    }
+
+    /** Отметить синтез: сбросить таймер выгрузки моделей по простою. */
+    @Synchronized
+    private fun touchActivity() {
+        lastActiveAt = System.currentTimeMillis()
+        scheduleIdleCheck(IDLE_UNLOAD_MS)
+    }
+
+    @Synchronized
+    private fun scheduleIdleCheck(delayMs: Long) {
+        idleTick?.cancel(false)
+        idleTick = idleTimer.schedule({ idleCheck() }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    @Synchronized
+    private fun cancelIdle() {
+        idleTick?.cancel(false)
+        idleTick = null
+    }
+
+    /**
+     * Проверка простоя: пока идёт речь — перепроверить позже; после [IDLE_UNLOAD_MS]
+     * тишины выгрузить Silero (~350–500 МБ RAM). Спикер сбрасывается, чтобы
+     * следующий текст собрал движок заново и дочитал отложенное.
+     */
+    private fun idleCheck() {
+        val speaking = speaker?.isSpeaking == true
+        val left = IDLE_UNLOAD_MS - (System.currentTimeMillis() - lastActiveAt)
+        when {
+            speaking -> scheduleIdleCheck(IDLE_RECHECK_MS)
+            left > 0 -> scheduleIdleCheck(left)
+            loadedEngine == TtsEngine.Silero && loadedFor.isNotEmpty() -> loader.execute { unloadIdleSilero() }
+        }
+    }
+
+    private fun unloadIdleSilero() {
+        val stillIdle =
+            speaker?.isSpeaking != true && System.currentTimeMillis() - lastActiveAt >= IDLE_UNLOAD_MS
+        if (!stillIdle || loadedEngine != TtsEngine.Silero) return
+        speaker?.release()
+        speaker = null
+        loadedFor = ""
+        loadingFor = ""
+        loadedEngine = null
+        SileroSelfTest.releaseIfPack()
+        Log.i(TAG, "Silero: модели выгружены по простою")
     }
 
     /** Движок и спикер живут между ответами: модель грузится один раз, не каждый ответ. */
@@ -379,8 +456,8 @@ object TtsNarrator {
         // обязана поднимать новый движок, иначе озвучка продолжила бы старым.
         // Плюс ревизия ключа ElevenLabs — иначе ввод нового ключа при том же
         // голосе/модели оставил бы движок со старым ключом (или без него).
-        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.sileroVoice}:${cfg.elevenVoice}:" +
-            "${cfg.elevenModel}:${ElevenLabsSecret.revision(context)}:${context.filesDir}"
+        val key = "${cfg.engine.prefValue}:${cfg.model}:${cfg.qwenModel}:${cfg.sileroVoice}:${cfg.sileroPack}:" +
+            "${cfg.elevenVoice}:${cfg.elevenModel}:${ElevenLabsSecret.revision(context)}:${context.filesDir}"
         if (key == loadedFor) return speaker
         // Загрузка ещё не начата — запускаем. Если этот же ключ уже грузится,
         // второй раз не лезем: текст просто отложится до готовности.
@@ -438,6 +515,7 @@ object TtsNarrator {
                     if (stillCurrent) {
                         loadedFor = ""
                         loadingFor = ""
+                        loadedEngine = null
                     }
                     return@execute
                 }
@@ -450,6 +528,8 @@ object TtsNarrator {
                 if (!stillCurrent) return@execute
                 loadedFor = key
                 loadingFor = ""
+                loadedEngine = cfg.engine
+                touchActivity()
 
                 // Текст, пришедший во время загрузки, озвучиваем сразу — иначе первый
                 // ответ после включения озвучки пропадал бы молча. Превью — первым:

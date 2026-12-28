@@ -6,6 +6,7 @@ import org.opencode.mobile.tts.silero.SileroAudio
 import org.opencode.mobile.tts.silero.SileroPackSpec
 import org.opencode.mobile.tts.silero.SileroPackStore
 import org.opencode.mobile.tts.silero.SileroPacks
+import org.opencode.mobile.tts.silero.SileroPhraseCache
 import org.opencode.mobile.tts.silero.SileroSelfTest
 import org.opencode.mobile.tts.silero.SileroStats
 import org.opencode.mobile.tts.silero.SileroSynth
@@ -19,6 +20,9 @@ import org.opencode.mobile.tts.silero.SileroSynth
  */
 internal object SpeechFactory {
     private const val TAG = "TTS"
+
+    /** Кэш коротких фраз Silero; живёт между пересборками, ключ — пак/голос/темп. */
+    private val sileroPhrases = SileroPhraseCache()
 
     /**
      * Движок, который реально поднялся, и разница с тем, что выбрал юзер.
@@ -134,8 +138,9 @@ internal object SpeechFactory {
     private fun buildSileroSynth(
         engine: SileroSynth,
         voice: String,
-    ): SpeechSynth =
-        object : SpeechSynth {
+    ): SpeechSynth {
+        val pack = engine.spec.id
+        return object : SpeechSynth {
             override val sampleRate: Int get() = SileroAudio.DEFAULT_SAMPLE_RATE
 
             /** Темп задаётся rates и длительностями пауз в tts_mel, без сдвига высоты голоса. */
@@ -145,11 +150,17 @@ internal object SpeechFactory {
                 speed: Float,
             ): TtsAudio? =
                 runCatching {
+                    val key = if (SileroPhraseCache.eligible(text)) SileroPhraseCache.key(text, voice, speed, pack) else null
+                    if (key != null) {
+                        sileroPhrases.get(key)?.let { return@runCatching TtsAudio(it.samples, it.sampleRate) }
+                    }
                     val result = engine.synthesize(text, voice, speed)
                     SileroStats.record(System.currentTimeMillis(), voice, result)
+                    if (key != null) sileroPhrases.put(key, result.samples, result.sampleRate)
                     TtsAudio(result.samples, result.sampleRate)
                 }.getOrNull()
         }
+    }
 
     /**
      * Локальный Qwen3-TTS G4: поднимает резидентный `tts-server`.
