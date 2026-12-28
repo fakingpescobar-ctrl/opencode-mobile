@@ -93,13 +93,13 @@ internal object SileroSelfTest {
         packId: String?,
     ): SileroSynth {
         val wantPack = SileroPacks.byId(packId ?: SileroPackStore.selected(context).id).id
-        synth?.takeIf { synthPack == wantPack }?.let { return it }
-        synchronized(lock) {
-            synth?.takeIf { synthPack == wantPack }?.let { return it }
-            closeCurrent()
-            synth = create(context, SileroPacks.byId(wantPack))
-            synthPack = wantPack
-            return synth!!
+        return synth?.takeIf { synthPack == wantPack } ?: synchronized(lock) {
+            synth?.takeIf { synthPack == wantPack } ?: run {
+                closeCurrent()
+                synth = create(context, SileroPacks.byId(wantPack))
+                synthPack = wantPack
+                synth!!
+            }
         }
     }
 

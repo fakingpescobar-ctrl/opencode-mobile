@@ -80,7 +80,6 @@
     <ID>MagicNumber:ChatInput.kt$0xFFF8F8F8</ID>
     <ID>MagicNumber:ChatOverlay.kt$0xFFD97706</ID>
     <ID>MagicNumber:ChatOverlay.kt$16</ID>
-    <ID>MagicNumber:ChatOverlay.kt$4</ID>
     <ID>MagicNumber:ChunkedTranscriber.kt$ChunkedTranscriber$1000L</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFF7BD88F</ID>
     <ID>MagicNumber:DiagnosticsScreen.kt$0xFF8A8A8A</ID>
@@ -294,13 +293,10 @@
     <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$32768f</ID>
     <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$500</ID>
     <ID>MagicNumber:VoiceInput.kt$MicLevelMeter$6.0</ID>
-    <ID>MagicNumber:VoicePanels.kt$0x33FF8A3D</ID>
     <ID>MagicNumber:VoicePanels.kt$0xFF141821</ID>
     <ID>MagicNumber:VoicePanels.kt$0xFF1A1F2B</ID>
     <ID>MagicNumber:VoicePanels.kt$0xFF202838</ID>
-    <ID>MagicNumber:VoicePanels.kt$0xFF26324A</ID>
     <ID>MagicNumber:VoicePanels.kt$0xFF93A0B8</ID>
-    <ID>MagicNumber:VoicePanels.kt$0xFFEAF0FF</ID>
     <ID>MagicNumber:VoicePanels.kt$0xFFFF8A3D</ID>
     <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$1000</ID>
     <ID>MagicNumber:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$1024</ID>
@@ -316,11 +312,6 @@
     <ID>MatchingDeclarationName:MemoryCoreScreen.kt$GgufDownloadState</ID>
     <ID>MatchingDeclarationName:SileroVad.kt$SileroVadSegmenter</ID>
     <ID>MatchingDeclarationName:sherpa_OnlineStream.kt$OnlineStream</ID>
-    <ID>MaxLineLength:ChatOverlay.kt$&lt;no name provided&gt;$SpeechRecognizer.ERROR_CLIENT -&gt; "ошибка распознавания (5): клиент распознавания. Проверь, что голосовой ввод Google активен и не занят другим приложением."</ID>
-    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow(" runtime", "не подключён в этом APK — модель видна в каталоге, но выбрать/запустить нельзя до интеграции", Color(0xFFFFC107))</ID>
-    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("Silero VAD v6", if (sileroReady) "скачан · используется в STT-сегментации (sherpa-onnx)" else "не скачан · можно скачать как VAD-компонент; без него STT fallback на RMS", Color(if (sileroReady) 0xFF80CBC4 else 0xFFFFC107))</ID>
-    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("T-one (T-Tech) streaming", "sherpa-onnx OnlineRecognizer CTC · экспериментально подключён (скачать модель в STT)", Color(0xFF80CBC4))</ID>
-    <ID>MaxLineLength:DiagnosticsScreen.kt$InfoRow("onnx-asr (istupakov)", "Python reference/wrapper; в Android APK нужен нативный порт/ONNX runtime", Color(0xFFFFC107))</ID>
     <ID>MaxLineLength:GaugeSettings.kt$Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp)).background(hsvToColor(h, s, v)).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(6.dp)))</ID>
     <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Высота", shape.heightDp.toFloat(), 6f..20f, 13, { onChange(shape.copy(heightDp = it.toInt())) }, onPersist, "${shape.heightDp}", accent)</ID>
     <ID>MaxLineLength:GaugeSettings.kt$CompactSlider("Зазор полос", barGap.toFloat(), 0f..6f, 5, { onBarGapChange(it.toInt()) }, onBarGapPersist, "$barGap dp", MoltIdle)</ID>
@@ -375,7 +366,6 @@
     <ID>MaxLineLength:WhisperTranscribeService.kt$WhisperTranscribeService.Companion$error("sherpa-online: нет файлов ${missing.joinToString()} в ${dir.absolutePath} — скачай модель в Настройки -&gt; Диагностика")</ID>
     <ID>MayBeConst:GaugeStyle.kt$GaugeBarGap$val DEFAULT = 4</ID>
     <ID>NestedBlockDepth:DiagnosticsScreen.kt$private fun readLogTail( file: File, maxBytes: Int = 4000, ): String</ID>
-    <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$private suspend fun downloadRawFile(url: String, dest: File, expected: Long, onProgress: (Long, Long) -&gt; Unit)</ID>
     <ID>NestedBlockDepth:ModelDownloader.kt$ModelDownloader$private suspend fun downloadToSttFile( dir: File, mf: SttModelFile, doneBefore: Long, totalKnown: Long, onProgress: (Long, Long) -&gt; Unit, ): Long</ID>
     <ID>NestedBlockDepth:RuAccentOmograph.kt$RobertaBpeTokenizer$private fun encodeText(text: String): List&lt;Int&gt;</ID>
     <ID>NestedBlockDepth:RuAccentOmograph.kt$RobertaBpeTokenizer.Companion$private fun readJsonString(s: String, start: Int): Pair&lt;String, Int&gt;</ID>
@@ -401,7 +391,6 @@
     <ID>ReturnCount:MoltbookClient.kt$MoltbookClient.Companion$internal fun postedCommentId(root: JSONObject): String</ID>
     <ID>ReturnCount:MoltbookLedger.kt$MoltbookLedger.Companion$fun prunePlan( rows: List&lt;SeenComment&gt;, now: Long, ): List&lt;SeenComment&gt;</ID>
     <ID>ReturnCount:MoltbookRawArchive.kt$MoltbookRawVerifier$fun verdict( receipt: Receipt?, sentContent: String?, ): Verdict</ID>
-    <ID>ReturnCount:MoltbookWatchdog.kt$MoltbookWatchdog$fun inspect( head: Entry?, now: Long, limitMs: Long = LIMIT_MS_FALLBACK, ): Verdict?</ID>
     <ID>ReturnCount:MoltbookWatchdog.kt$MoltbookWatchdog$fun interruptedTick( openedAt: Long?, lastEntryAt: Long, now: Long, minAgeMs: Long = INTERRUPT_MIN_AGE_MS, ): Verdict?</ID>
     <ID>ReturnCount:MoltbookWatchdog.kt$MoltbookWatchdog$fun mirrorFile(context: Context): File?</ID>
     <ID>ReturnCount:MoltbookWatchdogReceiver.kt$MoltbookWatchdogReceiver$private fun lastTouchedUserSession(): String?</ID>
@@ -435,7 +424,6 @@
     <ID>ReturnCount:SileroVad.kt$SileroVadSegmenter$private fun obtain(file: File): Vad</ID>
     <ID>ReturnCount:SpeechFactory.kt$SpeechFactory$private fun qwen( context: Context, cfg: TtsConfig, ): Resolved</ID>
     <ID>ReturnCount:SttModels.kt$SttModels$private fun modelSizeOnDisk(context: Context, model: SttModel): Long</ID>
-    <ID>ReturnCount:SupertonicTts.kt$SupertonicTts$private fun wrapLang(text: String): String</ID>
     <ID>ReturnCount:TtsSpeaker.kt$TtsSpeaker$private fun synthLoop(myGen: Long)</ID>
     <ID>ReturnCount:VoiceInput.kt$AudioRecorder$fun level(windowMs: Int = 60): Float</ID>
     <ID>ReturnCount:VoiceInput.kt$AudioRecorder$fun stop(): FloatArray</ID>

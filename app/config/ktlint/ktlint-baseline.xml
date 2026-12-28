@@ -746,10 +746,9 @@
         <error line="166" column="91" source="standard:statement-wrapping" />
         <error line="166" column="101" source="standard:statement-wrapping" />
     </file>
-    <file name="src/main/java/org/opencode/mobile/tts/TtsNarrator.kt">
-        <error line="288" column="22" source="standard:function-signature" />
-        <error line="288" column="40" source="standard:function-signature" />
-        <error line="288" column="52" source="standard:function-signature" />
+    <file name="src/main/java/org/opencode/mobile/tts/TtsConfig.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="121" column="9" source="standard:spacing-between-declarations-with-comments" />
     </file>
     <file name="src/main/java/org/opencode/mobile/tts/Vad.kt">
         <error line="32" column="21" source="standard:class-signature" />
@@ -861,43 +860,6 @@
     <file name="src/main/java/org/opencode/mobile/ui/ChatOverlay.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="6" column="1" source="standard:no-unused-imports" />
-    </file>
-    <file name="src/main/java/org/opencode/mobile/ui/DiagnosticsScreen.kt">
-        <error line="937" column="29" source="standard:argument-list-wrapping" />
-        <error line="937" column="57" source="standard:argument-list-wrapping" />
-        <error line="937" column="141" source="standard:max-line-length" />
-        <error line="937" column="145" source="standard:argument-list-wrapping" />
-        <error line="937" column="151" source="standard:argument-list-wrapping" />
-        <error line="937" column="161" source="standard:argument-list-wrapping" />
-        <error line="937" column="162" source="standard:argument-list-wrapping" />
-        <error line="939" column="29" source="standard:argument-list-wrapping" />
-        <error line="939" column="46" source="standard:argument-list-wrapping" />
-        <error line="939" column="141" source="standard:max-line-length" />
-        <error line="939" column="201" source="standard:argument-list-wrapping" />
-        <error line="939" column="207" source="standard:argument-list-wrapping" />
-        <error line="939" column="250" source="standard:argument-list-wrapping" />
-        <error line="939" column="251" source="standard:argument-list-wrapping" />
-        <error line="963" column="29" source="standard:argument-list-wrapping" />
-        <error line="963" column="53" source="standard:argument-list-wrapping" />
-        <error line="963" column="129" source="standard:argument-list-wrapping" />
-        <error line="963" column="135" source="standard:argument-list-wrapping" />
-        <error line="963" column="141" source="standard:max-line-length" />
-        <error line="963" column="145" source="standard:argument-list-wrapping" />
-        <error line="963" column="146" source="standard:argument-list-wrapping" />
-        <error line="982" column="1" source="standard:indent" />
-        <error line="983" column="1" source="standard:indent" />
-        <error line="984" column="1" source="standard:indent" />
-        <error line="985" column="1" source="standard:indent" />
-        <error line="986" column="1" source="standard:indent" />
-        <error line="987" column="1" source="standard:indent" />
-        <error line="1637" column="1" source="standard:indent" />
-        <error line="2016" column="21" source="standard:argument-list-wrapping" />
-        <error line="2016" column="34" source="standard:argument-list-wrapping" />
-        <error line="2016" column="130" source="standard:argument-list-wrapping" />
-        <error line="2016" column="136" source="standard:argument-list-wrapping" />
-        <error line="2016" column="141" source="standard:max-line-length" />
-        <error line="2016" column="146" source="standard:argument-list-wrapping" />
-        <error line="2016" column="147" source="standard:argument-list-wrapping" />
     </file>
     <file name="src/main/java/org/opencode/mobile/ui/GaugeSettings.kt">
         <error line="52" column="24" source="standard:class-signature" />
@@ -1205,62 +1167,6 @@
         <error line="204" column="54" source="standard:function-signature" />
         <error line="212" column="1" source="standard:blank-line-before-declaration" />
     </file>
-    <file name="src/main/java/org/opencode/mobile/ui/ProxyZapretSections.kt">
-        <error line="50" column="5" source="standard:blank-line-before-declaration" />
-        <error line="50" column="44" source="standard:statement-wrapping" />
-        <error line="50" column="55" source="standard:statement-wrapping" />
-        <error line="50" column="85" source="standard:statement-wrapping" />
-        <error line="51" column="5" source="standard:blank-line-before-declaration" />
-        <error line="68" column="20" source="standard:statement-wrapping" />
-        <error line="68" column="30" source="standard:statement-wrapping" />
-        <error line="68" column="57" source="standard:statement-wrapping" />
-        <error line="85" column="24" source="standard:statement-wrapping" />
-        <error line="85" column="84" source="standard:statement-wrapping" />
-        <error line="85" column="102" source="standard:statement-wrapping" />
-        <error line="100" column="26" source="standard:function-signature" />
-        <error line="100" column="44" source="standard:function-signature" />
-        <error line="100" column="58" source="standard:function-signature" />
-        <error line="100" column="88" source="standard:function-signature" />
-        <error line="100" column="112" source="standard:function-signature" />
-        <error line="112" column="63" source="standard:function-expression-body" />
-        <error line="121" column="14" source="standard:try-catch-finally-spacing" />
-        <error line="121" column="15" source="standard:statement-wrapping" />
-        <error line="121" column="69" source="standard:statement-wrapping" />
-        <error line="121" column="69" source="standard:try-catch-finally-spacing" />
-        <error line="121" column="80" source="standard:try-catch-finally-spacing" />
-        <error line="121" column="81" source="standard:statement-wrapping" />
-        <error line="121" column="96" source="standard:statement-wrapping" />
-        <error line="121" column="96" source="standard:try-catch-finally-spacing" />
-        <error line="146" column="5" source="standard:blank-line-before-declaration" />
-        <error line="146" column="43" source="standard:statement-wrapping" />
-        <error line="146" column="54" source="standard:statement-wrapping" />
-        <error line="146" column="88" source="standard:statement-wrapping" />
-        <error line="150" column="16" source="standard:argument-list-wrapping" />
-        <error line="150" column="26" source="standard:argument-list-wrapping" />
-        <error line="150" column="31" source="standard:argument-list-wrapping" />
-        <error line="150" column="40" source="standard:argument-list-wrapping" />
-        <error line="151" column="25" source="standard:argument-list-wrapping" />
-        <error line="152" column="53" source="standard:argument-list-wrapping" />
-        <error line="152" column="71" source="standard:argument-list-wrapping" />
-        <error line="175" column="26" source="standard:function-signature" />
-        <error line="175" column="52" source="standard:function-signature" />
-        <error line="175" column="87" source="standard:function-signature" />
-        <error line="203" column="27" source="standard:function-signature" />
-        <error line="203" column="53" source="standard:function-signature" />
-        <error line="203" column="90" source="standard:function-signature" />
-        <error line="225" column="24" source="standard:function-signature" />
-        <error line="225" column="39" source="standard:function-signature" />
-        <error line="225" column="56" source="standard:function-signature" />
-        <error line="225" column="75" source="standard:function-signature" />
-        <error line="242" column="23" source="standard:function-signature" />
-        <error line="242" column="38" source="standard:function-signature" />
-        <error line="242" column="54" source="standard:function-signature" />
-        <error line="242" column="81" source="standard:function-signature" />
-        <error line="251" column="24" source="standard:function-signature" />
-        <error line="251" column="39" source="standard:function-signature" />
-        <error line="251" column="54" source="standard:function-signature" />
-        <error line="251" column="80" source="standard:function-signature" />
-    </file>
     <file name="src/main/java/org/opencode/mobile/ui/SttModelPicker.kt">
         <error line="81" column="31" source="standard:argument-list-wrapping" />
         <error line="101" column="13" source="standard:chain-method-continuation" />
@@ -1291,31 +1197,5 @@
         <error line="512" column="51" source="standard:argument-list-wrapping" />
         <error line="513" column="51" source="standard:wrapping" />
         <error line="513" column="52" source="standard:argument-list-wrapping" />
-    </file>
-    <file name="src/main/java/org/opencode/mobile/ui/chat/VoicePanels.kt">
-        <error lline="222" column="24" source="standard:function-signature" />
-        <error lline="222" column="41" source="standard:function-signature" />
-        <error lline="222" column="56" source="standard:function-signature" />
-        <error lline="222" column="75" source="standard:function-signature" />
-        <error lline="241" column="30" source="standard:function-signature" />
-        <error lline="241" column="48" source="standard:function-signature" />
-        <error lline="241" column="68" source="standard:function-signature" />
-        <error lline="278" column="27" source="standard:function-signature" />
-        <error lline="278" column="42" source="standard:function-signature" />
-        <error lline="278" column="60" source="standard:function-signature" />
-        <error lline="278" column="79" source="standard:function-signature" />
-        <error lline="278" column="98" source="standard:function-signature" />
-        <error lline="304" column="30" source="standard:function-signature" />
-        <error lline="304" column="48" source="standard:function-signature" />
-        <error lline="304" column="76" source="standard:function-signature" />
-        <error lline="440" column="13" source="standard:chain-method-continuation" />
-        <error lline="629" column="29" source="standard:function-signature" />
-        <error lline="629" column="47" source="standard:function-signature" />
-        <error lline="629" column="63" source="standard:function-signature" />
-        <error lline="652" column="21" source="standard:chain-method-continuation" />
-        <error lline="672" column="28" source="standard:function-signature" />
-        <error lline="672" column="46" source="standard:function-signature" />
-        <error lline="672" column="62" source="standard:function-signature" />
-        <error lline="683" column="13" source="standard:chain-method-continuation" />
     </file>
 </baseline>
