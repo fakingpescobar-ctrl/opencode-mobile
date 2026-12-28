@@ -715,6 +715,7 @@ object AppInstallBridge {
                 .put("engine", cfg.engine.prefValue)
                 .put("on", cfg.isEnabled)
                 .put("model", cfg.model)
+                .put("pack", cfg.sileroPack)
                 .put("sid", cfg.sid)
                 .put("speed", cfg.speechRate.toDouble())
                 .put("dump", cfg.dumpPcm)

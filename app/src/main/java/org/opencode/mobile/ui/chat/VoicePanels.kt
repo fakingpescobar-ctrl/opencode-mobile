@@ -23,6 +23,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,9 +53,10 @@ import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
 import org.opencode.mobile.tts.TtsNarrator
 import org.opencode.mobile.tts.TtsSelfTest
-import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroPackDef
 import org.opencode.mobile.tts.silero.SileroPackInfo
 import org.opencode.mobile.tts.silero.SileroPackStore
+import org.opencode.mobile.tts.silero.SileroPacks
 import org.opencode.mobile.tts.silero.SileroSelfTest
 import org.opencode.mobile.tts.silero.SileroStats
 import org.opencode.mobile.ui.SttModelPicker
@@ -494,22 +496,32 @@ private fun Qwen3G4Section(context: Context) {
 }
 
 /**
- * Карточка Silero v5.5: статус пака, голоса из манифеста пака, самотест и RTF
- * последнего синтеза. В APK пака нет: первый самотест скачает его (~85 МБ) и
- * распакует в приватную папку.
+ * Карточка Silero: набор голосов (штатный `ru` / второй русский `cis_ru`),
+ * статус пака, голоса из манифеста, самотест и RTF последнего синтеза. В APK
+ * паков нет: первый самотест скачает выбранный (~86 МБ) и распакует в
+ * приватную папку.
  */
 @Composable
 private fun SileroSection(
     context: Context,
     tts: TtsSettings,
 ) {
-    val ready = SileroPackStore.isReady(context)
-    val info by produceState(initialValue = SileroInfo(), key1 = ready) {
-        value = withContext(Dispatchers.IO) { readSileroInfo(context) }
+    val pack = SileroPacks.byId(tts.config.sileroPack)
+    val ready = SileroPackStore.isReady(context, pack)
+    val info by produceState(initialValue = SileroInfo(), key1 = pack.id to ready) {
+        value = withContext(Dispatchers.IO) { readSileroInfo(context, pack) }
+    }
+    // Самолечение: сохранённый голос не из выбранного пака — вернуть дефолт.
+    LaunchedEffect(info.voices, tts.config.sileroVoice) {
+        val voices = info.voices
+        if (voices.isNotEmpty() && tts.config.sileroVoice !in voices) {
+            tts.update { it.copy(sileroVoice = info.defaultVoice ?: voices.first()) }
+        }
     }
     var last by remember { mutableStateOf(SileroStats.last()) }
+    SileroPackSwitcher(tts, pack.id)
     Text(
-        if (ready) "Silero: пак установлен" else "Silero: пак не скачан — самотест скачает (~${SileroPackFiles.SIZE_LABEL})",
+        if (ready) "Silero: пак установлен" else "Silero: пак не скачан — самотест скачает (~${pack.sizeLabel})",
         color = if (ready) Accent else Color(0xFFFF6F5A),
         fontSize = 10.sp,
         modifier = Modifier.padding(top = 8.dp),
@@ -522,6 +534,28 @@ private fun SileroSection(
     )
     SileroVoices(context, tts, info)
     SileroSelfTestButton(context, tts) { last = SileroStats.last() }
+}
+
+/** Выбор набора голосов Silero: у каждого пака своя папка, перекачки нет. */
+@Composable
+private fun SileroPackSwitcher(
+    tts: TtsSettings,
+    selectedId: String,
+) {
+    Spacer(Modifier.height(10.dp))
+    Text("НАБОР ГОЛОСОВ", color = TextDim, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Spacer(Modifier.height(6.dp))
+    TtsEngineCard(
+        "Штатные голоса (5)",
+        "Silero v5.5, просодия и типы предложений",
+        selected = selectedId == SileroPacks.RU.id,
+    ) { tts.chooseSileroPack(SileroPacks.RU.id) }
+    Spacer(Modifier.height(6.dp))
+    TtsEngineCard(
+        "CIS — 29 голосов (эксперим.)",
+        "Модель v5_cis_base_nostress, MIT",
+        selected = selectedId == SileroPacks.CIS_RU.id,
+    ) { tts.chooseSileroPack(SileroPacks.CIS_RU.id) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -561,7 +595,7 @@ private fun SileroVoices(
     }
     if (info.voices.isEmpty()) {
         Text(
-            "Список голосов появится после установки пака; пока aidar.",
+            "Список голосов появится после установки пака.",
             color = TextDim,
             fontSize = 10.sp,
             modifier = Modifier.padding(top = 4.dp),
@@ -611,18 +645,23 @@ private fun SileroSelfTestButton(
     }
 }
 
-/** Данные пака для инфо-строки карточки: версия, голоса, размер на диске. */
+/** Данные пака для инфо-строки карточки: версия, голоса, дефолт, размер на диске. */
 private class SileroInfo(
     val title: String? = null,
     val voices: List<String> = emptyList(),
+    val defaultVoice: String? = null,
     val bytes: Long = 0L,
 )
 
-private fun readSileroInfo(context: Context): SileroInfo =
+private fun readSileroInfo(
+    context: Context,
+    pack: SileroPackDef,
+): SileroInfo =
     SileroInfo(
-        title = SileroPackInfo.title(context),
-        voices = SileroPackInfo.voices(context),
-        bytes = SileroPackInfo.packBytes(context),
+        title = SileroPackInfo.title(context, pack),
+        voices = SileroPackInfo.voices(context, pack),
+        defaultVoice = SileroPackInfo.defaultVoice(context, pack),
+        bytes = SileroPackInfo.packBytes(context, pack),
     )
 
 private const val SILERO_MB = 1024.0 * 1024.0

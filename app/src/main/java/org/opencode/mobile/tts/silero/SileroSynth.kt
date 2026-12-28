@@ -22,7 +22,8 @@ import org.pytorch.executorch.Tensor as ExecuTorchTensor
  */
 internal class SileroSynth(
     private val runtime: SileroRuntime,
-    private val spec: SileroPackSpec,
+    /** Манифест пака, под которым собран синтез: для валидации голоса снаружи. */
+    internal val spec: SileroPackSpec,
     private val sampleRate: Int = SileroAudio.DEFAULT_SAMPLE_RATE,
     private val preprocessor: SileroTextRuntime? = null,
 ) {

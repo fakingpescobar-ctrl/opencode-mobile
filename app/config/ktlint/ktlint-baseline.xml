@@ -1293,29 +1293,29 @@
         <error line="513" column="52" source="standard:argument-list-wrapping" />
     </file>
     <file name="src/main/java/org/opencode/mobile/ui/chat/VoicePanels.kt">
-        <error line="220" column="24" source="standard:function-signature" />
-        <error line="220" column="41" source="standard:function-signature" />
-        <error line="220" column="56" source="standard:function-signature" />
-        <error line="220" column="75" source="standard:function-signature" />
-        <error line="239" column="30" source="standard:function-signature" />
-        <error line="239" column="48" source="standard:function-signature" />
-        <error line="239" column="68" source="standard:function-signature" />
-        <error line="276" column="27" source="standard:function-signature" />
-        <error line="276" column="42" source="standard:function-signature" />
-        <error line="276" column="60" source="standard:function-signature" />
-        <error line="276" column="79" source="standard:function-signature" />
-        <error line="276" column="98" source="standard:function-signature" />
-        <error line="302" column="30" source="standard:function-signature" />
-        <error line="302" column="48" source="standard:function-signature" />
-        <error line="302" column="76" source="standard:function-signature" />
-        <error line="438" column="13" source="standard:chain-method-continuation" />
-        <error line="595" column="29" source="standard:function-signature" />
-        <error line="595" column="47" source="standard:function-signature" />
-        <error line="595" column="63" source="standard:function-signature" />
-        <error line="618" column="21" source="standard:chain-method-continuation" />
-        <error line="633" column="28" source="standard:function-signature" />
-        <error line="633" column="46" source="standard:function-signature" />
-        <error line="633" column="62" source="standard:function-signature" />
-        <error line="644" column="13" source="standard:chain-method-continuation" />
+        <error lline="222" column="24" source="standard:function-signature" />
+        <error lline="222" column="41" source="standard:function-signature" />
+        <error lline="222" column="56" source="standard:function-signature" />
+        <error lline="222" column="75" source="standard:function-signature" />
+        <error lline="241" column="30" source="standard:function-signature" />
+        <error lline="241" column="48" source="standard:function-signature" />
+        <error lline="241" column="68" source="standard:function-signature" />
+        <error lline="278" column="27" source="standard:function-signature" />
+        <error lline="278" column="42" source="standard:function-signature" />
+        <error lline="278" column="60" source="standard:function-signature" />
+        <error lline="278" column="79" source="standard:function-signature" />
+        <error lline="278" column="98" source="standard:function-signature" />
+        <error lline="304" column="30" source="standard:function-signature" />
+        <error lline="304" column="48" source="standard:function-signature" />
+        <error lline="304" column="76" source="standard:function-signature" />
+        <error lline="440" column="13" source="standard:chain-method-continuation" />
+        <error lline="629" column="29" source="standard:function-signature" />
+        <error lline="629" column="47" source="standard:function-signature" />
+        <error lline="629" column="63" source="standard:function-signature" />
+        <error lline="652" column="21" source="standard:chain-method-continuation" />
+        <error lline="672" column="28" source="standard:function-signature" />
+        <error lline="672" column="46" source="standard:function-signature" />
+        <error lline="672" column="62" source="standard:function-signature" />
+        <error lline="683" column="13" source="standard:chain-method-continuation" />
     </file>
 </baseline>

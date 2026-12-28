@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import org.opencode.mobile.tts.TtsConfig
 import org.opencode.mobile.tts.TtsEngine
 import org.opencode.mobile.tts.TtsNarrator
+import org.opencode.mobile.tts.silero.SileroSelfTest
 
 /**
  * Настройки озвучки ответов: движок, голос, sid, режим дампа PCM и выключатель.
@@ -43,6 +44,17 @@ internal class TtsSettings(
     fun chooseEngine(engine: TtsEngine) {
         update { it.copy(engine = engine) }
         store.stopNarrator()
+    }
+
+    /**
+     * Смена набора голосов Silero: как смена движка — текущая фраза не
+     * дочитывается, а прежняя тройка моделей выгружается сразу (до ~500 МБ RAM),
+     * новая соберётся лениво под выбранный пак.
+     */
+    fun chooseSileroPack(packId: String) {
+        update { it.copy(sileroPack = packId) }
+        store.stopNarrator()
+        SileroSelfTest.releaseIfPack()
     }
 
     /**

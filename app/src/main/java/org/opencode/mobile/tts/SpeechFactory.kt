@@ -3,7 +3,9 @@ package org.opencode.mobile.tts
 import android.content.Context
 import android.util.Log
 import org.opencode.mobile.tts.silero.SileroAudio
+import org.opencode.mobile.tts.silero.SileroPackSpec
 import org.opencode.mobile.tts.silero.SileroPackStore
+import org.opencode.mobile.tts.silero.SileroPacks
 import org.opencode.mobile.tts.silero.SileroSelfTest
 import org.opencode.mobile.tts.silero.SileroStats
 import org.opencode.mobile.tts.silero.SileroSynth
@@ -101,9 +103,10 @@ internal object SpeechFactory {
         context: Context,
         cfg: TtsConfig,
     ): Resolved {
-        val ready = SileroPackStore.isReady(context)
-        val engine = if (ready) runCatching { SileroSelfTest.engine(context) }.getOrNull() else null
-        val synth = engine?.let { buildSileroSynth(it, cfg.sileroVoice) }
+        val pack = SileroPacks.byId(cfg.sileroPack)
+        val ready = SileroPackStore.isReady(context, pack)
+        val engine = if (ready) runCatching { SileroSelfTest.engine(context, pack.id) }.getOrNull() else null
+        val synth = engine?.let { buildSileroSynth(it, validVoice(cfg.sileroVoice, it.spec)) }
         return when {
             !ready ->
                 Resolved(
@@ -116,6 +119,17 @@ internal object SpeechFactory {
             else -> Resolved(synth, TtsEngine.Silero, null)
         }
     }
+
+    /** Голос должен быть из пака: чужое имя после смены набора не валит синтез. */
+    private fun validVoice(
+        voice: String,
+        spec: SileroPackSpec,
+    ): String =
+        if (voice in spec.speakers) {
+            voice
+        } else {
+            spec.defaultVoice ?: spec.speakers.keys.firstOrNull() ?: voice
+        }
 
     private fun buildSileroSynth(
         engine: SileroSynth,

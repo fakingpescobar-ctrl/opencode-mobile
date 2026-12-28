@@ -3,6 +3,7 @@ package org.opencode.mobile.tts
 import android.content.Context
 import android.util.Log
 import org.opencode.mobile.tts.silero.SileroPackFiles
+import org.opencode.mobile.tts.silero.SileroPacks
 import org.opencode.mobile.tts.silero.SileroPackStore
 import java.io.File
 
@@ -74,6 +75,8 @@ data class TtsConfig(
     val qwenModel: String = DEFAULT_QWEN_MODEL,
     /** Голос локального Silero v5.5 (имя из speakers пака). */
     val sileroVoice: String = DEFAULT_SILERO_VOICE,
+    /** Набор голосов Silero: id из [SileroPacks.ALL] (штатный `ru` / `cis_ru`). */
+    val sileroPack: String = DEFAULT_SILERO_PACK,
 ) {
     val isEnabled: Boolean get() = engine != TtsEngine.Off
 
@@ -84,7 +87,7 @@ data class TtsConfig(
     fun modelDir(context: Context): File =
         when (engine) {
             TtsEngine.Qwen3G4 -> Qwen3G4Models.dir(context, qwenModel)
-            TtsEngine.Silero -> SileroPackStore.packDir(context)
+            TtsEngine.Silero -> SileroPackStore.packDir(context, SileroPacks.byId(sileroPack))
             else -> TtsModels.dir(context, model)
         }
 
@@ -93,7 +96,7 @@ data class TtsConfig(
         when (engine) {
             TtsEngine.Qwen3G4 -> Qwen3G4Models.isReady(modelDir(context))
             TtsEngine.Sherpa -> TtsModels.isReady(modelDir(context))
-            TtsEngine.Silero -> SileroPackStore.isReady(context)
+            TtsEngine.Silero -> SileroPackStore.isReady(context, SileroPacks.byId(sileroPack))
             else -> true
         }
 
@@ -107,6 +110,7 @@ data class TtsConfig(
         const val KEY_ELEVEN_MODEL = "tts_eleven_model"
         const val KEY_QWEN_MODEL = "tts_qwen_model"
         const val KEY_SILERO_VOICE = "tts_silero_voice"
+        const val KEY_SILERO_PACK = "tts_silero_pack"
 
         /** Отладочный ключ: дамп PCM в filesDir/tts-dump.pcm для проверки озвучки. */
         const val KEY_DUMP = "tts_dump_pcm"
@@ -114,6 +118,7 @@ data class TtsConfig(
         const val DEFAULT_MODEL = "supertonic-3-tts-int8"
         const val DEFAULT_QWEN_MODEL = Qwen3G4Models.DEFAULT_MODEL
         const val DEFAULT_SILERO_VOICE = SileroPackFiles.DEFAULT_VOICE
+        const val DEFAULT_SILERO_PACK = SileroPacks.DEFAULT.id
 
         /**
          * Голос и модель облака по умолчанию — те, что проверены живым запросом
@@ -168,6 +173,7 @@ data class TtsConfig(
                 sileroVoice = prefs
                     .getString(KEY_SILERO_VOICE, DEFAULT_SILERO_VOICE)
                     ?.takeIf { it.isNotBlank() } ?: DEFAULT_SILERO_VOICE,
+                sileroPack = SileroPacks.byId(prefs.getString(KEY_SILERO_PACK, null)).id,
             )
         }
 
@@ -187,11 +193,13 @@ data class TtsConfig(
                 .putString(KEY_ELEVEN_MODEL, config.elevenModel)
                 .putString(KEY_QWEN_MODEL, config.qwenModel)
                 .putString(KEY_SILERO_VOICE, config.sileroVoice)
+                .putString(KEY_SILERO_PACK, config.sileroPack)
                 .apply()
             Log.d(
                 "TTS",
                 "saved engine=${config.engine.prefValue} model=${config.model} " +
-                    "sid=${config.sid} qwen=${config.qwenModel} silero=${config.sileroVoice} rate=${config.speechRate}",
+                    "sid=${config.sid} qwen=${config.qwenModel} silero=${config.sileroVoice} " +
+                    "pack=${config.sileroPack} rate=${config.speechRate}",
             )
         }
     }

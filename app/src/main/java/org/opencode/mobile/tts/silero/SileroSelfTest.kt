@@ -21,13 +21,22 @@ internal object SileroSelfTest {
     @Volatile
     private var synth: SileroSynth? = null
 
+    /** Под каким паком собран текущий [synth]: чужой id пересобирает движок. */
+    @Volatile
+    private var synthPack: String? = null
+
+    /** Ручка на рантайм [synth], чтобы выгрузить тройку при смене пака. */
+    @Volatile
+    private var runtime: SileroRuntime? = null
+
     fun run(
         context: Context,
         text: String,
         voice: String,
         speed: Float = 1f,
+        packId: String? = null,
     ): JSONObject {
-        val result = synthesize(context, text, voice, speed)
+        val result = synthesize(context, text, voice, speed, packId)
         SileroStats.record(System.currentTimeMillis(), voice, result)
         val file = File(context.filesDir, WAV_NAME)
         SileroWav.write(file, result.samples, result.sampleRate)
@@ -39,6 +48,7 @@ internal object SileroSelfTest {
             .put("rtf", result.rtf)
             .put("voice", voice)
             .put("speed", speed)
+            .put("pack", synthPack)
             .put("modelText", result.modelText)
             .put("file", file.path)
     }
@@ -49,10 +59,25 @@ internal object SileroSelfTest {
         text: String,
         voice: String,
         speed: Float = 1f,
-    ): SileroSynth.Result = obtain(context).synthesize(text, voice, speed)
+        packId: String? = null,
+    ): SileroSynth.Result = obtain(context, packId).synthesize(text, voice, speed)
 
     /** Общий движок синтеза (для [SpeechFactory] и самотеста). */
-    internal fun engine(context: Context): SileroSynth = obtain(context)
+    internal fun engine(
+        context: Context,
+        packId: String? = null,
+    ): SileroSynth = obtain(context, packId)
+
+    /**
+     * Выгрузить тройку, если она собрана под пак [packId] (или под любым при
+     * `null`): освобождает ~350–500 МБ RAM до следующего синтеза. Движок
+     * пересоберётся лениво под выбранный пак.
+     */
+    fun releaseIfPack(packId: String? = null) {
+        synchronized(lock) {
+            if (packId == null || synthPack == packId) closeCurrent()
+        }
+    }
 
     fun failure(
         reason: String,
@@ -63,15 +88,37 @@ internal object SileroSelfTest {
             .put("reason", reason)
             .put("voice", voice)
 
-    private fun obtain(context: Context): SileroSynth =
-        synth ?: synchronized(lock) {
-            synth ?: create(context).also { synth = it }
+    private fun obtain(
+        context: Context,
+        packId: String?,
+    ): SileroSynth {
+        val wantPack = SileroPacks.byId(packId ?: SileroPackStore.selected(context).id).id
+        synth?.takeIf { synthPack == wantPack }?.let { return it }
+        synchronized(lock) {
+            synth?.takeIf { synthPack == wantPack }?.let { return it }
+            closeCurrent()
+            synth = create(context, SileroPacks.byId(wantPack))
+            synthPack = wantPack
+            return synth!!
         }
+    }
 
-    private fun create(context: Context): SileroSynth {
-        val spec = runBlocking { SileroPackStore.ensure(context) }
-        val runtime = SileroRuntime.load(SileroPackStore.packDir(context))
+    /** Выгрузить прежнюю тройку до сборки новой: две одновременно не влезают. */
+    private fun closeCurrent() {
+        runtime?.let { current -> runCatching { current.close() } }
+        runtime = null
+        synth = null
+        synthPack = null
+    }
+
+    private fun create(
+        context: Context,
+        def: SileroPackDef,
+    ): SileroSynth {
+        val spec = runBlocking { SileroPackStore.ensure(context, def) }
+        val loaded = SileroRuntime.load(SileroPackStore.packDir(context, def))
+        runtime = loaded
         val text = SileroTextRuntime.shared(context)
-        return SileroSynth(runtime, spec, preprocessor = text)
+        return SileroSynth(loaded, spec, preprocessor = text)
     }
 }

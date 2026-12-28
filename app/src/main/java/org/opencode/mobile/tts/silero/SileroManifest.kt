@@ -15,8 +15,18 @@ internal class SileroSymbols(
     val eos: Char,
     val alphabet: Set<Char>,
 ) {
-    /** Символы, допустимые во входе модели: без трёх служебных в начале `symbols` (`_~|`). */
-    val allowed: String get() = symbols.substring(SERVICE_PREFIX_LENGTH)
+    /**
+     * Символы, допустимые во входе модели: все из `symbol_to_id`, кроме
+     * служебных `sos`, `eos` и `_`. Строку `symbols` не режем по позиции: у пака
+     * `cis_ru` она начинается не с `_~|`, а сразу с `|`, и слепой
+     * `substring(3)` терял бы `!` и `'` (восклицания и апострофы пропадали бы
+     * из текста). Для пака `ru` результат совпадает со старым байт в байт.
+     */
+    val allowed: String =
+        symbolToId.entries
+            .filter { (c, _) -> c != sos && c != eos && c != '_' }
+            .sortedBy { it.value }
+            .joinToString("") { it.key }
 
     /** `sos + текст + eos`; символы вне таблицы пропускаются. */
     fun sequence(text: String): LongArray {
@@ -28,7 +38,6 @@ internal class SileroSymbols(
     }
 
     companion object {
-        private const val SERVICE_PREFIX_LENGTH = 3
         private const val IDS_OVERHEAD = 2
 
         /** Разбор объекта с ключами `symbols`, `symbol_to_id`, `sos`, `eos`, `alphabet`. */
@@ -142,7 +151,7 @@ internal data class SileroBuiltinSpec(
     }
 }
 
-/** Файлы пака Silero v5.5_ru и его происхождение. */
+/** Файлы пака Silero (одинаковы у всех паков RuVoice) и голос по умолчанию. */
 internal object SileroPackFiles {
     const val PACK_JSON = "pack.json"
     const val TTS_MEL = "tts_mel.ptl"
@@ -151,13 +160,55 @@ internal object SileroPackFiles {
     const val DEFAULT_VOICE = "aidar"
 
     val REQUIRED_FILES = listOf(PACK_JSON, TTS_MEL, BACKBONE, HEAD)
+}
 
-    const val URL = "https://github.com/kost-t-human/ruvoice-tts/releases/download/packs/ruvoice-pack-ru.zip"
-    const val ARCHIVE_BYTES = 86_495_507L
-
+/**
+ * Описание голосового пака Silero: откуда качается и куда ставится. У каждого
+ * пака своя папка в `filesDir/models/tts/`, поэтому переключение набора не
+ * перекачивает уже установленный. Состав архива общий ([SileroPackFiles]).
+ */
+internal data class SileroPackDef(
+    val id: String,
+    val dirName: String,
+    val archiveName: String,
+    val url: String,
+    val archiveBytes: Long,
+    val archiveSha256: String,
     /** Человекочитаемый размер архива для сообщений о месте и прогрессе. */
-    const val SIZE_LABEL = "86 МБ"
+    val sizeLabel: String,
+    val license: String,
+)
 
-    const val ARCHIVE_SHA256 = "9b04263adc838d33050286cc3705bf0a4867605ed697e29b7db61531d2d82761"
-    const val LICENSE = "CC BY-NC-SA 4.0"
+/** Доступные наборы: только русские голоса (решение оператора 26.12.2026). */
+internal object SileroPacks {
+    /** Штатный пак RuVoice `v5_5_ru`: 5 голосов, просодия и типы предложений. */
+    val RU = SileroPackDef(
+        id = "ru",
+        dirName = "silero-v5_5-ru",
+        archiveName = "ruvoice-pack-ru.zip",
+        url = "https://github.com/kost-t-human/ruvoice-tts/releases/download/packs/ruvoice-pack-ru.zip",
+        archiveBytes = 86_495_507L,
+        archiveSha256 = "9b04263adc838d33050286cc3705bf0a4867605ed697e29b7db61531d2d82761",
+        sizeLabel = "86 МБ",
+        license = "CC BY-NC-SA 4.0",
+    )
+
+    /** Второй русский набор `v5_cis_base_nostress`: 29 голосов, MIT, `types:false`. */
+    val CIS_RU = SileroPackDef(
+        id = "cis_ru",
+        dirName = "silero-v5_cis-nostress",
+        archiveName = "ruvoice-pack-cis_ru.zip",
+        url = "https://github.com/kost-t-human/ruvoice-tts/releases/download/packs/ruvoice-pack-cis_ru.zip",
+        archiveBytes = 85_285_099L,
+        archiveSha256 = "07d9b4d999852892102cf56ab7b94a6b0ceff204f5fde12c13ed980e4ec2141f",
+        sizeLabel = "86 МБ",
+        license = "MIT",
+    )
+
+    val ALL = listOf(RU, CIS_RU)
+
+    val DEFAULT = RU
+
+    /** Пак по id из prefs; неизвестный id — штатный, чтобы озвучка не молчала. */
+    fun byId(id: String?): SileroPackDef = ALL.firstOrNull { it.id == id } ?: DEFAULT
 }

@@ -88,7 +88,26 @@ class SileroManifestTest {
         assertEquals(48000, SileroAudio.DEFAULT_SAMPLE_RATE)
         assertEquals(setOf(24000, 48000), SileroAudio.SUPPORTED_SAMPLE_RATES)
         assertEquals(80, SileroAudio.FRAMES_PER_SECOND)
-        assertTrue(SileroPackFiles.ARCHIVE_BYTES > 0L)
+        assertTrue(SileroPacks.RU.archiveBytes > 0L)
+        assertTrue(SileroPacks.CIS_RU.archiveBytes > 0L)
         assertFalse(SileroEngine(File("nonexistent")).isReady())
+    }
+
+    @Test
+    fun allowedBuildsFromSymbolTableForCisLayout() {
+        // У cis_ru строка symbols начинается не с `_~|`, а сразу с `|`: слепой
+        // substring(3) терял бы `!` и `'`. Allowed строится из symbol_to_id.
+        val cis =
+            """
+            {"symbols": "|!'+,-.:;?hабв ",
+            "symbol_to_id": {"_": 0, "~": 1, "|": 2, "!": 3, "'": 4, "+": 5, ",": 6, "-": 7, ".": 8,
+            ":": 9, ";": 10, "?": 11, "h": 12, "а": 13, " ": 14},
+            "sos": "|", "eos": "~", "alphabet": "hабв!'+",
+            "types": false, "speakers": {"ru_aigul": 1}}
+            """.trimIndent()
+        val symbols = SileroPackSpec.parse(cis).symbols
+        assertEquals("!'+,-.:;?hабв ", symbols.allowed)
+        assertTrue('!' in symbols.allowed)
+        assertTrue('\'' in symbols.allowed)
     }
 }
